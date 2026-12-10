@@ -831,3 +831,4 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .rs-scene .rs-legende { padding: 10px 12px; gap: 4px; }
 .rs-scene .rs-legende span, .rs-scene .rs-legende li { font-size: 12px; white-space: normal; }
 @media (max-height: 800px) { .rs-scene .rs-legende-flottante.ouverte .rs-legende span:nth-child(n+6) { display: none; } }
+.rs-frise-carte[hidden] { display: none; }

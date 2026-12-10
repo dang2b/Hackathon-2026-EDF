@@ -43,7 +43,7 @@ La notice d'EDF donne un cas à retrouver : « lors de la consignation de la lig
 - **Date : 19 juin 2027, 10h00** (prévisionnel), veille des travaux prévus sur Loreto–Sagone (`Poste24-Poste34`, du 21 au 25 juin). Aucune ligne coupée, aucun poste isolé, 4 lignes critiques (postes en antenne : Calvi, Sisco, Sainte Marie, Oletta).
 - **Consignation virtuelle** : activer « Simulation », cliquer sur `Poste24-Poste34` (Loreto–Sagone). Les risques N-1 passent de 4 à 7, et **le plus grave est `Poste17-Poste19`, Castirla–Corscia** : sa perte isolerait **Corscia, Sagone et Sovenzia** (`Poste19`, `Poste34`, `Poste37`). C'est exactement la réponse attendue par EDF.
 - Cliquer ensuite sur `Poste17-Poste19` : les 3 postes passent en rouge. « Tout refermer » remet le réseau dans son état prévu.
-- Pour aller plus loin (à l'oral si le temps le permet) : le 21 juin, le programme consigne **en même temps** `Poste24-Poste34`, `Poste34-Poste37` et `Poste19-Poste37` ; Sagone et Sovenzia sont alors sans alimentation, ce que la frise de risque montre en rouge.
+- Pour aller plus loin (à l'oral si le temps le permet) : le 21 juin, le programme consigne **en même temps** `Poste24-Poste34`, `Poste34-Poste37` et `Poste19-Poste37` ; Sagone et Sovenzia sont alors sans alimentation, ce que la frise de risque montre en rouge (Couches → « Frise de risque », masquée par défaut).
 - Message : « on retrouve le cas d'EDF : avant de valider une fenêtre de travaux, on sait quels postes on met en danger, et par quelle ligne ».
 
 Ces résultats supposent qu'un poste est « alimenté » s'il reste relié au plus grand ensemble connexe du réseau, comme le calcule `src/core/n1.py` (route `/n1`). Au 8 mars 2027 (étape 2), le même calcul signale `Poste28` (Oletta) déjà isolé par `Poste44-Poste28`.

@@ -88,7 +88,7 @@ window.HTB.pages = window.HTB.pages || {};
             </div>
             <div class="rs-onglet" id="onglet"></div>
           </aside>
-          <section class="card rs-frise-carte" id="bas"><div class="rs-frise" id="frise"></div></section>
+          <section class="card rs-frise-carte" id="bas" hidden><div class="rs-frise" id="frise"></div></section>
         </div>
       </div>`;
     const $ = (s) => root.querySelector(s);
@@ -171,6 +171,7 @@ window.HTB.pages = window.HTB.pages || {};
       t.checked ? S.layers.add(t.value) : S.layers.delete(t.value);
       menuCouches();
       draw();
+      if (t.value === "risk_timeline") frise();
     };
 
     // Recherche d'une commune, d'un EPCI ou d'un poste : liste au fil de la frappe, ↑ ↓ Entrée, Échap.
@@ -460,6 +461,10 @@ window.HTB.pages = window.HTB.pages || {};
     // Frise de risque : une barre par jour (lignes ouvertes), rouge si un poste est isolé ; conflits en violet.
     let friseCache = {};
     function frise() {
+      // Couche « Frise de risque » (config/config.yaml, display.layers) : masquée, rien à calculer.
+      const bas = $("#bas"), on = S.layers.has("risk_timeline");
+      if (bas.hidden === on) { bas.hidden = !on; placer(); }
+      if (!on) return;
       const period = ctx.t < "2026" ? "historical" : "forecast";
       const pts = (friseCache[period] ||= api.frise(period));
       const conflits = period === "forecast" ? api.conflicts() : [];
