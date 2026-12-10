@@ -43,23 +43,25 @@ demo:
 # sur la seule couleur.
 
 display:
+  # Couleurs de la charte EDF : bleu moyen #1057C8 (sous tension), orange #FE5815 (consignée), bleu foncé
+  # #001A70 (postes). Chaque état a aussi son type de trait (plein, tirets, pointillés) : jamais la couleur seule.
   # États d'une ligne. Les clés sont celles renvoyées par l'API (champ "state").
   line_states:
     energized:
       label: Sous tension
-      color: "#009E73"
+      color: "#1057C8"
       dash: ""            # trait plein
     out_of_service:
       label: Consignée pour travaux
-      color: "#D55E00"
+      color: "#FE5815"
       dash: "8 4"
     degraded:
       label: État spécial (dégradé)
-      color: "#E69F00"
+      color: "#E0A000"
       dash: "2 3"
     virtual_outage:
       label: Consignation simulée
-      color: "#CC79A7"
+      color: "#8A4FC8"
       dash: "8 4"
     unknown:
       label: État inconnu
@@ -71,7 +73,7 @@ display:
 
   # Postes électriques.
   stations:
-    color: "#0072B2"
+    color: "#001A70"
     radius: 5             # rayon du cercle, en pixels
     label_size: 11        # taille du nom, en pixels
 
@@ -79,10 +81,10 @@ display:
   n1:
     critical_line:
       label: Ligne critique (sa perte isolerait des postes)
-      color: "#D55E00"
+      color: "#D92D20"
     isolated_station:
       label: Poste isolé
-      color: "#D55E00"
+      color: "#D92D20"
 
   # Comparaison de deux instants (champ "change" de /diff).
   diff:

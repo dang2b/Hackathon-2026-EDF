@@ -131,7 +131,7 @@ Si la base n'a pas été préparée, chaque route répond une erreur 503 qui rap
 
 ## Interface
 
-L'interface est dans `web/` : HTML, CSS et JavaScript sans outil de construction ni dépendance externe. Elle fonctionne hors ligne.
+L'interface est dans `web/` : HTML, CSS et JavaScript sans outil de construction. Sa seule bibliothèque, Leaflet (carte), est copiée dans `web/vendor/leaflet/`. Elle fonctionne hors ligne : le fond de carte par défaut, les communes et les EPCI sont embarqués. Les fonds en ligne (plan OpenStreetMap, plan IGN, satellite IGN) sont des options qui demandent une connexion.
 
 ### Lancer l'interface
 
@@ -145,11 +145,18 @@ L'interface est dans `web/` : HTML, CSS et JavaScript sans outil de construction
 
 ### Ce que fait l'interface
 
-L'interface reprend la charte **EDF Horizon** : barre latérale à quatre pages, thème clair ou sombre (bouton en haut à droite, mémorisé), carte grande et lisible dont les éléments gardent leur taille quel que soit le zoom.
+L'interface suit la **charte graphique d'EDF** (bleu foncé `#001A70`, bleu moyen `#1057C8`, orange `#FE5815`) dans une mise en page inspirée de la carte PRIMAIR de Qualitair Corse : barre de navigation en haut, étiquettes en capitales, thème clair ou sombre (bouton en haut à droite, mémorisé). La police d'EDF étant propriétaire, l'interface utilise Plus Jakarta Sans et Work Sans (licence OFL), servies depuis `web/vendor/fonts/` ; le logo est un soleil stylisé, pas le logo officiel.
+
+**La page Carte du réseau suit l'ordre de l'énoncé.** En haut, d'abord la **date et l'heure de l'état affiché** (historique 2025 ou prévisionnel 2027, pas d'une heure ou d'un jour, lecture animée), puis la recherche, la simulation, la météo, « Comparer » et « Exporter ». À gauche, l'**état du réseau** en quatre chiffres, puis les **lignes ouvertes avec leurs contraintes** affichées directement (consignées, en état spécial ou ouvertes en simulation) et, dans un second onglet, les risques N-1. Sur la carte, la **légende des états** est ouverte. Un clic sur une ligne ou un poste ouvre sa **fiche** à droite : état, période, contraintes et **sous-schémas des postes**. En bas, la frise de risque.
+
+**La carte occupe tout l'écran** sur les pages Carte du réseau et Comparer ; les panneaux flottent par-dessus et se replient, le bouton « carte seule » (ou la touche F) les masque tous, et la carte se cadre toute seule dans la place laissée libre. Le découpage (communes, EPCI) et les fonds de carte se choisissent dans le menu Couches.
+
+**Les postes portent le nom de leur commune**, calculé à partir de leurs coordonnées et des contours embarqués (« Bastia », « Corte »…) ; plusieurs postes dans une même commune sont distingués par leur nom officiel (`config/noms_postes.csv`, copié dans `web/js/noms-postes.js`), par exemple « Ajaccio · Aspretto ». L'identifiant `PosteNN` reste visible dans le détail et dans la recherche.
 
 | Page | Fonctions |
 |---|---|
-| **Réseau à l'instant** | Barre du temps (Historique 2025 / Prévisionnel 2027, ‹ › une heure, « » un jour, saisie directe, lecture ▶, bascule d'année) ; carte SVG du réseau sur le contour de la Corse, lignes colorées selon l'état (`config/config.yaml`, section `display`) ; chiffres clés (coupées, dégradées, contraintes, postes isolés) ; couches (lignes, postes, noms, alertes N-1, transits, risques météo) ; zoom (+ − ⤢, molette, glisser) ; légende ; panneau **Contraintes / Sélection / Météo** ; détail d'une ligne (état, période, transit, risque N-1, « Simuler son ouverture ») ou d'un poste (sous-schéma unifilaire, reprise des postes en antenne) ; **frise de risque** (une barre par jour, rouge si un poste est isolé, violet si conflit de travaux ; clic pour y aller) |
+| **Réseau à l'instant** | Barre du temps (Historique 2025 / Prévisionnel 2027, ‹ › une heure, « » un jour, saisie directe, lecture ▶, bascule d'année) ; **carte interactive** (Leaflet) du réseau, lignes colorées selon l'état (`config/config.yaml`, section `display`) ; chiffres clés (coupées, dégradées, contraintes, postes isolés) ; couches (lignes, postes, noms, alertes N-1, transits, risques météo) ; zoom (+ − ⤢, molette, glisser), échelle ; légende ; panneau **Contraintes / Sélection / Météo** ; détail d'une ligne (état, période, transit, risque N-1, « Simuler son ouverture ») ou d'un poste (sous-schéma unifilaire, reprise des postes en antenne) ; **frise de risque** (une barre par jour, rouge si un poste est isolé, violet si conflit de travaux ; clic pour y aller) |
+| **Carte** | **Fonds** (menu Couches) : Plan (défaut, hors ligne, à la manière d'un plan grand public : terre crème, mer bleue, routes principales OpenStreetMap embarquées, noms des communes selon le zoom), OSM, Plan clair et Sombre (OpenStreetMap filtré à l'affichage), Relief (OpenTopoMap), Plan IGN, Satellite (photographies aériennes IGN) ; **découpage administratif** : 360 communes ou 19 intercommunalités (EPCI), noms affichés selon le zoom, zone contenant un poste isolé teintée en rouge ; **recherche** d'une commune (nom ou code INSEE), d'un EPCI ou d'un poste, au clavier (↑ ↓ Entrée) ; **fiche d'une zone** : population, EPCI, postes situés dans la zone et leur état, lignes raccordées ; chaque poste est rattaché à sa commune ; noms des postes placés sans chevauchement |
 | Simulation | Interrupteur : chaque clic sur une ligne l'ouvre virtuellement ; postes isolés et lignes critiques recalculés, bandeau pour tout refermer |
 | Météo du réseau | Météo 2025 embarquée (Open-Meteo, CC BY 4.0) au milieu de chaque ligne : capacité dynamique (×0,7 à ×1,5 selon l'air et le vent), risques orage, rafales, chaleur, tendance des jours suivants |
 | **Comparer deux états** | Instants A et B (⇄, +1 j / +1 sem. / +1 mois) ; synthèse (lignes qui changent, coupées, contraintes, postes isolés de A à B) ; vue **Différence** (une carte colorée par évolution) ou **Côte à côte** (deux cartes au zoom lié) ; tableau des changements et contraintes apparues / levées |
@@ -168,7 +175,12 @@ Raccourcis : ← → une heure, Maj + ← → un jour, espace pour la lecture, +
 | `web/js/app.js` | Thème, chargement, routeur des pages |
 | `web/js/pages/` | Les quatre pages : `reseau.js`, `comparer.js`, `programme.js`, `methode.js` |
 | `web/js/ui.js` | Barre du temps, légende, menus |
-| `web/js/map.js` | Carte SVG, couches, zoom, cartes liées, export SVG |
+| `web/js/map.js` | Carte interactive (Leaflet) : fonds, découpage, recherche, réseau, cartes liées |
+| `web/js/schema.js` | Schéma vectoriel autonome du réseau, pour les exports SVG, PDF, PNG et Word |
+| `web/js/corse-routes.js` | Routes principales de Corse pour le plan hors ligne (© les contributeurs d'OpenStreetMap, ODbL), tracés simplifiés |
+| `web/js/noms-postes.js` | Copie de `config/noms_postes.csv` pour l'interface |
+| `web/js/corse-communes.js` | Communes et EPCI de Corse (geo.api.gouv.fr, IGN Admin Express, Licence Ouverte 2.0), contours simplifiés |
+| `web/vendor/leaflet/` | Leaflet 1.9.4 (licence BSD 2 clauses), copié tel quel |
 | `web/js/substation.js` | Sous-schémas des postes, capacité de reprise des postes en antenne |
 | `web/js/exports.js` | Exports Word, PDF, SVG et PNG |
 | `web/js/api.js` | Accès aux données : mode démo ou mode API |

@@ -16,23 +16,36 @@ window.HTB.pages = window.HTB.pages || {};
   HTB.pages.comparer = function (root, ctx) {
     const { config, network } = ctx;
     const nom = (id) => network.stations.find((s) => s.id === id)?.name || id;
-    const C = { a: ctx.t, b: clampB(time.addHours(ctx.t, 168)), mode: "difference" };
+    const C = { a: ctx.t, b: clampB(time.addHours(ctx.t, 168)), mode: "difference", fond: "hors-ligne", decoupage: "aucun" };
     function clampB(t) { const p = api.periods()[ctx.t < "2026" ? "historical" : "forecast"]; return time.clamp(t, p[0], p[1]); }
+    const ic = HTB.icon;
+    // Les cartes occupent toute la page ; la barre A / B et le panneau des écarts flottent dessus.
     root.innerHTML = `
-      <div class="rs-page">
-        <div class="rs-comparateur">
-          <div class="rs-instant a"><span class="rs-lettre">A</span><div id="ta"></div></div>
-          <div class="rs-pivot">
-            <button class="rs-bouton" id="inverser" title="Inverser A et B">⇄</button>
-            <div class="rs-segment" id="raccourcis"><button data-h="24">+1 j</button><button data-h="168">+1 sem.</button><button data-h="720">+1 mois</button></div>
+      <div class="rs-page rs-scene rs-scene-comparer" id="scene">
+        <div class="rs-fond-cartes" id="cartes"></div>
+        <div class="rs-surcouche">
+          <div class="rs-comparateur" id="outils">
+            <div class="rs-instant a"><span class="rs-lettre">A</span><div id="ta"></div></div>
+            <div class="rs-pivot">
+              <button type="button" class="rs-bouton" id="inverser" title="Inverser A et B" aria-label="Inverser A et B">${ic("swap", 16)}</button>
+              <div class="rs-segment" id="raccourcis"><button data-h="24">+1 j</button><button data-h="168">+1 sem.</button><button data-h="720">+1 mois</button></div>
+            </div>
+            <div class="rs-instant b"><span class="rs-lettre b">B</span><div id="tb"></div></div>
           </div>
-          <div class="rs-instant b"><span class="rs-lettre b">B</span><div id="tb"></div></div>
-        </div>
-        <div class="rs-synthese" id="synthese"></div>
-        <div id="cartes"></div>
-        <div class="rs-duo">
-          <section class="card rs-tableau-carte"><h4>Changements d'état</h4><div id="changements"></div></section>
-          <section class="card rs-tableau-carte"><h4>Contraintes</h4><div class="rs-deux-colonnes"><div><p class="rs-sous">Apparues en B</p><div id="apparues"></div></div><div><p class="rs-sous">Levées en B</p><div id="levees"></div></div></div></section>
+          <aside class="rs-panneau rs-ecarts" id="droite">
+            <div class="rs-ecarts-tete"><h3>Écarts de A à B</h3>
+              <button type="button" class="rs-replier" id="replier" aria-expanded="true" title="Replier ou déplier le panneau" aria-label="Replier ou déplier le panneau">${ic("chevron-up", 16)}</button></div>
+            <div class="rs-onglet">
+              <div class="rs-options-carte">
+                <label>Fond <select id="fond">${Object.entries(HTB.NetworkMap.BASEMAPS).map(([id, b]) => `<option value="${id}">${esc(b.label)}</option>`).join("")}</select></label>
+                <label>Découpage <select id="decoupage"><option value="aucun">Aucun</option><option value="communes">Communes</option><option value="epci">EPCI</option></select></label>
+              </div>
+              <div class="rs-synthese" id="synthese"></div>
+              <h4 class="rs-sous">Changements d'état</h4><div id="changements"></div>
+              <h4 class="rs-sous">Contraintes apparues en B</h4><div id="apparues"></div>
+              <h4 class="rs-sous">Contraintes levées en B</h4><div id="levees"></div>
+            </div>
+          </aside>
         </div>
       </div>`;
     const $ = (s) => root.querySelector(s);
@@ -41,20 +54,49 @@ window.HTB.pages = window.HTB.pages || {};
     $("#inverser").onclick = () => { [C.a, C.b] = [C.b, C.a]; ta.set(C.a); tb.set(C.b); refresh(); };
     $("#raccourcis").onclick = (e) => { if (e.target.dataset.h) { C.b = time.addHours(C.a, +e.target.dataset.h); tb.set(C.b); refresh(); } };
     let maps = [];
+    // La place prise par la barre et le panneau est donnée à chaque carte (cadrage) et à ses éléments flottants.
+    const scene = $("#scene");
+    function placer() {
+      if (!scene.isConnected) return;
+      const seule = scene.classList.contains("carte-seule");
+      const o = $("#outils").getBoundingClientRect(), d = $("#droite").getBoundingClientRect(), replie = $("#droite").classList.contains("replie");
+      // Côte à côte : les deux cartes se partagent la place à gauche du panneau, pour rester entières.
+      const duo = $("#cartes .rs-duo-cartes");
+      if (duo) duo.style.paddingRight = seule || replie ? "0px" : `${Math.round(scene.getBoundingClientRect().right - d.left + 12)}px`;
+      maps.forEach((m) => {
+        const box = m.el.closest(".rs-carte"), r = box.getBoundingClientRect();
+        const pad = { top: seule ? 12 : o.bottom - r.top + 8, left: 12, bottom: 12,
+          right: !seule && !replie && r.right > d.left && r.width - (r.right - d.left) > 280 ? r.right - d.left + 8 : 12 };
+        for (const [k, v] of Object.entries(pad)) box.style.setProperty(`--m-${k}`, `${Math.round(v)}px`);
+        m.setPadding(pad);
+      });
+    }
+    function carteSeule() { scene.classList.toggle("carte-seule"); placer(); }
+    const ro = new ResizeObserver(placer);
+    ["#outils", "#droite", "#scene"].forEach((id) => ro.observe($(id)));
+    $("#replier").onclick = () => {
+      const r = $("#droite").classList.toggle("replie");
+      $("#replier").setAttribute("aria-expanded", String(!r));
+      $("#replier").innerHTML = ic(r ? "chevron-down" : "chevron-up", 16);
+      placer();
+    };
+    $("#fond").onchange = (e) => { C.fond = e.target.value; maps.forEach((m) => { m.setBasemap(C.fond); m.draw(); m.drawAreas(); }); };
+    $("#decoupage").onchange = (e) => { C.decoupage = e.target.value; maps.forEach((m) => m.setDecoupage(C.decoupage)); };
 
     function layout() {
       const layers = new Set(["lines", "stations", "station_names"]);
       if (C.mode === "cote") {
         $("#cartes").innerHTML = `<div class="rs-duo-cartes">${["A", "B"].map((l) => `<section class="rs-carte rs-carte-duo"><div class="rs-zone" id="carte-${l}"></div><div class="rs-titre-carte" id="titre-${l}"><span class="rs-lettre ${l === "B" ? "b" : ""}">${l}</span><span></span></div></section>`).join("")}</div>`;
-        maps = ["A", "B"].map((l) => new HTB.NetworkMap($(`#carte-${l}`), { config, network, contour: HTB.CONTOUR }));
+        maps = ["A", "B"].map((l) => new HTB.NetworkMap($(`#carte-${l}`), { config, network, contour: HTB.CONTOUR, onFullscreen: carteSeule }));
         maps[0].link(maps[1]); maps[1].link(maps[0]);
       } else {
         $("#cartes").innerHTML = `<section class="rs-carte rs-carte-difference"><div class="rs-zone" id="carte-D"></div>
           <div class="rs-titre-carte">Différence de A à B · état en B</div>
           <div class="rs-legende-diff">${Object.values(EVO).map((e) => `<span><i style="background:${e.couleur}"></i>${e.libelle}</span>`).join("")}<span><i style="background:#B8C2D8"></i>Inchangée</span></div></section>`;
-        maps = [new HTB.NetworkMap($("#carte-D"), { config, network, contour: HTB.CONTOUR })];
+        maps = [new HTB.NetworkMap($("#carte-D"), { config, network, contour: HTB.CONTOUR, onFullscreen: carteSeule })];
       }
-      maps.forEach((m) => (m.opts.layers = layers));
+      maps.forEach((m) => { m.opts.layers = layers; m.setBasemap(C.fond); m.setDecoupage(C.decoupage); });
+      placer();
     }
 
     // Seule la réponse à la dernière demande est affichée (changements rapides de A ou de B).
@@ -69,7 +111,8 @@ window.HTB.pages = window.HTB.pages || {};
       const keys = (n) => new Set([...n.isolated_stations.map((s) => "P:" + s), ...n.risks.map((r) => "L:" + r.line_id)]);
       const ka = keys(na), kb = keys(nb);
       const apparues = [...kb].filter((k) => !ka.has(k)), levees = [...ka].filter((k) => !kb.has(k));
-      const libelle = (k, n) => (k.startsWith("P:") ? `${nom(k.slice(2))} isolé` : `${k.slice(2)} critique : sa perte isolerait ${n.risks.find((r) => r.line_id === k.slice(2))?.isolated_stations.map(nom).join(", ")}`);
+      const ligne = (id) => { const l = network.lines.find((x) => x.id === id); return l ? `${nom(l.from)} — ${nom(l.to)}${l.circuit ? ` (${l.circuit})` : ""}` : id; };
+      const libelle = (k, n) => (k.startsWith("P:") ? `${nom(k.slice(2))} isolé` : `${ligne(k.slice(2))} critique : sa perte isolerait ${n.risks.find((r) => r.line_id === k.slice(2))?.isolated_stations.map(nom).join(", ")}`);
 
       $("#synthese").innerHTML = `
         <div><span>Lignes qui changent</span><b>${changes.length}</b></div>
@@ -93,7 +136,7 @@ window.HTB.pages = window.HTB.pages || {};
       const st = config.line_states;
       $("#changements").innerHTML = changes.length ? `<table class="rs-table"><thead><tr><th>Ligne</th><th>A</th><th>B</th><th>Évolution</th></tr></thead><tbody>${changes.map((c) => {
         const a = st[c.before?.state] || st.unknown, b = st[c.after?.state] || st.unknown;
-        return `<tr data-id="${esc(c.line_id)}"><td><b>${esc(c.line_id)}</b></td><td><span class="rs-puce" style="border-color:${a.color};color:${a.color}">${esc(a.label)}</span></td><td><span class="rs-puce" style="border-color:${b.color};color:${b.color}">${esc(b.label)}</span></td><td><span class="rs-puce plein" style="background:${EVO[c.evo].couleur}">${EVO[c.evo].libelle}</span></td></tr>`;
+        return `<tr data-id="${esc(c.line_id)}"><td><b>${esc(ligne(c.line_id))}</b></td><td><span class="rs-puce" style="border-color:${a.color};color:${a.color}">${esc(a.label)}</span></td><td><span class="rs-puce" style="border-color:${b.color};color:${b.color}">${esc(b.label)}</span></td><td><span class="rs-puce plein" style="background:${EVO[c.evo].couleur}">${EVO[c.evo].libelle}</span></td></tr>`;
       }).join("")}</tbody></table>` : `<div class="rs-vide">Aucune ligne ne change d'état</div>`;
       $("#changements").querySelectorAll("tr[data-id]").forEach((tr) => {
         tr.onmouseenter = () => maps.forEach((m) => m.update({ focus: tr.dataset.id }));
@@ -107,6 +150,6 @@ window.HTB.pages = window.HTB.pages || {};
 
     layout();
     refresh();
-    return () => { ta.destroy(); tb.destroy(); };
+    return () => { ta.destroy(); tb.destroy(); ro.disconnect(); };
   };
 })(window.HTB);
