@@ -886,9 +886,14 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .rs-repere:hover, .rs-repere:focus-visible { opacity: 1; outline: 2px solid var(--accent-ink); outline-offset: 1px; z-index: 2; }
 .rs-curseur input[type="range"] { width: 100%; margin: 2px 0 0; accent-color: var(--accent-ink); cursor: pointer; }
 .rs-curseur-mois { position: relative; height: 14px; margin: 0 8px; font-size: 11px; color: var(--ink-3); }
+.rs-curseur-mois { overflow: hidden; }
 .rs-curseur-mois span { position: absolute; transform: translateX(-2px); white-space: nowrap; }
 .rs-curseur-legende { display: flex; gap: 14px; align-items: center; font-size: 11.5px; color: var(--ink-3); margin: 0; }
 .rs-curseur-legende i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; vertical-align: middle; margin-right: 3px; }
 .rs-curseur-legende i.c { background: var(--coupure); opacity: .55; }
 .rs-curseur-legende i.g { background: var(--isole); }
+.rs-curseur-zoom { display: inline-flex; gap: 2px; padding: 2px; border-radius: 7px; background: var(--surface-3); margin-left: 6px; }
+.rs-curseur-zoom button { border: 0; background: none; padding: 2px 8px; border-radius: 5px; font: 600 11.5px var(--titre); color: var(--ink-3); cursor: pointer; }
+.rs-curseur-zoom button[aria-pressed="true"] { background: var(--surface); color: var(--accent-ink); }
+.rs-aide-zoom { font-size: 11px; color: var(--ink-3); }
 .rs-curseur-legende output { margin-left: auto; font-weight: 600; color: var(--ink-2, var(--ink)); }

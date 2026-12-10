@@ -65,7 +65,7 @@ window.HTB.pages = window.HTB.pages || {};
                 </div>
               </div>
             </div>
-            <div class="grp grp-curseur"><span class="etq">Curseur de l'année · repères des coupures</span><div id="curseur"></div></div>
+            <div class="grp grp-curseur"><span class="etq">Curseur temporel · repères des coupures</span><div id="curseur"></div></div>
           </div>
           <aside class="rs-gauche" id="gauche">
             <section class="card rs-etat">

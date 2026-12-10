@@ -209,3 +209,9 @@ def test_curseur_de_l_annee_avec_reperes_des_coupures():
     assert "HTB.timeSlider = function" in ui and 'type="range"' in ui and "rs-repere" in ui
     assert "HTB.timeSlider($(\"#curseur\")" in reseau and "curseur.set(t);" in reseau
     assert "/events?period=" in api and "E.events(period)" in api
+
+
+def test_curseur_zoome_a_la_molette():
+    ui = (WEB / "js" / "ui.js").read_text(encoding="utf-8")
+    assert 'addEventListener("wheel"' in ui and "passive: false" in ui
+    assert '["Année", Infinity], ["Mois", 31 * DAY], ["Semaine", 7 * DAY], ["Jour", DAY]' in ui
