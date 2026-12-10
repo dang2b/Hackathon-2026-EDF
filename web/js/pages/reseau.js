@@ -94,7 +94,7 @@ window.HTB.pages = window.HTB.pages || {};
         if (f === "word") {
           const open = S.state.lines.filter((l) => l.state !== "energized");
           const pairs = await Promise.all(open.map(async (l) => [l.id, (await api.constraints(l.id)).constraints || []]));
-          await HTB.exports.word({ map, t: ctx.t, state: S.state, config, n1: S.n1, meteo: S.meteoOn ? S.meteo : null, constraintsByLine: Object.fromEntries(pairs) });
+          await HTB.exports.word({ map, t: ctx.t, state: S.state, config, n1: S.n1, meteo: S.meteoOn ? S.meteo : null, constraintsByLine: Object.fromEntries(pairs), virtual: S.virtual });
         }
       } catch (err) { alert(`Export impossible : ${err.message}`); }
       $("#exporter").firstChild.textContent = "Exporter ";

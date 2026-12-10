@@ -155,7 +155,7 @@ L'interface reprend la charte **EDF Horizon** : barre latérale à quatre pages,
 | **Comparer deux états** | Instants A et B (⇄, +1 j / +1 sem. / +1 mois) ; synthèse (lignes qui changent, coupées, contraintes, postes isolés de A à B) ; vue **Différence** (une carte colorée par évolution) ou **Côte à côte** (deux cartes au zoom lié) ; tableau des changements et contraintes apparues / levées |
 | **Programme de travaux** | Synthèse du prévisionnel 2027 (chantiers, période, lignes, durée cumulée, conflits) ; **planning** de Gantt ou **liste** triable ; **conflits** (deux chantiers simultanés qui isolent ensemble un poste) ; import d'un programme (CSV ou JSON) contrôlé ligne par ligne |
 | **Méthode & paramétrage** | Origine des données, calcul des impacts, paramétrage par `config/config.yaml`, limites |
-| Exports | Menu Exporter : Word (document du jour), PDF (impression), SVG et PNG du schéma entier |
+| Exports | Menu Exporter : Word (document du jour, ou de la simulation en cours : alertes N-1 décrites, capacités de reprise, transits en 2025), PDF (impression), SVG et PNG du schéma entier |
 
 Raccourcis : ← → une heure, Maj + ← → un jour, espace pour la lecture, + − 0 pour le zoom.
 
@@ -198,6 +198,7 @@ Tout le paramétrage est dans `config/config.yaml`, modifiable sans toucher au c
 | Section | Ce qu'elle règle |
 |---|---|
 | `paths` | Emplacement du classeur réel, du jeu de démo et de la base SQLite. |
+| `analysis` | Mois d'hiver (`winter_months`) : choix de la limite de reprise N-2, hiver ou été. |
 | `demo` | Génération du jeu de démo : graine aléatoire, motif des noms anonymisés, décimales, alias des postes du classeur (`station_aliases`). |
 | `paths.open_data_capacities` | Copie locale de l'open data EDF Corse « Capacités d'accueil du réseau - Corse » (`data/open_data/`), rafraîchie par `python scripts/fetch_open_data.py` (connexion requise, jamais pendant la démo). |
 | `paths.station_names` | Fichier `config/noms_postes.csv` (colonnes `poste,nom`) : nom réel affiché pour chaque identifiant `PosteNN`. Un poste absent garde son identifiant. Relu à chaque requête de l'API. Colonne `poste_source` : nom du poste source dans l'open data EDF Corse, pour rattacher sa capacité d'accueil. |

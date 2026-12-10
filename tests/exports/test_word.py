@@ -80,3 +80,32 @@ def test_network_image_fits_on_a_page():
     document = Document(build_word_report("2025-03-11T10:00:00", _corsica_like_network(), []))
     picture = document.inline_shapes[0]
     assert picture.width <= Inches(6.3) and picture.height <= Inches(8.31)
+
+
+def test_word_report_describes_simulation_alerts_and_backup():
+    network = {
+        "lines": [
+            {"line_id": "A-B", "state": "virtual_outage", "from": "A", "to": "B"},
+            {"line_id": "B-C", "state": "energized", "from": "B", "to": "C"},
+        ],
+        "stations": [{"id": "A", "name": "Alpha"}, {"id": "B", "name": "Beta"}, {"id": "C", "name": "C"}],
+    }
+    n1 = {"virtual_outages": ["A-B"], "isolated_stations": ["A"], "risks": [{"line_id": "B-C", "isolated_stations": ["C"]}]}
+    backup = [
+        {"station": "A", "status": "secours partiel", "load_mw": 20.0, "limit_mw": 15.0, "deficit_mw": 5.0, "season": "hiver"},
+        {"station": "C", "status": "inconnu", "load_mw": None, "limit_mw": None, "deficit_mw": None, "season": "hiver"},
+    ]
+    document = Document(build_word_report("2027-01-10T10:00:00", network, [], n1=n1, backup=backup))
+    text = "\n".join(p.text for p in document.paragraphs)
+    cells = "\n".join(c.text for t in document.tables for r in t.rows for c in r.cells)
+    assert "Simulation : lignes consignées virtuellement : Alpha – Beta (A-B)" in text
+    assert "Ce document ne doit pas guider des manœuvres réelles" in text
+    assert "Alpha (A) : secours partiel" in text and "déficit de 5,0 MW" in text
+    assert "Beta – C (B-C)" in cells and "C : capacité de reprise non renseignée" in cells
+
+
+def test_word_report_adds_transits_column_for_history():
+    network = {"lines": [{"line_id": "A-B", "state": "energized", "from": "A", "to": "B"}], "stations": []}
+    document = Document(build_word_report("2025-03-11T10:00:00", network, [], transits={"A-B": 12.34}))
+    assert [c.text for c in document.tables[0].rows[0].cells][-1] == "Transit (MW)"
+    assert document.tables[0].rows[1].cells[-1].text == "12,3"

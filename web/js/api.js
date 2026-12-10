@@ -33,8 +33,8 @@ window.HTB = window.HTB || {};
     diff: (t1, t2) => (base ? get(`/diff?t1=${q(t1)}&t2=${q(t2)}`) : Promise.resolve(E.diff(t1, t2))),
     constraints: (id) => (base ? get(`/constraints/${q(id)}`) : Promise.resolve(E.constraints(id))),
     n1: (t, virtual) => (base ? get(`/n1?t=${q(t)}&line_ids=${q(virtual.join(","))}`) : Promise.resolve(E.n1(t, virtual))),
-    /** Adresse du document Word produit par l'API (python-docx), ou null en mode démo. */
-    wordUrl: (t) => (base ? `${base.replace(/\/$/, "")}/export/word?t=${q(t)}` : null),
+    /** Adresse du document Word produit par l'API (python-docx), ou null en mode démo. Avec les lignes simulées. */
+    wordUrl: (t, virtual = []) => (base ? `${base.replace(/\/$/, "")}/export/word?t=${q(t)}${virtual.length ? `&line_ids=${q(virtual.join(","))}` : ""}` : null),
     /** Transits de l'instant : {line_id: MW}. API : valeur de l'heure ; démo : moyenne du mois et de l'heure. */
     transits: (t) => (base ? get(`/transits?t=${q(t)}`).then((r) => r.transits) : Promise.resolve(demoTransits(t))),
     /** À appeler une fois au démarrage, avant antenna(). */

@@ -180,3 +180,19 @@ def test_capacities_route_serves_open_data_per_station():
     assert len(capacities) == 34
     assert all(key.startswith("Poste") for key in capacities)
     assert all("Licence Ouverte" in value["source"] for value in capacities.values())
+
+
+def test_word_export_of_a_simulation():
+    response = client.get("/export/word", params={"t": "2027-06-19T10:00:00", "line_ids": "Poste24-Poste34"})
+    assert response.status_code == 200
+    assert "rapport-htb-simulation.docx" in response.headers["content-disposition"]
+    from io import BytesIO
+    from docx import Document
+    text = "\n".join(p.text for p in Document(BytesIO(response.content)).paragraphs)
+    assert "Loreto – Sagone (Poste24-Poste34)" in text
+    assert "Alertes N-1" in text
+
+
+def test_word_export_rejects_unknown_simulated_line():
+    response = client.get("/export/word", params={"t": "2027-06-19T10:00:00", "line_ids": "Inconnue"})
+    assert response.status_code == 422

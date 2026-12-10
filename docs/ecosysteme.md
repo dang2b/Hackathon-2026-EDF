@@ -41,7 +41,7 @@ Aucune brique n'appelle de service externe : tout fonctionne hors ligne.
 | SVG | Interface web | Schéma affiché, avec les couches visibles. |
 | Word `.doc` (MHTML) | Interface web, mode démo sans API | Document de la journée composé dans le navigateur, ouvert par Word. |
 | PDF, PNG | Interface web | Schéma affiché, prêt à imprimer ou en image. |
-| Word `.docx` | `src/exports/` | Document de la journée : schéma, lignes ouvertes, alertes, contraintes. |
+| Word `.docx` | `src/exports/` | Document de la journée ou d'une simulation : schéma, état des lignes et transits, alertes N-1 décrites, capacités de reprise, contraintes. |
 
 ## Open data
 
