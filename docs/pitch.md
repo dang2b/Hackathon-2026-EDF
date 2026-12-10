@@ -9,7 +9,7 @@ Présentation de 5 minutes, jour 2 à 15h30. La démo en direct prend plus de la
 | 3 | Démo en direct | 2:50 | Parcours de `docs/scenario_demo.md` : 9 janvier 2025 (historique), 8 mars 2027 (prévisionnel), alertes N-1 et consignation virtuelle, comparaison 5 mars / 8 mars 2027, exports. Vidéo de secours prête. | Ça marche, sur un cas concret. |
 | 4 | Comment c'est construit | 0:25 | Schéma de `docs/architecture.md` : import → SQLite → calcul pur Python → API → interface. Paramétrage par `config/config.yaml`, sans toucher au code. | C'est maintenable et adaptable par EDF. |
 | 5 | Qualité et sécurité | 0:30 | Données réelles jamais dans le dépôt, jeu de démo anonymisé et vérifié par des tests, 100 % hors ligne, API locale, requêtes SQL paramétrées, testé sur macOS, Linux et Windows. | On peut faire confiance au prototype. |
-| 6 | Limites et suite | 0:30 | 2 ou 3 limites honnêtes (`docs/limites.md`, notamment l'analyse N-1 topologique) et la suite : capacités de reprise des postes, transits, animation temporelle, branchement sur les sources réelles. | On sait où on en est, et où aller. |
+| 6 | Limites et suite | 0:30 | 2 ou 3 limites honnêtes (`docs/limites.md`, notamment l'analyse N-1 topologique) et la suite : N-1 électrique (reports de charge), alerte automatique quand un poste isolé dépasse sa limite de reprise, branchement sur les sources réelles. Déjà faits en bonus, à citer si le temps le permet : animation temporelle, couche des transits, charge des postes en antenne. | On sait où on en est, et où aller. |
 
 Total : 5:00. Si la démo déborde, couper dans la diapositive 4.
 
@@ -24,7 +24,7 @@ Rang 1 = le plus important (cahier des charges). Donner le plus de temps et de p
 
 ## Préparation
 
-- [ ] Captures d'écran prises sur le parcours final (J2 après 12h).
+- [ ] Captures d'écran prises sur le parcours final, en mode API (J2 après 12h). Des captures de travail existent déjà ; les refaire après le gel.
 - [ ] Vidéo de secours enregistrée et copiée sur la machine de présentation et sur une clé USB.
 - [ ] Répétition chronométrée : moins de 5:00 deux fois de suite.
 - [ ] Démo testée sur la machine de présentation, sans Wi-Fi.

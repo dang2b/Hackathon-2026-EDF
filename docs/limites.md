@@ -21,7 +21,7 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 
 - **Analyse topologique.** Un poste est considéré comme alimenté s'il reste relié au reste du réseau par des lignes disponibles. Le prototype ne calcule ni transits, ni reports de charge, ni surcharges : une ligne restée en service est supposée capable de tout reprendre.
 - **Pas de postes sources.** Faute de liste des points d'injection, un poste est « alimenté » s'il appartient au plus grand ensemble connexe du réseau (`src/core/n1.py`).
-- **Capacités de reprise.** La comparaison entre la consommation d'un poste isolé et sa limite de reprise N-2 est un bonus, pas garanti dans le prototype.
+- **Capacités de reprise.** L'interface affiche, pour un poste en antenne, sa charge de la semaine face à sa limite de reprise N-2 (hiver ou été). Elle ne signale pas automatiquement un déficit.
 
 ## Interface
 
@@ -31,6 +31,8 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 - **Sous-schémas génériques.** Les postes ne sont pas décrits en détail : un sous-schéma montre un jeu de barres et un départ par ligne raccordée.
 - **Document Word du mode démo.** Sans API, il est composé dans le navigateur (format MHTML, ouvert par Word) ; en mode API, c'est celui de `src/exports/word.py` (`/export/word`).
 - **Transits.** La couche affiche la moyenne 2025 de chaque ligne pour le mois et l'heure choisis, et seulement en historique.
+- **Transits et capacités de reprise toujours en mode démo.** Même en mode API, ces deux informations sont lues dans `web/js/demo-data.js` : l'API ne les expose pas.
+- **Noms superposés.** À l'échelle par défaut, quelques noms de postes proches se chevauchent ; il faut zoomer pour les lire.
 
 ## Fonctionnement
 
