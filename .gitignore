@@ -1,0 +1,27 @@
+# Données réelles : jamais committées
+data/raw/
+*.db
+*.sqlite
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Exports générés
+output/
+
+# Éditeurs et OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude
+.claude/settings.local.json
+
+# Documents et données fournis par EDF : jamais committés
+docs/OneDrive_*/
+*.xlsx
