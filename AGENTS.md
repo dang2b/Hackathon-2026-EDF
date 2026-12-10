@@ -77,7 +77,7 @@ EDF fournit un classeur Excel de référence (`reseau_et_contraintes_reference.x
 Points d'attention :
 - Un poste porte encore un nom réel et n'a pas de coordonnées. `scripts/make_demo.py` le renomme et lui invente des coordonnées.
 - Le classeur ne décrit ni transformateurs, ni disjoncteurs, ni jeux de barres.
-- Les coordonnées des postes sont réelles. Les anonymiser (bruit aléatoire) reste à décider avec l'équipe.
+- Les coordonnées des postes sont réelles. Décision d'équipe : elles ne sont pas brouillées (jeu de référence fourni par EDF déjà anonymisé).
 
 Le classeur et les documents EDF restent hors du dépôt. Seul le jeu anonymisé de `data/demo/` (un CSV par feuille, même structure) est versionné.
 
@@ -218,6 +218,8 @@ Une fonctionnalité est terminée quand :
 - Postes et noms : feuille `postes`, avec coordonnées. Aucune donnée de transformateur n'est fournie : la couche transformateurs reste à construire ou à décrire dans `docs/limites.md`.
 - Couche transits : possible, à partir de `lignes_puissance_histo` (2025 seulement).
 - Classement du jury : rang 1 = le plus important (« de 1 (le plus important) à 10 », selon le cahier des charges).
+- Coordonnées des postes : conservées telles quelles, sans bruit aléatoire.
+- Nom des branches : `feat/<nom>`.
 - Vue : les coordonnées étant fournies, une carte géographique est possible, sans tuiles de fond (hors ligne).
 
 **Ouvertes**
@@ -225,6 +227,5 @@ Une fonctionnalité est terminée quand :
 À trancher avec l'équipe, à mettre à jour dès réponse :
 
 - Modèle imposé pour le document Word.
-- Anonymisation des coordonnées des postes (bruit aléatoire ou positions réelles).
 - Unités des transits et des consommations (MW supposés, à confirmer avec EDF).
 - Données du portail open data Corsica disponibles, et licence de réutilisation.

@@ -27,7 +27,7 @@ Questions à poser aux organisateurs ou à trancher dans l'équipe. Mettre à jo
 
 | # | Question | Proposition | Décision |
 |---|---|---|---|
-| A | Les coordonnées des postes sont réelles et sont dans `data/demo/postes.csv`, déjà committé. Les bruiter ? | Oui : ajouter un bruit aléatoire dans `scripts/make_demo.py` et régénérer le jeu, pour respecter « données anonymisées uniquement ». | |
+| A | Les coordonnées des postes sont réelles et sont dans `data/demo/postes.csv`, déjà committé. Les bruiter ? | Oui : ajouter un bruit aléatoire dans `scripts/make_demo.py` et régénérer le jeu, pour respecter « données anonymisées uniquement ». | **Non** : coordonnées conservées, le jeu de référence EDF étant déjà anonymisé. |
 | B | Docker en méthode d'installation principale ou optionnelle ? | Principale seulement si les 4 machines ont déjà Docker. | |
-| C | Nom des branches : `feat/<nom>` (AGENTS.md) ou `Feat-<nom>` (branches déjà créées) ? | Suivre AGENTS.md : `feat/<nom>`. | |
+| C | Nom des branches : `feat/<nom>` (AGENTS.md) ou `Feat-<nom>` (branches déjà créées) ? | Suivre AGENTS.md : `feat/<nom>`. | **`feat/<nom>`**. `Feat-` était une erreur ponctuelle. |
 | D | Comment afficher une ligne sans contrainte textuelle ? | Popup « aucune contrainte recensée ». | |
