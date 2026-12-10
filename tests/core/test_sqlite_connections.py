@@ -8,6 +8,7 @@ import sqlite3
 
 import pytest
 
+import src.core.sqlite_measures as sqlite_measures
 import src.core.sqlite_state as sqlite_state
 from scripts.create_db import create_db
 
@@ -35,6 +36,7 @@ def tracked_db(tmp_path, monkeypatch):
         return sqlite3.connect(path, factory=TrackedConnection)
 
     monkeypatch.setattr(sqlite_state, "connect", tracked_connect)
+    monkeypatch.setattr(sqlite_measures, "connect", tracked_connect)
     return db
 
 
@@ -43,6 +45,8 @@ def tracked_db(tmp_path, monkeypatch):
     lambda db: sqlite_state.get_constraints_from_db("Poste1-Poste2", db),
     lambda db: sqlite_state.get_network_topology_from_db(db),
     lambda db: sqlite_state.get_all_constraints_from_db(db),
+    lambda db: sqlite_measures.get_transits_from_db("2025-01-01T00:00:00", db),
+    lambda db: sqlite_measures.get_antenna_stations_from_db(db),
 ])
 def test_every_query_closes_its_connection(tracked_db, call):
     # La base de test est vide : la lecture d'état lève DatabaseNotReady,

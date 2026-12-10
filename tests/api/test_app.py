@@ -106,7 +106,8 @@ def test_missing_database_returns_503_not_fake_data(monkeypatch, tmp_path):
 
     monkeypatch.setattr(api_app, "DB_PATH", tmp_path / "absente.db")
     for url in ("/network", "/state?t=2025-06-01T10:00:00", "/constraints/Poste16-Poste40",
-                "/n1?t=2025-06-01T10:00:00", "/export/word?t=2025-06-01T10:00:00"):
+                "/n1?t=2025-06-01T10:00:00", "/export/word?t=2025-06-01T10:00:00",
+                "/transits?t=2025-06-01T10:00:00", "/antenna"):
         response = client.get(url)
         assert response.status_code == 503, url
         assert "create_db.py" in response.json()["detail"]
@@ -138,3 +139,16 @@ def test_database_path_comes_from_config():
     import src.api.app as api_app
 
     assert 'DB_PATH = resolve(load_config()["paths"]["database"])' in inspect.getsource(api_app)
+
+
+def test_transits_endpoint():
+    response = client.get("/transits?t=2025-03-11T10:00:00")
+    assert response.status_code == 200
+    assert len(response.json()["transits"]) == 48
+    assert client.get("/transits?t=pas-une-date").status_code == 422
+
+
+def test_antenna_endpoint():
+    response = client.get("/antenna")
+    assert response.status_code == 200
+    assert len(response.json()["Poste10"]["weekly_load"]) == 52
