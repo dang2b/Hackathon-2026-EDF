@@ -5,6 +5,8 @@ paths:
   raw_workbook: data/raw/reseau_et_contraintes_reference.xlsx
   # Jeu de démonstration anonymisé (committé).
   demo_dir: data/demo
+  # Base SQLite créée par create_db.py et remplie par import_data.py (non committée).
+  database: data/htb.db
 
 demo:
   # Graine du générateur : rend le jeu de démo reproductible.
