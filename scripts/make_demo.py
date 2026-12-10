@@ -24,14 +24,13 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.config import load_config, resolve  # noqa: E402
+from src.naming import join_line, split_line  # noqa: E402
 
 # Feuilles au format large : une colonne timestamp, une colonne par ligne.
 WIDE_SHEETS = ["lignes_dispo_histo", "lignes_dispo_prev", "lignes_puissance_histo"]
 ANTENNA_SHEET = "contrainte_postes_antenne"
 # Ligne (indexée à 0) de la feuille antenne qui contient les noms des postes.
 ANTENNA_NAMES_ROW = 3
-
-LINE_RE = re.compile(r"^(?P<a>[^-]+)-(?P<b>[^_]+)(?:_(?P<circuit>\w+))?$")
 
 CONSTRAINT_TEMPLATES = [
     "Transit limité à {mw} MW sur {other} pendant la consignation.",
@@ -41,18 +40,6 @@ CONSTRAINT_TEMPLATES = [
     "Jeu de barres {k} du poste {station} exploité en couplage ouvert.",
     "Production locale à limiter à {mw} MW côté {station}.",
 ]
-
-
-def split_line(name: str) -> tuple[str, str, str | None]:
-    """Découpe 'PosteA-PosteB_X' en (PosteA, PosteB, X)."""
-    m = LINE_RE.match(name)
-    if not m:
-        raise ValueError(f"Nom de ligne inattendu : {name!r}")
-    return m["a"], m["b"], m["circuit"]
-
-
-def join_line(a: str, b: str, circuit: str | None) -> str:
-    return f"{a}-{b}" + (f"_{circuit}" if circuit else "")
 
 
 def build_rename_map(stations: set[str], pattern: str, prefix: str) -> dict[str, str]:
