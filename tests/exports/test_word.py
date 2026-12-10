@@ -1,3 +1,5 @@
+import zipfile
+
 from docx import Document
 
 from src.exports.word import build_word_report
@@ -19,6 +21,11 @@ def test_word_report_contains_network_and_constraints():
     assert "Schéma de fonctionnement HTB" in text
     assert "Maintenir une capacité de secours." in text
     assert "Poste" not in text or "Aucun poste" not in text
+
+    with zipfile.ZipFile(report) as archive:
+        media = [name for name in archive.namelist() if name.startswith("word/media/")]
+        assert media
+        assert any(name.endswith(".png") for name in media)
 
 
 def test_word_report_shows_real_station_names_with_identifier():
