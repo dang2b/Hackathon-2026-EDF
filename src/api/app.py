@@ -7,7 +7,7 @@ from src.core.constraints import get_constraints
 from src.core.diff import diff_states
 from src.core.state import get_network_state
 from src.exports.word import build_word_report
-from src.config import resolve
+from src.config import load_display, resolve
 from src.core.n1 import analyze_n1
 from src.core.sqlite_state import (
     get_all_constraints_from_db,
@@ -78,6 +78,19 @@ def network():
         return get_network_topology_from_db(DB_PATH)
     except FileNotFoundError:
         return TOPOLOGY
+
+
+@app.get("/config")
+def display_config():
+    """Couleurs, libellés, couches et unités de config/config.yaml (section display).
+
+    Relu à chaque appel : une modification de la configuration est visible
+    au rechargement de la page, sans relancer l'API.
+    """
+    try:
+        return load_display()
+    except ValueError as error:
+        raise HTTPException(status_code=500, detail=str(error)) from error
 
 
 @app.get("/n1")
