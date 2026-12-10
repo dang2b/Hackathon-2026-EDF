@@ -168,16 +168,98 @@ def build_network_png(network: Mapping, line_styles: Mapping | None = None) -> B
     return output
 
 
+def _station_label(station_id: str, names: Mapping) -> str:
+    name = names.get(station_id, station_id)
+    return station_id if name == station_id else f"{name} ({station_id})"
+
+
+def _line_label(line_id: str, names: Mapping, station_a: str | None = None, station_b: str | None = None) -> str:
+    """« Castirla – Corscia (Poste17-Poste19) » si les noms des postes sont connus."""
+    if station_a is None or station_b is None:
+        ends = line_id.split("_")[0].split("-")
+        if len(ends) != 2:
+            return line_id
+        station_a, station_b = ends
+    a, b = names.get(station_a, station_a), names.get(station_b, station_b)
+    return line_id if (a, b) == (station_a, station_b) else f"{a} – {b} ({line_id})"
+
+
+def _backup_text(entry: Mapping | None) -> str:
+    if not entry or entry["status"] == "inconnu":
+        return "capacité de reprise non renseignée"
+    load = f"{entry['load_mw']:.1f}".replace(".", ",")
+    limit = f"{entry['limit_mw']:.1f}".replace(".", ",")
+    if entry["status"] == "secours partiel":
+        deficit = f"{entry['deficit_mw']:.1f}".replace(".", ",")
+        return f"secours partiel : {load} MW à reprendre, {limit} MW de reprise ({entry['season']}), déficit de {deficit} MW"
+    return f"secours complet : {load} MW à reprendre, {limit} MW de reprise ({entry['season']})"
+
+
+def _add_n1_section(document, n1: Mapping, backup: list[Mapping], names: Mapping) -> None:
+    """Alertes N-1 : postes déjà isolés, puis lignes dont la perte isolerait des postes."""
+    by_station = {entry["station"]: entry for entry in backup}
+    document.add_heading("Alertes N-1", level=2)
+    isolated = n1.get("isolated_stations", [])
+    if isolated:
+        document.add_paragraph(f"Postes déjà sans alimentation : {len(isolated)}.")
+        for station in isolated:
+            document.add_paragraph(
+                f"{_station_label(station, names)} : {_backup_text(by_station.get(station))}.",
+                style="List Bullet",
+            )
+    else:
+        document.add_paragraph("Aucun poste sans alimentation.")
+
+    risks = n1.get("risks", [])
+    if not risks:
+        document.add_paragraph("Aucune ligne critique : la perte d'une seconde ligne n'isolerait aucun poste.")
+        return
+    document.add_paragraph(
+        f"Lignes critiques : {len(risks)}. La perte d'une de ces lignes, en plus des consignations, "
+        "isolerait les postes indiqués (de la plus critique à la moins critique)."
+    )
+    table = document.add_table(rows=1, cols=3)
+    table.style = "Table Grid"
+    for cell, title in zip(table.rows[0].cells, ["Perte de la ligne", "Postes qui perdraient leur alimentation", "Capacité de reprise"]):
+        cell.text = title
+    for risk in risks:
+        row = table.add_row().cells
+        row[0].text = _line_label(risk["line_id"], names)
+        row[1].text = ", ".join(_station_label(s, names) for s in risk["isolated_stations"])
+        row[2].text = "\n".join(
+            f"{names.get(s, s)} : {_backup_text(by_station.get(s))}" for s in risk["isolated_stations"]
+        )
+
+
 def build_word_report(
     timestamp: str,
     network: Mapping,
     constraints: Iterable[Mapping],
     line_styles: Mapping | None = None,
+    n1: Mapping | None = None,
+    backup: Iterable[Mapping] | None = None,
+    transits: Mapping | None = None,
 ) -> BytesIO:
-    """Génère un rapport Word du réseau à un instant donné (noms réels des postes s'ils sont configurés)."""
+    """Génère un rapport Word du réseau à un instant donné (noms réels des postes s'ils sont configurés).
+
+    n1 : résultat de l'analyse N-1 (route /n1), avec les lignes consignées virtuellement ;
+    backup : capacités de reprise des postes menacés (src/core/backup.py) ;
+    transits : transit (MW) par ligne, pour une date de l'historique.
+    """
+    names = {station["id"]: station.get("name", station["id"]) for station in network.get("stations", [])}
+    virtual = list((n1 or {}).get("virtual_outages", []))
     document = Document()
     document.add_heading("Schéma de fonctionnement HTB", level=1)
     document.add_paragraph(f"Instant étudié : {timestamp}")
+    if virtual:
+        document.add_paragraph(
+            "Simulation : lignes consignées virtuellement : "
+            + ", ".join(_line_label(line_id, names) for line_id in virtual) + "."
+        )
+    document.add_paragraph(
+        "Prototype pédagogique : données anonymisées, contraintes fictives, unités à valider. "
+        "Ce document ne doit pas guider des manœuvres réelles."
+    )
 
     document.add_heading("Schéma du réseau", level=2)
     picture = build_network_png(network, line_styles)
@@ -188,28 +270,38 @@ def build_word_report(
     document.add_picture(picture, width=Inches(min(6.3, 8.3 * ratio)))
 
     document.add_heading("État du réseau", level=2)
-    table = document.add_table(rows=1, cols=3)
+    labels = {**LABELS, **{key: style.get("label", LABELS.get(key, key)) for key, style in (line_styles or {}).items()}}
+    transits = transits or {}
+    columns = ["Ligne", "État", "Source"] + (["Transit (MW)"] if transits else [])
+    table = document.add_table(rows=1, cols=len(columns))
     table.style = "Table Grid"
-    headers = table.rows[0].cells
-    headers[0].text = "Ligne"
-    headers[1].text = "État"
-    headers[2].text = "Source"
+    for cell, title in zip(table.rows[0].cells, columns):
+        cell.text = title
 
     for line in network.get("lines", []):
         row = table.add_row().cells
-        row[0].text = str(line.get("name", line.get("line_id", "")))
-        row[1].text = str(line.get("state", "unknown"))
-        row[2].text = str(line.get("source", "none"))
+        line_id = str(line.get("line_id", line.get("name", "")))
+        row[0].text = _line_label(line_id, names, line.get("from"), line.get("to"))
+        row[1].text = labels.get(line.get("state", "unknown"), str(line.get("state", "unknown")))
+        row[2].text = {"historical": "historique", "forecast": "prévisionnel"}.get(line.get("source"), str(line.get("source", "")))
+        if transits:
+            value = transits.get(line_id)
+            row[3].text = "" if value is None else f"{value:.1f}".replace(".", ",")
+
+    if n1 is not None:
+        _add_n1_section(document, n1, list(backup or []), names)
 
     document.add_heading("Contraintes", level=2)
     constraint_list = list(constraints)
     if constraint_list:
+        current_line = None
         for constraint in constraint_list:
+            line_id = constraint.get("line_id")
+            if line_id and line_id != current_line:
+                document.add_heading(_line_label(line_id, names), level=3)
+                current_line = line_id
             number = constraint.get("number", constraint.get("order", ""))
-            document.add_paragraph(
-                f"{number}. {constraint.get('text', '')}",
-                style="List Number",
-            )
+            document.add_paragraph(f"{number}. {constraint.get('text', '')}")
     else:
         document.add_paragraph("Aucune contrainte renseignée.")
 
@@ -220,7 +312,6 @@ def build_word_report(
         for station in (line.get("from"), line.get("to"))
         if station
     })
-    names = {station["id"]: station.get("name", station["id"]) for station in network.get("stations", [])}
     if station_ids:
         for station_id in station_ids:
             name = names.get(station_id, station_id)

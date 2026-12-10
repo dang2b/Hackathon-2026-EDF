@@ -14,6 +14,12 @@ paths:
   # capacités d'accueil des postes sources, Licence Ouverte 2.0.
   open_data_capacities: data/open_data/capacites_accueil_corse.csv
 
+# --- Analyse ----------------------------------------------------------------
+analysis:
+  # Mois (1 à 12) où s'applique la limite de reprise N-2 d'hiver ; les autres, celle d'été.
+  # Même règle que l'interface (web/js/substation.js).
+  winter_months: [1, 2, 3, 10, 11, 12]
+
 demo:
   # Graine du générateur : rend le jeu de démo reproductible.
   seed: 42

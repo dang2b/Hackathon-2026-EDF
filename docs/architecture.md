@@ -53,7 +53,7 @@ Tout tourne sur la machine locale : aucun appel réseau au lancement ni pendant 
 | `GET /constraints/{line_id}` | Contraintes de la ligne, et charges des postes concernés. |
 | `GET /config` | Paramètres d'affichage de `config/config.yaml` (section `display`) : couleurs, libellés et traits des états, couches, unités. Relus à chaque appel. |
 | `GET /n1?t=&line_ids=` | Analyse N-1 à l'instant t, avec en option des lignes consignées virtuellement (séparées par des virgules) : postes déjà isolés, et pour chaque ligne restante les postes que sa perte isolerait, de la plus critique à la moins critique. |
-| `GET /export/word?t=` | Document Word de la journée (`rapport-htb.docx`). |
+| `GET /export/word?t=&line_ids=` | Document Word de la journée (`rapport-htb.docx`) : schéma, état des lignes (avec les transits en 2025), alertes N-1 décrites et capacité de reprise des postes menacés (`src/core/backup.py`), contraintes des lignes ouvertes. Avec `line_ids`, rapport de la simulation (`rapport-htb-simulation.docx`), ces lignes marquées « consignation simulée ». |
 | `GET /transits?t=` | Transit (MW) de chaque ligne à l'heure t, `{"timestamp", "transits": {ligne: MW}}`. Vide hors de 2025, seule année mesurée. |
 | `GET /capacities` | Capacités d'accueil des postes sources (open data EDF Corse, Licence Ouverte 2.0), par identifiant de poste. |
 | `GET /antenna` | Postes en antenne : charge des 52 semaines et limites de reprise N-2 hiver et été (`null` si absente de la source). |

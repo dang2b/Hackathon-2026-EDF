@@ -23,7 +23,7 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 
 - **Analyse topologique.** Un poste est considéré comme alimenté s'il reste relié au reste du réseau par des lignes disponibles. Le prototype ne calcule ni transits, ni reports de charge, ni surcharges : une ligne restée en service est supposée capable de tout reprendre.
 - **Pas de postes sources.** Faute de liste des points d'injection, un poste est « alimenté » s'il appartient au plus grand ensemble connexe du réseau (`src/core/n1.py`).
-- **Capacités de reprise.** L'interface affiche, pour un poste en antenne, sa charge de la semaine face à sa limite de reprise N-2 (hiver ou été). Un déficit de reprise est signalé dans la fiche du poste sélectionné, mais pas en alerte sur la carte.
+- **Capacités de reprise.** L'interface affiche, pour un poste en antenne, sa charge de la semaine face à sa limite de reprise N-2 (hiver ou été). Un déficit de reprise est signalé dans la fiche du poste sélectionné et, pour chaque poste menacé, dans le document Word (`src/core/backup.py` : charge de la semaine face à la limite de la saison, mois d'hiver dans `analysis.winter_months`) ; il n'est pas en alerte sur la carte.
 
 ## Interface
 

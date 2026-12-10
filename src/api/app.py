@@ -6,6 +6,7 @@ from src.core.diff import diff_states
 from src.exports.word import build_word_report
 from src.config import load_config, load_display, load_station_names, resolve
 from src.naming import apply_station_names
+from src.core.backup import assess_backup
 from src.core.n1 import analyze_n1
 from src.core.open_data import load_station_capacities
 from src.core.sqlite_measures import get_antenna_stations_from_db, get_transits_from_db
@@ -14,6 +15,7 @@ from src.core.sqlite_state import (
     get_constraints_from_db,
     get_network_state_from_db,
     get_network_topology_from_db,
+    parse_timestamp,
 )
 
 app = FastAPI(title="Réseau HTB Corse", version="0.1.0")
@@ -113,35 +115,31 @@ def display_config():
         raise HTTPException(status_code=500, detail=str(error)) from error
 
 
-@app.get("/n1")
-def n1_analysis(
-    t: str = Query(..., description="Instant ISO 8601"),
-    line_ids: str = Query("", description="Lignes consignées virtuellement, séparées par des virgules"),
-):
-    try:
-        state_data = network_state(t)
-        topology = get_network_topology_from_db(DB_PATH)
-    except ValueError as error:
-        raise HTTPException(status_code=422, detail=f"Instant invalide: {error}") from error
-
+def parse_virtual_ids(line_ids: str, topology: dict) -> set[str]:
+    """Lignes consignées virtuellement, séparées par des virgules ; 422 si une ligne est inconnue."""
     virtual_ids = {item.strip() for item in line_ids.split(",") if item.strip()}
-    known_line_ids = {line["id"] for line in topology["lines"]}
-    unknown_ids = virtual_ids - known_line_ids
+    unknown_ids = virtual_ids - {line["id"] for line in topology["lines"]}
     if unknown_ids:
         raise HTTPException(status_code=422, detail=f"Ligne(s) inconnue(s): {', '.join(sorted(unknown_ids))}")
-    out_ids = {
-        line["line_id"]
-        for line in state_data["lines"]
-        if line["state"] == "out_of_service"
-    }
+    return virtual_ids
 
+
+def compute_n1(t: str, line_ids: str) -> tuple[dict, dict]:
+    """État du réseau à t et analyse N-1, avec les lignes consignées virtuellement."""
+    try:
+        state_data = network_state(t)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=f"Instant invalide: {error}") from error
+    topology = get_network_topology_from_db(DB_PATH)
+    virtual_ids = parse_virtual_ids(line_ids, topology)
+    out_ids = {line["line_id"] for line in state_data["lines"] if line["state"] == "out_of_service"}
     result = analyze_n1(
         topology["stations"],
         topology["lines"],
         open_line_ids=virtual_ids,
         out_of_service_line_ids=out_ids,
     )
-    return {
+    return state_data, {
         "timestamp": state_data["timestamp"],
         "source": state_data["source"],
         "virtual_outages": sorted(virtual_ids),
@@ -149,25 +147,51 @@ def n1_analysis(
     }
 
 
-@app.get("/export/word")
-def export_word(t: str = Query(..., description="Instant ISO 8601")):
-    try:
-        state_data = network_state(t)
-    except ValueError as error:
-        raise HTTPException(status_code=422, detail=f"Instant invalide: {error}") from error
+@app.get("/n1")
+def n1_analysis(
+    t: str = Query(..., description="Instant ISO 8601"),
+    line_ids: str = Query("", description="Lignes consignées virtuellement, séparées par des virgules"),
+):
+    return compute_n1(t, line_ids)[1]
 
-    open_line_ids = {
-        line["line_id"]
-        for line in state_data["lines"]
-        if line["state"] == "out_of_service"
-    }
+
+@app.get("/export/word")
+def export_word(
+    t: str = Query(..., description="Instant ISO 8601"),
+    line_ids: str = Query("", description="Lignes consignées virtuellement (simulation), séparées par des virgules"),
+):
+    """Rapport Word du jour : schéma, état, transits (2025), alertes N-1 et capacités de reprise, contraintes.
+
+    Avec line_ids, le rapport décrit la simulation : ces lignes sont marquées « consignation simulée ».
+    """
+    state_data, n1 = compute_n1(t, line_ids)
+    virtual_ids = set(n1["virtual_outages"])
+    for line in state_data["lines"]:
+        if line["line_id"] in virtual_ids:
+            line["state"] = "virtual_outage"
+    open_line_ids = sorted(
+        line["line_id"] for line in state_data["lines"] if line["state"] in ("out_of_service", "virtual_outage")
+    )
     constraints_data = []
-    for open_line_id in sorted(open_line_ids):
+    for open_line_id in open_line_ids:
         constraints_data.extend(get_constraints_from_db(open_line_id, DB_PATH))
-    report = build_word_report(t, state_data, constraints_data, load_display()["line_states"])
-    headers = {"Content-Disposition": 'attachment; filename="rapport-htb.docx"'}
+
+    antenna = get_antenna_stations_from_db(DB_PATH)
+    winter_months = load_config().get("analysis", {}).get("winter_months", [1, 2, 3, 10, 11, 12])
+    at_risk = set(n1["isolated_stations"]) | {s for risk in n1["risks"] for s in risk["isolated_stations"]}
+    backup = assess_backup(at_risk, antenna, parse_timestamp(t), winter_months)
+    transits = get_transits_from_db(t, DB_PATH)["transits"]
+
+    report = build_word_report(
+        t, state_data, constraints_data, load_display()["line_states"],
+        n1=n1, backup=backup, transits=transits,
+    )
+    name = "rapport-htb-simulation.docx" if virtual_ids else "rapport-htb.docx"
+    headers = {"Content-Disposition": f'attachment; filename="{name}"'}
     return StreamingResponse(
         report,
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         headers=headers,
     )
+
+
