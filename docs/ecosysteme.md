@@ -16,7 +16,7 @@ Briques utilisées, versions, et formats d'entrée et de sortie. Les versions Py
 | python-docx | 1.2.0 | Génération du document Word de la journée. |
 | pytest | 9.2.0 | Tests automatisés. |
 | httpx | 0.29.0 | Client HTTP des tests de l'API. |
-| Bibliothèque JavaScript (SVG ou Leaflet) | à compléter | Affichage du schéma, copiée dans `web/vendor/`. |
+| HTML, CSS, JavaScript | sans bibliothèque | Interface (`web/`) : schéma en SVG dessiné directement, sans outil de construction ni dépendance externe. `web/vendor/` reste vide. |
 
 Aucune brique n'appelle de service externe : tout fonctionne hors ligne.
 
@@ -36,6 +36,7 @@ Aucune brique n'appelle de service externe : tout fonctionne hors ligne.
 | SQLite `.db` | `scripts/create_db.py`, `scripts/import_data.py` | Base du réseau, schéma dans `src/db/schema.sql`. Données horaires au format long : environ 1,3 million de rangées. |
 | JSON | API FastAPI | Topologie, état à t, différence, contraintes, risques N-1. |
 | SVG | Interface web | Schéma affiché, avec les couches visibles. |
+| Word `.doc` (MHTML) | Interface web, mode démo sans API | Document de la journée composé dans le navigateur, ouvert par Word. |
 | Word `.docx` | `src/exports/` | Document de la journée : schéma, lignes ouvertes, alertes, contraintes. |
 
 ## Open data

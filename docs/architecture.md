@@ -19,6 +19,7 @@ flowchart LR
     CORE --> API["src/api (FastAPI)<br/>JSON"]
     CORE --> EXP["src/exports<br/>Word (python-docx)"]
     API --> WEB["web/ (navigateur)<br/>schéma SVG, couches,<br/>popups, comparaison"]
+    DEMOJS["web/js/demo-data.js<br/>extrait du jeu de démo"] -. "mode démo, sans API" .-> WEB
     WEB -- "export SVG" --> SVG["fichier .svg"]
     EXP --> DOCX["fichier .docx"]
 
@@ -37,7 +38,7 @@ Tout tourne sur la machine locale : aucun appel réseau au lancement ni pendant 
 | Stockage | `src/db/`, `data/htb.db` | Base SQLite : postes, lignes, disponibilités horaires (historique et prévisionnel), transits, travaux, contraintes, charges des postes. | sqlite3 |
 | Calcul | `src/core/` | État de chaque ligne à un instant t, différence entre deux instants, contraintes d'une ligne ouverte, analyse N-1 sur le graphe des lignes disponibles (postes qui perdraient leur alimentation après la perte d'un second ouvrage). Pur Python, testable seul. | `src/db` |
 | API | `src/api/` | Expose le calcul en JSON. Valide les dates et les identifiants de lignes reçus. Aucune logique métier. | FastAPI, `src/core` |
-| Interface | `web/` | Schéma SVG, sélecteur date et heure, couches, bascule historique/prévisionnel, comparaison, popups, consignation virtuelle et alertes N-1, export SVG. | API |
+| Interface | `web/` | Schéma SVG, sélecteur date et heure, couches, bascule historique/prévisionnel, comparaison, popups et sous-schémas, consignation virtuelle et alertes N-1, animation, exports SVG et Word. Deux modes : API (`?api=http://127.0.0.1:8000`) ou démo, sans serveur, sur les données de `web/js/demo-data.js`. | API ou `demo-data.js` |
 | Exports | `src/exports/` | Document Word de la journée. | python-docx, `src/core` |
 
 **Règle principale :** la logique métier est uniquement dans `src/core`. L'API et l'interface l'appellent, elles ne recalculent rien. C'est ce qui permet de tester le calcul sans navigateur ni serveur.
@@ -68,7 +69,7 @@ Défini dans [`src/db/schema.sql`](../src/db/schema.sql). Les horodatages sont s
 
 ## Qualité
 
-- Tests : `tests/core/` (cas limites du calcul), `tests/api/` (réponses JSON), `tests/exports/` (SVG et Word), `tests/scripts/` (import, jeu de démo, vérification d'installation), `tests/test_demo_scenario.py` (test de bout en bout : joue chaque étape de la démo à travers l'API).
+- Tests : `tests/core/` (cas limites du calcul), `tests/api/` (réponses JSON), `tests/exports/` (SVG et Word), `tests/scripts/` (import, jeu de démo, vérification d'installation), `tests/web/` (fichiers de l'interface, aucune ressource externe, données de démo à jour), `tests/test_demo_scenario.py` (test de bout en bout : joue chaque étape de la démo à travers l'API).
 - `scripts/check_install.py` vérifie l'installation sur chaque machine (OS, Python, dépendances, données réelles et documents EDF hors de Git, tests).
 
 Les briques, leurs versions et les formats d'entrée et de sortie sont détaillés dans [`ecosysteme.md`](ecosysteme.md).
