@@ -1,139 +1,178 @@
-import struct
-import zlib
+import math
 from io import BytesIO
+from pathlib import Path
 from typing import Iterable, Mapping
 
 from docx import Document
 from docx.shared import Inches
+from PIL import Image, ImageDraw, ImageFont
 
 
+# Couleurs par défaut des états (mêmes valeurs que config/config.yaml, section display.line_states).
 COLORS = {
-    "energized": (0, 158, 115),
-    "out_of_service": (213, 94, 0),
-    "degraded": (230, 159, 0),
-    "virtual_outage": (204, 121, 167),
-    "unknown": (153, 153, 153),
+    "energized": "#009E73",
+    "out_of_service": "#D55E00",
+    "degraded": "#E69F00",
+    "virtual_outage": "#CC79A7",
+    "unknown": "#999999",
 }
+LABELS = {
+    "energized": "Sous tension",
+    "out_of_service": "Consignée pour travaux",
+    "degraded": "État spécial (dégradé)",
+    "virtual_outage": "Consignation simulée",
+    "unknown": "État inconnu",
+}
+STATION_COLOR = "#0072B2"
+# Police Inter, déjà embarquée pour l'interface (licence OFL) : accents et lisibilité.
+FONT_PATH = Path(__file__).resolve().parents[2] / "web" / "vendor" / "fonts" / "inter-latin-wght.woff2"
+SCALE = 2          # dessin en double résolution puis réduction : traits et textes lissés
+WIDTH = 900        # largeur finale de l'image, en pixels
+MARGIN = 70
 
 
-def _png_chunk(chunk_type: bytes, data: bytes) -> bytes:
-    return (
-        struct.pack(">I", len(data))
-        + chunk_type
-        + data
-        + struct.pack(">I", zlib.crc32(chunk_type + data) & 0xFFFFFFFF)
-    )
+def _project(stations: list[Mapping], width: int, margin: int) -> tuple[dict, int]:
+    """Positions (x, y) des postes, proportions géographiques conservées.
+
+    Une seule échelle pour les deux axes, avec la correction cos(latitude) :
+    un degré de longitude est plus court qu'un degré de latitude en Corse.
+    """
+    placed = [s for s in stations if s.get("latitude") is not None and s.get("longitude") is not None]
+    if not placed:
+        return {}, width
+    lats = [float(s["latitude"]) for s in placed]
+    lons = [float(s["longitude"]) for s in placed]
+    k = math.cos(math.radians((min(lats) + max(lats)) / 2))
+    span_x = max((max(lons) - min(lons)) * k, 1e-4)
+    span_y = max(max(lats) - min(lats), 1e-4)
+    scale = (width - 2 * margin) / span_x
+    height = int(span_y * scale) + 2 * margin
+    positions = {
+        s["id"]: (
+            margin + (float(s["longitude"]) - min(lons)) * k * scale,
+            margin + (max(lats) - float(s["latitude"])) * scale,
+        )
+        for s in placed
+    }
+    return positions, height
 
 
-def _draw_line(pixels: bytearray, width: int, x1: int, y1: int, x2: int, y2: int, color: tuple[int, int, int], thickness: int = 3) -> None:
-    dx = abs(x2 - x1)
-    sx = 1 if x1 < x2 else -1
-    dy = -abs(y2 - y1)
-    sy = 1 if y1 < y2 else -1
-    error = dx + dy
-
-    while True:
-        for offset_x in range(-thickness, thickness + 1):
-            for offset_y in range(-thickness, thickness + 1):
-                if offset_x * offset_x + offset_y * offset_y > thickness * thickness:
-                    continue
-                px = x1 + offset_x
-                py = y1 + offset_y
-                if 0 <= px < width and 0 <= py < len(pixels) // (width * 3):
-                    index = (py * width + px) * 3
-                    pixels[index:index + 3] = bytes(color)
-
-        if x1 == x2 and y1 == y2:
-            break
-        twice_error = 2 * error
-        if twice_error >= dy:
-            error += dy
-            x1 += sx
-        if twice_error <= dx:
-            error += dx
-            y1 += sy
+def _font(size: int) -> ImageFont.FreeTypeFont:
+    """Police Inter en graisse 600 ; police par défaut de Pillow si elle ne peut pas être lue."""
+    try:
+        font = ImageFont.truetype(str(FONT_PATH), size)
+        try:
+            font.set_variation_by_axes([600])
+        except OSError:
+            pass
+        return font
+    except OSError:
+        return ImageFont.load_default(size=size)
 
 
-def _draw_circle(pixels: bytearray, width: int, cx: int, cy: int, radius: int, color: tuple[int, int, int]) -> None:
-    height = len(pixels) // (width * 3)
-    for py in range(max(0, cy - radius), min(height, cy + radius + 1)):
-        for px in range(max(0, cx - radius), min(width, cx + radius + 1)):
-            if (px - cx) ** 2 + (py - cy) ** 2 <= radius ** 2:
-                index = (py * width + px) * 3
-                pixels[index:index + 3] = bytes(color)
+def _overlaps(box: tuple, boxes: list[tuple]) -> bool:
+    return any(box[0] < b[2] and b[0] < box[2] and box[1] < b[3] and b[1] < box[3] for b in boxes)
 
 
-def build_network_png(network: Mapping) -> BytesIO:
-    """Produit une image PNG locale du réseau sans bibliothèque graphique externe."""
-    width, height = 1200, 700
-    pixels = bytearray((248, 250, 252) * (width * height))
+def _dashed(draw: ImageDraw.ImageDraw, a: tuple, b: tuple, fill: str, width: int, dash: float, gap: float) -> None:
+    length = math.dist(a, b)
+    if length == 0:
+        return
+    ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+    pos = 0.0
+    while pos < length:
+        end = min(pos + dash, length)
+        draw.line([(a[0] + ux * pos, a[1] + uy * pos), (a[0] + ux * end, a[1] + uy * end)], fill=fill, width=width)
+        pos = end + gap
 
-    stations = network.get("stations", [])
-    position_by_id = {}
 
-    coordinate_stations = [
-        station for station in stations
-        if station.get("latitude") is not None and station.get("longitude") is not None
-    ]
-    if coordinate_stations:
-        latitudes = [float(station["latitude"]) for station in coordinate_stations]
-        longitudes = [float(station["longitude"]) for station in coordinate_stations]
-        min_lat, max_lat = min(latitudes), max(latitudes)
-        min_lon, max_lon = min(longitudes), max(longitudes)
-        lat_span = max(max_lat - min_lat, 0.0001)
-        lon_span = max(max_lon - min_lon, 0.0001)
-        for station in coordinate_stations:
-            station_id = station.get("id", station.get("name"))
-            x = int(80 + (float(station["longitude"]) - min_lon) / lon_span * (width - 160))
-            y = int(height - 80 - (float(station["latitude"]) - min_lat) / lat_span * (height - 160))
-            position_by_id[station_id] = (x, y)
+def build_network_png(network: Mapping, line_styles: Mapping | None = None) -> BytesIO:
+    """Schéma du réseau en PNG : postes à leurs coordonnées, lignes colorées par état, noms, légende.
 
-    line_items = network.get("lines", [])
-    fallback_stations = sorted({
-        station
-        for line in line_items
-        for station in (line.get("from"), line.get("to"))
-        if station
-    })
-    for index, station_id in enumerate(fallback_stations):
-        if station_id not in position_by_id:
-            columns = 7
-            column = index % columns
-            row = index // columns
-            position_by_id[station_id] = (150 + column * 150, 120 + row * 150)
+    line_styles : section display.line_states de la configuration ({état: {color, label}}) ;
+    à défaut, couleurs et libellés par défaut ci-dessus.
+    """
+    colors = {**COLORS, **{k: v["color"] for k, v in (line_styles or {}).items() if "color" in v}}
+    labels = {**LABELS, **{k: v["label"] for k, v in (line_styles or {}).items() if "label" in v}}
+    s = SCALE
+    stations = list(network.get("stations", []))
+    positions, height = _project(stations, WIDTH * s, MARGIN * s)
+    lines = [l for l in network.get("lines", []) if l.get("from") in positions and l.get("to") in positions]
+    states = [st for st in colors if any(l.get("state", "unknown") == st for l in lines)]
+    legend_h = (30 + 26 * len(states)) * s
+    image = Image.new("RGB", (WIDTH * s, height + legend_h), "white")
+    draw = ImageDraw.Draw(image)
+    font = _font(13 * s)
 
-    for line in line_items:
-        station_a = line.get("from", line.get("station_a"))
-        station_b = line.get("to", line.get("station_b"))
-        if station_a not in position_by_id or station_b not in position_by_id:
-            continue
-        x1, y1 = position_by_id[station_a]
-        x2, y2 = position_by_id[station_b]
-        color = COLORS.get(line.get("state", "unknown"), COLORS["unknown"])
-        _draw_line(pixels, width, x1, y1, x2, y2, color)
+    # Circuits doublés (_A, _B) : légèrement décalés pour rester visibles.
+    pairs: dict[tuple, list] = {}
+    for line in lines:
+        pairs.setdefault(tuple(sorted((line["from"], line["to"]))), []).append(line)
+    for group in pairs.values():
+        for index, line in enumerate(group):
+            (x1, y1), (x2, y2) = positions[line["from"]], positions[line["to"]]
+            shift = (index - (len(group) - 1) / 2) * 5 * s
+            length = math.dist((x1, y1), (x2, y2)) or 1
+            nx, ny = -(y2 - y1) / length * shift, (x2 - x1) / length * shift
+            a, b = (x1 + nx, y1 + ny), (x2 + nx, y2 + ny)
+            state = line.get("state", "unknown")
+            if state == "energized":
+                draw.line([a, b], fill=colors[state], width=3 * s)
+            else:
+                _dashed(draw, a, b, colors.get(state, colors["unknown"]), 4 * s, 9 * s, 5 * s)
 
-    for position in position_by_id.values():
-        _draw_circle(pixels, width, position[0], position[1], 7, (0, 114, 178))
+    names = {st["id"]: st.get("name") or st["id"] for st in stations}
+    center_x = WIDTH * s / 2
+    r = 5 * s
+    for x, y in positions.values():
+        draw.ellipse([x - r, y - r, x + r, y + r], fill=STATION_COLOR, outline="white", width=s)
+    # Noms vers l'extérieur de l'île ; si la place est prise, autre côté puis au-dessus ou en dessous.
+    placed: list[tuple] = []
+    for station_id, (x, y) in sorted(positions.items(), key=lambda item: item[1][1]):
+        right = x >= center_x
+        d, h = 8 * s, 15 * s
+        candidates = [(d, 0, "lm" if right else "rm"), (-d, 0, "rm" if right else "lm"),
+                      (0, -h, "md"), (0, h, "ma"), (d, -h, "lm"), (d, h, "lm"), (-d, -h, "rm"), (-d, h, "rm")]
+        if not right:
+            candidates[0], candidates[1] = (-d, 0, "rm"), (d, 0, "lm")
+        chosen = None
+        for dx, dy, anchor in candidates:
+            box = draw.textbbox((x + dx, y + dy), names[station_id], font=font, anchor=anchor, stroke_width=2 * s)
+            if not _overlaps(box, placed):
+                chosen = (dx, dy, anchor, box)
+                break
+        if chosen is None:
+            dx, dy, anchor = candidates[0]
+            chosen = (dx, dy, anchor, draw.textbbox((x + dx, y + dy), names[station_id], font=font, anchor=anchor))
+        dx, dy, anchor, box = chosen
+        placed.append(box)
+        draw.text((x + dx, y + dy), names[station_id], font=font, fill="#0B1533",
+                  anchor=anchor, stroke_width=2 * s, stroke_fill="white")
 
-    raw = bytearray()
-    for y in range(height):
-        raw.append(0)
-        start = y * width * 3
-        raw.extend(pixels[start:start + width * 3])
+    # Légende des états présents
+    y = height + 10 * s
+    draw.text((MARGIN * s, y), "Légende", font=font, fill="#0B1533")
+    for state in states:
+        y += 26 * s
+        a, b = (MARGIN * s, y), (MARGIN * s + 40 * s, y)
+        if state == "energized":
+            draw.line([a, b], fill=colors[state], width=3 * s)
+        else:
+            _dashed(draw, a, b, colors[state], 4 * s, 9 * s, 5 * s)
+        draw.text((MARGIN * s + 52 * s, y), labels.get(state, state), font=font, fill="#0B1533", anchor="lm")
 
-    png = BytesIO()
-    png.write(b"\x89PNG\r\n\x1a\n")
-    png.write(_png_chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)))
-    png.write(_png_chunk(b"IDAT", zlib.compress(bytes(raw), 9)))
-    png.write(_png_chunk(b"IEND", b""))
-    png.seek(0)
-    return png
+    image = image.resize((image.width // s, image.height // s), Image.LANCZOS)
+    output = BytesIO()
+    image.save(output, format="PNG", optimize=True)
+    output.seek(0)
+    return output
 
 
 def build_word_report(
     timestamp: str,
     network: Mapping,
     constraints: Iterable[Mapping],
+    line_styles: Mapping | None = None,
 ) -> BytesIO:
     """Génère un rapport Word du réseau à un instant donné (noms réels des postes s'ils sont configurés)."""
     document = Document()
@@ -141,7 +180,12 @@ def build_word_report(
     document.add_paragraph(f"Instant étudié : {timestamp}")
 
     document.add_heading("Schéma du réseau", level=2)
-    document.add_picture(build_network_png(network), width=Inches(6.8))
+    picture = build_network_png(network, line_styles)
+    with Image.open(picture) as image:
+        ratio = image.width / image.height
+    picture.seek(0)
+    # Tenir dans une page A4 portrait : 6,3 pouces de large, 8,3 de haut au plus.
+    document.add_picture(picture, width=Inches(min(6.3, 8.3 * ratio)))
 
     document.add_heading("État du réseau", level=2)
     table = document.add_table(rows=1, cols=3)

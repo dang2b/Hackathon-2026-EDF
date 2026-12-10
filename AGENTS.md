@@ -76,7 +76,7 @@ EDF fournit un classeur Excel de référence (`reseau_et_contraintes_reference.x
 
 Points d'attention :
 - Un poste porte encore un nom réel et n'a pas de coordonnées. `scripts/make_demo.py` lui donne l'identifiant `Poste46` et lui invente des coordonnées ; son nom réel est affiché via `config/noms_postes.csv`.
-- Noms réels des postes : autorisés par EDF (10/12/2026). `config/noms_postes.csv` (colonnes `poste,nom`) associe chaque identifiant `PosteNN` à son nom affiché ; un poste absent garde son identifiant. Le classeur ne donne pas cette correspondance : elle est à remplir à partir des informations d'EDF, jamais devinée.
+- Noms réels des postes : autorisés par EDF (10/12/2026). `config/noms_postes.csv` (colonnes `poste,nom`) associe chaque identifiant `PosteNN` à son nom affiché ; un poste absent garde son identifiant. Le classeur ne donne pas cette correspondance : chaque nom est celui de la commune qui contient le poste (contours des communes, geo.api.gouv.fr, Licence Ouverte 2.0), suivi de l'identifiant quand plusieurs postes sont dans la même commune ; `Poste46` garde le nom réel du classeur. À remplacer par les noms officiels si EDF les fournit.
 - Le classeur ne décrit ni transformateurs, ni disjoncteurs, ni jeux de barres.
 - Les coordonnées des postes sont réelles. Décision d'équipe : elles ne sont pas brouillées (jeu de référence fourni par EDF déjà anonymisé).
 

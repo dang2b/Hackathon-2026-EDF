@@ -184,7 +184,7 @@ Tout le paramétrage est dans `config/config.yaml`, modifiable sans toucher au c
 |---|---|
 | `paths` | Emplacement du classeur réel, du jeu de démo et de la base SQLite. |
 | `demo` | Génération du jeu de démo : graine aléatoire, motif des noms anonymisés, décimales. |
-| `paths.station_names` | Fichier `config/noms_postes.csv` (colonnes `poste,nom`) : nom réel affiché pour chaque identifiant `PosteNN`. Un poste absent garde son identifiant. Relu à chaque requête de l'API. |
+| `paths.station_names` | Fichier `config/noms_postes.csv` (colonnes `poste,nom`) : nom réel affiché pour chaque identifiant `PosteNN`. Un poste absent garde son identifiant. Relu à chaque requête de l'API. Noms actuels : commune qui contient chaque poste, d'après les contours des communes de [geo.api.gouv.fr](https://geo.api.gouv.fr) (IGN et INSEE, Licence Ouverte 2.0), à faire confirmer par EDF. |
 | `display.line_states` | Libellé, couleur et trait (`dash`) de chaque état de ligne : `energized`, `out_of_service`, `degraded`, `virtual_outage`, `unknown`. |
 | `display.stations`, `display.line_width` | Couleur, rayon et taille du nom des postes ; épaisseur des lignes. |
 | `display.n1` | Couleurs et libellés des alertes N-1 (ligne critique, poste isolé). |
