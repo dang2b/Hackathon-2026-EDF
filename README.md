@@ -112,7 +112,7 @@ L'interface est dans `web/` : HTML, CSS et JavaScript sans outil de construction
 ### Lancer l'interface
 
 - **Mode démo (sans API ni base)** : ouvrir `web/index.html` dans un navigateur (double-clic). Les données viennent de `web/js/demo-data.js`, un extrait **fictif** du jeu anonymisé `data/demo/`.
-- **Mode API** : lancer l'API (`uvicorn src.api.app:app`), servir `web/` (par exemple `python -m http.server 8080 -d web`), puis ouvrir `http://127.0.0.1:8080/?api=http://127.0.0.1:8000`. L'interface lit alors `/config`, `/network`, `/state`, `/diff` et `/constraints/{line_id}`.
+- **Mode API** : lancer l'API (`uvicorn src.api.app:app`), servir `web/` (par exemple `python -m http.server 8080 -d web`), puis ouvrir `http://127.0.0.1:8080/?api=http://127.0.0.1:8000`. L'interface lit alors `/config`, `/network`, `/state`, `/diff`, `/constraints/{line_id}` et `/n1`, et le bouton Export Word télécharge le document de `/export/word`.
 
 ### Ce que fait l'interface
 

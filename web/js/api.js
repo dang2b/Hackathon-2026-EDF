@@ -20,8 +20,9 @@ window.HTB = window.HTB || {};
     state: (t) => (base ? get(`/state?t=${q(t)}`) : Promise.resolve(E.state(t))),
     diff: (t1, t2) => (base ? get(`/diff?t1=${q(t1)}&t2=${q(t2)}`) : Promise.resolve(E.diff(t1, t2))),
     constraints: (id) => (base ? get(`/constraints/${q(id)}`) : Promise.resolve(E.constraints(id))),
-    // La route N-1 de l'API n'est pas encore définie : l'interface utilise le calcul de démonstration.
-    n1: (t, virtual) => Promise.resolve(E.n1(t, virtual)),
+    n1: (t, virtual) => (base ? get(`/n1?t=${q(t)}&line_ids=${q(virtual.join(","))}`) : Promise.resolve(E.n1(t, virtual))),
+    /** Adresse du document Word produit par l'API (python-docx), ou null en mode démo. */
+    wordUrl: (t) => (base ? `${base.replace(/\/$/, "")}/export/word?t=${q(t)}` : null),
     transit: (id, t) => E.transit(id, t),
     antenna: (id) => E.antenna(id),
   };

@@ -1,5 +1,5 @@
 // Exports : le schéma en SVG (fichier autonome) et le document Word de la journée.
-// En mode API, le document Word sera produit par src/exports/word.py (python-docx) via une route d'export ;
+// En mode API, le document Word est produit par src/exports/word.py (python-docx) via GET /export/word ;
 // en mode démo, il est composé dans le navigateur au format MHTML, que Word ouvre directement.
 window.HTB = window.HTB || {};
 (function (HTB) {

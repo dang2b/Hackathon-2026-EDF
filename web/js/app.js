@@ -225,6 +225,8 @@
   // ── Exports ─────────────────────────────────────────────────────────────
   $("#export-svg").onclick = () => HTB.exportSvg(map, S.t);
   $("#export-word").onclick = async () => {
+    const url = api.wordUrl(S.t);
+    if (url) { location.href = url; return; }   // mode API : document de src/exports/word.py
     const open = S.state.lines.filter((l) => l.state !== "energized");
     const pairs = await Promise.all(open.map(async (l) => [l.id, (await api.constraints(l.id)).constraints || []]));
     HTB.exportWord({ map, t: S.t, state: S.state, config, n1: S.n1, constraintsByLine: Object.fromEntries(pairs) });

@@ -26,10 +26,10 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 ## Interface
 
 - **Mode démo.** Sans API, l'interface utilise `web/js/demo-data.js`, extrait fictif du jeu de démo. Ce fichier contient aussi une copie de la section `display` de la configuration : il est à regénérer si la configuration ou le jeu de démo changent (le test `tests/web/test_interface.py` le signale).
-- **Route N-1 non branchée.** La route N-1 de l'API n'étant pas encore définie, l'interface calcule les risques N-1 avec le même principe topologique que `src/core/n1.py`, sur les données de démonstration, y compris en mode API.
+- **N-1 en mode démo.** Sans API, l'interface calcule les risques N-1 avec le même principe topologique que `src/core/n1.py` ; en mode API, elle lit la route `/n1`.
 - **États spéciaux de démonstration.** Quelques états « dégradé » sont ajoutés aux données de l'interface pour montrer leur affichage ; ils sont absents du jeu de démo.
 - **Sous-schémas génériques.** Les postes ne sont pas décrits en détail : un sous-schéma montre un jeu de barres et un départ par ligne raccordée.
-- **Document Word du mode démo.** Il est composé dans le navigateur (format MHTML, ouvert par Word) ; le document de référence reste celui de `src/exports/word.py`.
+- **Document Word du mode démo.** Sans API, il est composé dans le navigateur (format MHTML, ouvert par Word) ; en mode API, c'est celui de `src/exports/word.py` (`/export/word`).
 - **Transits.** La couche affiche la moyenne 2025 de chaque ligne pour le mois et l'heure choisis, et seulement en historique.
 
 ## Fonctionnement
