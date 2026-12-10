@@ -38,10 +38,10 @@ Puis ouvrir `http://127.0.0.1:5500/?api=http://127.0.0.1:8000`. En mode API, cha
 
 ## Étape 3 : risques N-1 et consignation virtuelle (≈ 60 s), le cœur du défi
 
-Toujours le 8 mars 2027, 10h00. Onglet « Contraintes » du panneau de droite : les postes isolés en rouge, les lignes critiques en jaune. Compteurs : « 3 postes isolés », « 11 contraintes ».
+Toujours le 8 mars 2027, 10h00. Onglet « Contraintes » du panneau de droite : les postes isolés en rouge, les lignes critiques en jaune. Compteurs : « 1 poste isolé », « 10 contraintes ».
 
-- **Postes déjà sans alimentation** à cause des travaux prévus : `Poste28` (seule ligne : `Poste44-Poste28`), `Poste34` et `Poste46` (coupés par `Poste34-Poste37`). Ils doivent apparaître en alerte. En mode API, ils s'affichent sous leur nom : **Oletta, Coggia et Loreto** (`config/noms_postes.csv`).
-- **Risques N-1** : la perte d'une seconde ligne couperait d'autres postes. La plus critique : `Poste21-Poste44`, dont la perte isolerait 6 postes (`Poste15`, `Poste17`, `Poste19`, `Poste23`, `Poste37`, `Poste44`, affichés en mode API : Calvi, Castirla, Corscia, L'Île-Rousse, Calacuccia, Olmeta-di-Tuda).
+- **Poste déjà sans alimentation** à cause des travaux prévus : `Poste28` (seule ligne : `Poste44-Poste28`). Il doit apparaître en alerte. En mode API, il s'affiche sous son nom : **Oletta** (`config/noms_postes.csv`). `Poste34` (Sagone) reste alimenté malgré `Poste34-Poste37` : il est aussi relié à Loreto (`Poste24-Poste34`).
+- **Risques N-1** : la perte d'une seconde ligne couperait d'autres postes. La plus critique : `Poste21-Poste44`, dont la perte isolerait 6 postes (`Poste15`, `Poste17`, `Poste19`, `Poste23`, `Poste37`, `Poste44`, affichés en mode API : Calvi, Castirla, Corscia, Ile rousse, Sovenzia, Olmeta-di-Tuda).
 - **Consignation virtuelle** : activer l'interrupteur « Simulation », cliquer sur `Poste21-Poste44`, et voir ces 6 postes passer en alerte. « Tout refermer » remet le réseau dans son état prévu.
 - Message : « avant de valider une fenêtre de travaux, on sait quels postes on met en danger ».
 
@@ -49,7 +49,7 @@ Ces résultats supposent qu'un poste est « alimenté » s'il reste relié au pl
 
 ## Étape 4 : comparaison de deux états (≈ 30 s)
 
-- Page « Comparer deux états » : **A = 5 mars 2027, 10h00** ; **B = 8 mars 2027, 10h00**. La synthèse doit afficher « Lignes qui changent : 4 » et « Postes isolés : 1 → 3 ».
+- Page « Comparer deux états » : **A = 5 mars 2027, 10h00** ; **B = 8 mars 2027, 10h00**. La synthèse doit afficher « Lignes qui changent : 4 » et « Postes isolés : 1 → 1 ».
 - Changements attendus :
   - remises sous tension : `Poste16-Poste25_A`, `Poste27-Poste30` ;
   - nouvelles consignations : `Poste17-Poste20`, `Poste34-Poste37` ;

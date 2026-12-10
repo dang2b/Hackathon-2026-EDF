@@ -42,3 +42,24 @@ def test_demo_keeps_structure(workbook, tmp_path):
     assert list(histo.columns) == ["timestamp", *lines]
     constraints = pd.read_csv(out / "contraintes_texte.csv")
     assert all(re.search("fictive", t) for t in constraints["texte"])
+
+
+def _with_alias(target):
+    cfg = load_config()
+    return {**cfg, "demo": {**cfg["demo"], "station_aliases": {"VRAINOM": target}}}
+
+
+def test_demo_alias_reuses_existing_station(workbook, real_name, tmp_path):
+    out = tmp_path / "demo"
+    rename = make_demo(workbook, out, _with_alias("Poste1"))
+    assert rename == {real_name: "Poste1"}
+    assert set(pd.read_csv(out / "postes.csv")["name"]) == {"Poste1", "Poste2"}
+    assert pd.read_csv(out / "lignes.csv")["name"].tolist()[-1] == "Poste1-Poste2"
+    for csv in out.glob("*.csv"):
+        assert real_name not in csv.read_text(encoding="utf-8"), csv.name
+
+
+def test_demo_alias_to_unknown_station_fails(workbook, tmp_path):
+    import pytest
+    with pytest.raises(ValueError, match="station_aliases"):
+        make_demo(workbook, tmp_path / "demo", _with_alias("Poste99"))
