@@ -11,9 +11,14 @@ window.HTB.pages = window.HTB.pages || {};
     const { config, network } = ctx;
     // Nom affiché d'un poste : nom réel s'il est configuré (config/noms_postes.csv), sinon identifiant.
     const nom = (id) => network.stations.find((s) => s.id === id)?.name || id;
+    // Les textes des contraintes citent les identifiants (Poste16, Poste16-Poste25_B) : on affiche les noms.
+    const lisible = (text) => String(text)
+      .replace(/(Poste\d+)-(Poste\d+)(?:_([A-Z]))?/g, (m, a, b, c) => `${nom(a)} — ${nom(b)}${c ? ` (${c})` : ""}`)
+      .replace(/\bposte (Poste\d+)/gi, (m, a) => `poste ${nom(a)}`)
+      .replace(/Poste\d+/g, (a) => nom(a));
     const S = {
       layers: new Set(config.layers.filter((l) => l.visible).map((l) => l.id).concat("meteo")),
-      selection: null, simulation: false, virtual: [], tab: "selection", meteoOn: false,
+      selection: null, simulation: false, virtual: [], tab: "selection", vue: "ouvertes", meteoOn: false,
       state: null, n1: null, transits: {}, meteo: null,
     };
     const ic = HTB.icon;
@@ -32,28 +37,30 @@ window.HTB.pages = window.HTB.pages || {};
         </section>
         <div class="rs-surcouche">
           <div class="rs-outils-barre card" id="outils">
+            <div class="grp grp-temps"><span class="etq">Date et heure de l'état affiché</span><div id="temps"></div></div>
             <div class="grp grp-recherche"><span class="etq">Recherche</span>
               <div class="rs-recherche-carte" id="recherche">
                 ${ic("search", 16)}
-                <input type="search" id="recherche-texte" placeholder="Commune, EPCI, code INSEE, poste…" aria-label="Rechercher une commune, un EPCI ou un poste" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="recherche-liste">
+                <input type="search" id="recherche-texte" placeholder="Commune, EPCI, poste…" aria-label="Rechercher une commune, un EPCI ou un poste" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="recherche-liste">
                 <ul class="rs-recherche-liste" id="recherche-liste" role="listbox" hidden></ul>
               </div>
             </div>
-            <div class="grp"><span class="etq">Découpage</span>
-              <div class="rs-segment" id="seg-decoupage" role="group" aria-label="Découpage administratif">${DECOUPAGES.map(([id, l]) => `<button type="button" data-v="${id}">${l}</button>`).join("")}</div></div>
             <div class="grp"><span class="etq">Analyse</span>
               <div class="rs-ligne-boutons">
-                <button type="button" class="rs-interrupteur etsi" id="simulation" aria-pressed="false" title="Cliquer sur des lignes pour les consigner virtuellement"><i></i> Simulation</button>
+                <button type="button" class="rs-interrupteur etsi" id="simulation" aria-pressed="false" title="Ouvrir virtuellement des lignes en cliquant dessus, pour voir leurs impacts"><i></i> Simulation</button>
                 <button type="button" class="rs-bouton" id="ouvrir-meteo" aria-pressed="false" title="Météo du réseau : capacité dynamique et risques">${ic("cloud", 16)}<span>Météo</span></button>
               </div></div>
-            <div class="grp grp-fin"><span class="etq">&nbsp;</span>
-              <div class="rs-exporter">
-                <button type="button" class="rs-bouton" id="exporter" aria-expanded="false">${ic("download", 16)}<span>Exporter</span></button>
-                <div class="rs-menu" id="menu-export" role="menu" hidden>
-                  <button role="menuitem" data-f="word"><b>Word</b><span>Document du jour : schéma, contraintes, sous-schémas</span></button>
-                  <button role="menuitem" data-f="pdf"><b>PDF</b><span>Schéma vectoriel, prêt à imprimer</span></button>
-                  <button role="menuitem" data-f="svg"><b>SVG</b><span>Schéma vectoriel modifiable</span></button>
-                  <button role="menuitem" data-f="png"><b>PNG</b><span>Image haute définition</span></button>
+            <div class="grp grp-fin"><span class="etq">Comparer, exporter</span>
+              <div class="rs-ligne-boutons">
+                <button type="button" class="rs-bouton" id="comparer" title="Comparer cet état avec un autre instant">${ic("swap", 16)}<span>Comparer</span></button>
+                <div class="rs-exporter">
+                  <button type="button" class="rs-bouton" id="exporter" aria-expanded="false">${ic("download", 16)}<span>Exporter</span></button>
+                  <div class="rs-menu" id="menu-export" role="menu" hidden>
+                    <button role="menuitem" data-f="word"><b>Word</b><span>Document du jour : schéma, contraintes, sous-schémas</span></button>
+                    <button role="menuitem" data-f="pdf"><b>PDF</b><span>Schéma vectoriel, prêt à imprimer</span></button>
+                    <button role="menuitem" data-f="svg"><b>SVG</b><span>Schéma vectoriel modifiable</span></button>
+                    <button role="menuitem" data-f="png"><b>PNG</b><span>Image haute définition</span></button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -66,7 +73,10 @@ window.HTB.pages = window.HTB.pages || {};
               <div class="rs-tuiles" id="kpis"></div>
             </section>
             <section class="card rs-liste-contraintes">
-              <h3>Contraintes <em class="compte" id="nb"></em></h3>
+              <div class="rs-impacts-onglets" role="tablist">
+                <button type="button" role="tab" data-vue="ouvertes">Lignes ouvertes <em class="compte" id="nb-ouvertes"></em></button>
+                <button type="button" role="tab" data-vue="n1">Risques N-1 <em class="compte" id="nb"></em></button>
+              </div>
               <div id="contraintes"></div>
             </section>
           </aside>
@@ -78,7 +88,7 @@ window.HTB.pages = window.HTB.pages || {};
             </div>
             <div class="rs-onglet" id="onglet"></div>
           </aside>
-          <section class="card rs-frise-carte" id="bas"><div class="rs-temps-ligne"><span class="etq">Instant</span><div id="temps"></div></div><div class="rs-frise" id="frise"></div></section>
+          <section class="card rs-frise-carte" id="bas"><div class="rs-frise" id="frise"></div></section>
         </div>
       </div>`;
     const $ = (s) => root.querySelector(s);
@@ -136,17 +146,20 @@ window.HTB.pages = window.HTB.pages || {};
       const all = [...config.layers, { id: "meteo", label: "Risques météo" }];
       $("#menu-couches").innerHTML = `<p class="rs-menu-titre">Couches</p>
         ${all.map((l) => `<label class="rs-bascule"><span>${esc(l.label)}</span><input type="checkbox" value="${l.id}" ${S.layers.has(l.id) ? "checked" : ""}><i aria-hidden="true"></i></label>`).join("")}
+        <p class="rs-menu-titre">Découpage administratif</p>
+        <div class="rs-fonds trois" role="group" aria-label="Découpage administratif">${DECOUPAGES.map(([id, l]) => `<button type="button" data-decoupage="${id}" aria-pressed="${map.decoupage === id}">${l}</button>`).join("")}</div>
         <p class="rs-menu-titre">Fond de carte</p>
         <div class="rs-fonds" role="group" aria-label="Fond de carte">${Object.entries(B).map(([id, b]) => `<button type="button" data-fond="${id}" aria-pressed="${map.basemap === id}" title="${esc(b.detail)}${b.url ? " (en ligne)" : ""}">${esc(b.label)}</button>`).join("")}</div>
         <p class="rs-menu-note">« Plan » fonctionne sans internet ; les autres fonds se chargent en ligne.</p>`;
       $("#nb-couches").textContent = all.filter((l) => S.layers.has(l.id)).length;
-      root.querySelectorAll("#seg-decoupage button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === map.decoupage)));
     };
     const setFond = (id) => { map.setBasemap(id); map.draw(); map.drawAreas(); menuCouches(); };
-    $("#menu-couches").onclick = (e) => { const f = e.target.closest("[data-fond]")?.dataset.fond; if (f) setFond(f); };
-    $("#seg-decoupage").onclick = (e) => {
-      const v = e.target.closest("button")?.dataset.v;
-      if (!v) return;
+    $("#menu-couches").onclick = (e) => {
+      const f = e.target.closest("[data-fond]")?.dataset.fond, d = e.target.closest("[data-decoupage]")?.dataset.decoupage;
+      if (f) setFond(f);
+      if (d) setDecoupage(d);
+    };
+    const setDecoupage = (v) => {
       map.setDecoupage(v);
       if (v === "aucun" && S.selection?.type === "area") { map.clearArea(); S.selection = null; }
       menuCouches(); draw();
@@ -188,13 +201,17 @@ window.HTB.pages = window.HTB.pages || {};
     L.DomEvent.disableClickPropagation($("#recherche"));
     L.DomEvent.disableScrollPropagation($("#recherche"));
 
-    $("#legende button").onclick = () => {
-      const box = $("#legende"), open = !box.classList.contains("ouverte");
+    const legende = (open) => {
+      const box = $("#legende");
       box.classList.toggle("ouverte", open);
       box.querySelector("button").textContent = open ? "Légende ▾" : "Légende ▴";
       box.querySelector(".rs-legende")?.remove();
       if (open) box.insertAdjacentHTML("beforeend", HTB.legendHtml(config, [`<span><svg width="20" height="20" viewBox="-10 -10 20 20"><circle r="8" fill="#FFF3C4" stroke="#E8A000" stroke-width="1.5"/><path d="M1.5,-5 L-3,1 L0,1 L-1.5,5 L3,-1 L0,-1 Z" fill="#B7791F"/></svg>Orage / vent fort (météo)</span>`]));
     };
+    $("#legende button").onclick = () => legende(!$("#legende").classList.contains("ouverte"));
+    legende(true);
+    $("#comparer").onclick = () => { location.hash = "#/comparer"; };
+    root.querySelectorAll(".rs-impacts-onglets button").forEach((b) => (b.onclick = () => { S.vue = b.dataset.vue; draw(); }));
     $("#exporter").onclick = () => { $("#menu-export").hidden = !$("#menu-export").hidden; };
     $("#menu-export").onclick = async (e) => {
       const f = e.target.closest("button")?.dataset.f;
@@ -231,9 +248,9 @@ window.HTB.pages = window.HTB.pages || {};
       draw();
     }));
 
-    function choisir(sel) {
+    function choisir(sel, depuisListe = false) {
       if (S.selection?.type === "area" && sel?.type !== "area") map.clearArea();
-      if (sel?.type === "line" && S.simulation && lineState(sel.id) !== "out_of_service") basculer(sel.id);
+      if (!depuisListe && sel?.type === "line" && S.simulation && lineState(sel.id) !== "out_of_service") basculer(sel.id);
       S.selection = sel;
       if (sel) S.tab = "selection";
       draw();
@@ -282,8 +299,44 @@ window.HTB.pages = window.HTB.pages || {};
       if ($("#droite").hidden === ouvert) { $("#droite").hidden = !ouvert; placer(); }
       $("#ouvrir-meteo").setAttribute("aria-pressed", String(S.tab === "meteo"));
       $("#ouvrir-meteo").classList.toggle("on", S.meteoOn);
-      contraintes($("#contraintes"));
+      $("#nb-ouvertes").textContent = lignesOuvertes().length || "";
+      root.querySelectorAll(".rs-impacts-onglets button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.vue === S.vue)));
+      (S.vue === "n1" ? contraintes : ouvertes)($("#contraintes"));
       ({ selection, meteo }[S.tab] || selection)($("#onglet"));
+    }
+
+    // Lignes qui ne sont pas « sous tension » à l'instant affiché (consignées, en état spécial, ouvertes en
+    // simulation), avec leurs contraintes : c'est l'impact demandé par l'énoncé, affiché sans avoir à cliquer.
+    const ctrCache = new Map();
+    const contraintesDe = (id) => { if (!ctrCache.has(id)) ctrCache.set(id, api.constraints(id).then((r) => r.constraints || [], () => [])); return ctrCache.get(id); };
+    function lignesOuvertes() {
+      const out = S.state.lines.filter((l) => l.state !== "energized").map((l) => ({ id: l.id || l.line_id, state: l.state, rec: l }));
+      for (const id of S.virtual) if (!out.some((o) => o.id === id)) out.push({ id, state: "virtual_outage", rec: {} }); else out.find((o) => o.id === id).state = "virtual_outage";
+      return out;
+    }
+    let ouvertesSeq = 0;
+    async function ouvertes(el) {
+      const seq = ++ouvertesSeq, list = lignesOuvertes();
+      if (!list.length) { el.innerHTML = `<div class="rs-vide ok">${ic("check", 26)}<b>Toutes les lignes sont sous tension</b><small>Aucune consignation ni état spécial à cet instant.</small></div>`; return; }
+      const trait = (st) => `<svg width="26" height="8" aria-hidden="true"><line x1="1" y1="4" x2="25" y2="4" stroke="${st.color}" stroke-width="3.5" ${st.dash ? `stroke-dasharray="${st.dash}"` : ""}/></svg>`;
+      const bloc = (o, ctr) => {
+        const l = network.lines.find((x) => x.id === o.id), st = config.line_states[o.state] || config.line_states.unknown;
+        const actif = S.selection?.type === "line" && S.selection.id === o.id;
+        return `<li class="rs-ouverte${actif ? " actif" : ""}" data-line="${esc(o.id)}" tabindex="0">
+          <div class="rs-ouverte-tete"><b>${esc(l ? map.lineLabel(l) : o.id)}</b><span class="rs-ouverte-etat">${trait(st)}${esc(st.label)}</span></div>
+          ${o.rec.start ? `<p class="rs-ouverte-periode">${esc(time.short(o.rec.start))} → ${o.rec.end ? esc(time.short(o.rec.end)) : "—"}${o.rec.record_id ? ` · ${esc(o.rec.record_id)}` : ""}</p>` : ""}
+          ${ctr == null ? `<p class="note">Chargement des contraintes…</p>` : ctr.length ? `<ol class="rs-ouverte-ctr">${ctr.map((c) => `<li>${esc(lisible(c.text))}</li>`).join("")}</ol>` : `<p class="note">Aucune contrainte enregistrée pour cette ligne.</p>`}</li>`;
+      };
+      const render = (ctrs) => {
+        el.innerHTML = `<ul class="rs-ouvertes">${list.map((o, i) => bloc(o, ctrs ? ctrs[i] : null)).join("")}</ul>`;
+        el.querySelectorAll(".rs-ouverte").forEach((li) => {
+          li.onclick = () => { map.focusLine(li.dataset.line); choisir({ type: "line", id: li.dataset.line }, true); };
+          li.onkeydown = (e) => { if (e.key === "Enter") li.click(); };
+        });
+      };
+      render(null);
+      const ctrs = await Promise.all(list.map((o) => contraintesDe(o.id)));
+      if (seq === ouvertesSeq && el.isConnected && S.vue === "ouvertes") render(ctrs);
     }
 
     function contraintes(el) {
@@ -330,7 +383,10 @@ window.HTB.pages = window.HTB.pages || {};
         ${m ? `<p class="rs-meteo-ligne"><b>Météo</b> ${m.temperature} °C, vent ${m.wind} km/h (rafales ${m.gust})${m.storm ? ", orage" : ""} — capacité dynamique <b>×${m.factor.toLocaleString("fr-FR")}</b></p>` : ""}
         ${risk ? `<p class="rs-alerte-texte"><b>Ligne critique (N-1)</b> : sa perte isolerait ${risk.isolated_stations.map(nom).map(esc).join(", ")}</p>` : ""}
         ${key !== "out_of_service" ? `<button class="${S.virtual.includes(sel.id) ? "primaire" : "ghost"}" id="simuler">${S.virtual.includes(sel.id) ? "Refermer la ligne (simulation)" : "Simuler son ouverture"}</button>` : ""}
-        <h4 class="rs-sous">Contraintes</h4><div id="ctr" class="note">Chargement…</div></div>`;
+        <h4 class="rs-sous">Contraintes</h4><div id="ctr" class="note">Chargement…</div>
+        <h4 class="rs-sous">Sous-schémas des postes</h4>
+        <div class="rs-unifilaire-cadre">${HTB.substationSvg(l.from, ctxSub)}</div>
+        <div class="rs-unifilaire-cadre">${HTB.substationSvg(l.to, ctxSub)}</div></div>`;
       el.querySelector("#simuler")?.addEventListener("click", () => {
         if (!S.simulation) { S.simulation = true; $("#simulation").classList.add("on"); $("#simulation").setAttribute("aria-pressed", "true"); }
         basculer(sel.id);
@@ -339,7 +395,7 @@ window.HTB.pages = window.HTB.pages || {};
       // dans la page et les contraintes de l'ancienne ligne ne s'affichent pas sous la nouvelle.
       const box = el.querySelector("#ctr");
       const r = await api.constraints(sel.id);
-      if (box?.isConnected) box.outerHTML = (r.constraints || []).length ? `<ol class="rs-liste-ctr">${r.constraints.map((c) => `<li>${esc(c.text)}</li>`).join("")}</ol>` : `<p class="note">Aucune contrainte enregistrée.</p>`;
+      if (box?.isConnected) box.outerHTML = (r.constraints || []).length ? `<ol class="rs-liste-ctr">${r.constraints.map((c) => `<li>${esc(lisible(c.text))}</li>`).join("")}</ol>` : `<p class="note">Aucune contrainte enregistrée.</p>`;
     }
 
     // Capacité d'accueil du poste source (open data EDF Corse), si le poste y figure.
