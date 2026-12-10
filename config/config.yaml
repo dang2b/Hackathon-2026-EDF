@@ -116,6 +116,10 @@ display:
     - id: transits
       label: Transits (2025)
       visible: false
+    # Frise de risque sous la carte : lignes ouvertes par jour, jours avec poste isolé, conflits.
+    - id: risk_timeline
+      label: Frise de risque
+      visible: false
 
   # Unités affichées à côté des valeurs.
   units:
