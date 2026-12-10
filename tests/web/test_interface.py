@@ -188,3 +188,15 @@ def test_risques_n1_affichent_la_capacite_de_reprise():
     moteur = (WEB / "js" / "demo-engine.js").read_text(encoding="utf-8")
     assert "S.n1.backup" in reseau and "déficit de reprise" in reseau
     assert "result.backup = backup(t, result)" in moteur
+
+
+def test_conflits_du_programme_juges_par_paire_sur_le_reseau_complet():
+    """Chaque paire est évaluée seule : le second « sans » ne doit pas repartir d'un programme déjà amputé."""
+    moteur = (WEB / "js" / "demo-engine.js").read_text(encoding="utf-8")
+    assert "const both = isolatedWith([a, b]), onlyA = isolatedWith([a]), onlyB = isolatedWith([b]);" in moteur
+    assert "keep(" not in moteur
+
+
+def test_reprise_non_renseignee_affichee():
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    assert "capacité de reprise non renseignée" in reseau

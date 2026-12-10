@@ -411,8 +411,10 @@ window.HTB.pages = window.HTB.pages || {};
       const mw = (v) => `${v.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ${esc(config.units.power)}`;
       // Fonctionnalité 4 : un poste privé d'alimentation peut-il être repris en secours ?
       const secours = (ids) => {
-        const items = ids.map((s) => reprise.get(s)).filter((b) => b && b.status !== "inconnu");
-        return items.length ? `<small class="rs-reprise">${items.map((b) => b.deficit_mw > 0
+        const items = ids.map((s) => reprise.get(s)).filter(Boolean);
+        return items.length ? `<small class="rs-reprise">${items.map((b) => b.status === "inconnu"
+          ? `${esc(nom(b.station))} : capacité de reprise non renseignée`
+          : b.deficit_mw > 0
           ? `<em class="deficit">${esc(nom(b.station))} : déficit de reprise ${mw(b.deficit_mw)} (${mw(b.load_mw)} à reprendre, ${mw(b.limit_mw)} en ${esc(b.season)})</em>`
           : `${esc(nom(b.station))} : secours complet (${mw(b.load_mw)} ≤ ${mw(b.limit_mw)})`).join("<br>")}</small>` : "";
       };
