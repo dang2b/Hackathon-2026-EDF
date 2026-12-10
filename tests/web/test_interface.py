@@ -6,7 +6,7 @@ import re
 
 import yaml
 
-from src.config import ROOT
+from src.config import ROOT, load_config
 
 WEB = ROOT / "web"
 
@@ -112,3 +112,24 @@ def test_routes_du_plan_hors_ligne_embarquees():
     assert "OpenStreetMap" in text
     data = json.loads(text[text.index("window.HTB.ROUTES = ") + len("window.HTB.ROUTES = "):].rstrip().rstrip(";"))
     assert data["axes"] and data["secondaires"]
+
+
+def test_legende_repliee_par_defaut_et_choix_retenu():
+    """La légende ne couvre pas la carte au chargement : elle s'ouvre au clic et le choix est retenu."""
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    assert "legende(true)" not in reseau
+    assert 'localStorage.getItem("htb-legende") === "ouverte"' in reseau
+    assert 'aria-controls="legende-contenu"' in reseau
+
+
+def test_capacite_dynamique_calculee_avec_un_vent_prudent():
+    """La capacité ne dépend plus du vent maximal du jour (trop optimiste) : seuils et vent dans display.meteo."""
+    import math
+    engine = (WEB / "js" / "demo-engine.js").read_text(encoding="utf-8")
+    assert "capacityFactor(temp)" in engine and "capacityFactor(temp, wind)" not in engine
+    c = load_config()["display"]["meteo"]
+    h = lambda v: 1 + 1.5 * math.sqrt(v)
+    factor = lambda t: math.sqrt((c["conductor_max_c"] - t) * h(c["design_wind_ms"]) / ((c["conductor_max_c"] - c["reference_air_c"]) * h(c["reference_wind_ms"])))
+    assert 1.15 < factor(8) < 1.3      # janvier : environ +22 %
+    assert 1.0 < factor(24) < 1.1      # août : environ +6 %
+    assert c["factor_min"] < 1 < c["factor_max"]

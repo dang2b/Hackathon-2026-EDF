@@ -52,8 +52,8 @@ window.HTB = window.HTB || {};
     },
 
     /** Document Word (MHTML) : schéma, lignes ouvertes et leurs contraintes, risques N-1, météo. */
-    async word({ map, t, state, config, n1, meteo, constraintsByLine, virtual = [] }) {
-      const url = HTB.api.wordUrl(t, virtual);
+    async word({ map, t, state, config, n1, meteo, constraintsByLine, virtual = [], projet = null }) {
+      const url = HTB.api.wordUrl(t, virtual, projet);
       if (url) { location.href = url; return; }   // mode API : document de src/exports/word.py
       const c = await toPng(map.exportSvg("Réseau HTB Corse"));
       const png = c.toDataURL("image/png").split(",")[1];

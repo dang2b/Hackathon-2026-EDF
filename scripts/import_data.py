@@ -8,13 +8,17 @@ La source est soit le classeur de référence (.xlsx), soit le dossier du jeu de
 2. mise en forme : feuilles horaires passées au format long, matrice des postes
    antenne restructurée ;
 3. contrôles de cohérence (avertissements, sans bloquer l'import) ;
+   ajout des éléments « physiques » du projet de réseau (paths.network_additions), s'il existe ;
 4. écriture dans la base, en une transaction, par requêtes paramétrées.
    Les tables sont vidées puis remplies : relancer l'import ne crée pas de doublons.
 
-Usage : python scripts/import_data.py [--source CLASSEUR_OU_DOSSIER] [--db CHEMIN]
+Usage : python scripts/import_data.py [--source CLASSEUR_OU_DOSSIER] [--db CHEMIN] [--ajouts FICHIER_JSON]
 """
 
 import argparse
+import csv
+import json
+import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -24,6 +28,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.config import load_config, resolve  # noqa: E402
 from src.db import connect, create_schema  # noqa: E402
+from src.core.project import parse_virtual_stations  # noqa: E402
 from src.naming import split_line  # noqa: E402
 
 SHEETS = [
@@ -177,6 +182,85 @@ def check_events(events: pd.DataFrame, availability: pd.DataFrame) -> list[str]:
     return warnings
 
 
+# --- 3 bis. Projet de réseau : éléments rendus « physiques » dans l'interface ---
+
+def apply_additions(tables: dict[str, pd.DataFrame], additions: dict, limits: dict) -> tuple[dict[str, str], list[str]]:
+    """Ajoute aux tables les postes et lignes physiques d'un projet exporté par l'interface (format htb-projet).
+
+    Chaque poste V1, V2… reçoit le premier identifiant PosteNN libre, dans l'ordre de son numéro :
+    relancer l'import avec le même fichier donne les mêmes identifiants. Une nouvelle ligne est disponible
+    à toutes les heures déjà présentes (historique et prévisionnel). Les éléments virtuels sont ignorés.
+    Renvoie {nouvel identifiant: nom} et les avertissements.
+    """
+    warnings = []
+    if additions.get("format") != "htb-projet":
+        raise ValueError("fichier d'ajouts : format htb-projet attendu")
+    physical = [s for s in additions.get("stations", []) if s.get("physical")]
+    stations = parse_virtual_stations(json.dumps(physical), limits)
+    lines = [l for l in additions.get("lines", []) if l.get("physical")]
+    ignored = len(additions.get("stations", [])) - len(physical) + len(additions.get("lines", [])) - len(lines)
+    if ignored:
+        warnings.append(f"{ignored} élément(s) virtuel(s) du projet ignoré(s) : seuls les éléments physiques sont intégrés")
+
+    existing = set(tables["stations"]["name"])
+    numbers = [int(m.group(1)) for n in existing if (m := re.fullmatch(r"Poste(\d+)", str(n)))]
+    next_number = max(numbers, default=0) + 1
+    ids, names = {}, {}
+    for station in sorted(stations, key=lambda s: int(s["id"][1:])):
+        new_id = f"Poste{next_number}"
+        next_number += 1
+        ids[station["id"]] = new_id
+        names[new_id] = station["name"]
+    new_stations = pd.DataFrame([
+        {"name": ids[s["id"]], "latitude": s["latitude"], "longitude": s["longitude"]} for s in stations
+    ], columns=TABLE_COLUMNS["stations"])
+
+    known = existing | set(ids.values())
+    line_names = set(tables["lines"]["name"])
+    new_lines = []
+    for line in lines:
+        if line.get("replaces"):
+            warnings.append(f"modification du tracé de {line['replaces']} non intégrée : à reporter dans la source")
+            continue
+        a, b = ids.get(line["from"], line["from"]), ids.get(line["to"], line["to"])
+        if a not in known or b not in known or a == b:
+            raise ValueError(f"ligne du projet invalide : {line['from']}-{line['to']}")
+        name = f"{a}-{b}"
+        if name in line_names or f"{b}-{a}" in line_names:
+            raise ValueError(f"ligne du projet déjà présente dans le réseau : {name}")
+        line_names.add(name)
+        new_lines.append({"name": name, "station_a": a, "station_b": b, "circuit": None})
+
+    hours = tables["line_availability"][["timestamp", "source"]].drop_duplicates()
+    availability = [hours.assign(line=l["name"], available=1) for l in new_lines]
+    tables["stations"] = pd.concat([tables["stations"], new_stations], ignore_index=True)
+    tables["lines"] = pd.concat([tables["lines"], pd.DataFrame(new_lines, columns=TABLE_COLUMNS["lines"])], ignore_index=True)
+    if availability:
+        tables["line_availability"] = pd.concat([tables["line_availability"], *availability], ignore_index=True)[TABLE_COLUMNS["line_availability"]]
+    return names, warnings
+
+
+def add_station_names(path: Path, names: dict[str, str]) -> list[str]:
+    """Ajoute au fichier des noms (paths.station_names) les noms des postes intégrés qui n'y sont pas."""
+    if not names:
+        return []
+    rows = list(csv.DictReader(path.open(encoding="utf-8", newline=""))) if path.exists() else []
+    fields = list(rows[0].keys()) if rows else ["poste", "nom", "poste_source"]
+    present = {r["poste"]: r["nom"] for r in rows}
+    warnings, added = [], []
+    for station_id, name in names.items():
+        if station_id in present:
+            if present[station_id] != name:
+                warnings.append(f"{station_id} a déjà le nom « {present[station_id]} » dans {path.name} : non modifié")
+            continue
+        added.append({**{f: "" for f in fields}, "poste": station_id, "nom": name})
+    if added:
+        with path.open("a", encoding="utf-8", newline="") as handle:
+            csv.DictWriter(handle, fieldnames=fields).writerows(added)
+        warnings.append(f"{len(added)} nom(s) de poste ajouté(s) à {path.name}")
+    return warnings
+
+
 # --- 4. Écriture -------------------------------------------------------------
 
 def write_tables(conn: sqlite3.Connection, tables: dict[str, pd.DataFrame]) -> None:
@@ -192,10 +276,20 @@ def write_tables(conn: sqlite3.Connection, tables: dict[str, pd.DataFrame]) -> N
                              df.itertuples(index=False, name=None))
 
 
-def import_data(source: Path, db: Path) -> tuple[dict[str, int], list[str]]:
-    """Importe `source` dans `db`. Renvoie le nombre de lignes par table et les avertissements."""
+def import_data(source: Path, db: Path, additions: Path | None = None,
+                names_path: Path | None = None) -> tuple[dict[str, int], list[str]]:
+    """Importe `source` dans `db`, plus les éléments physiques du projet `additions` s'il existe.
+
+    Renvoie le nombre de lignes par table et les avertissements.
+    """
     tables, warnings = build_tables(read_source(source))
     warnings += check_events(tables["outage_events"], tables["line_availability"])
+    if additions is not None and additions.exists():
+        names, more = apply_additions(tables, json.loads(additions.read_text(encoding="utf-8")),
+                                      load_config()["analysis"]["project"])
+        warnings += more
+        if names_path is not None:
+            warnings += add_station_names(names_path, names)
     db.parent.mkdir(parents=True, exist_ok=True)
     conn = connect(db)
     try:
@@ -211,9 +305,11 @@ def main() -> None:
     parser.add_argument("--source", type=Path, default=resolve(cfg["paths"]["demo_dir"]),
                         help="classeur .xlsx ou dossier de CSV (défaut : jeu de démo)")
     parser.add_argument("--db", type=Path, default=resolve(cfg["paths"]["database"]))
+    parser.add_argument("--ajouts", type=Path, default=resolve(cfg["paths"]["network_additions"]),
+                        help="projet de réseau exporté par l'interface (éléments physiques intégrés s'il existe)")
     args = parser.parse_args()
 
-    counts, warnings = import_data(args.source, args.db)
+    counts, warnings = import_data(args.source, args.db, args.ajouts, resolve(cfg["paths"]["station_names"]))
     print(f"Import de {args.source} dans {args.db}")
     for name, n in counts.items():
         print(f"  {name:<22} {n:>9} lignes")

@@ -7,8 +7,9 @@ from src.exports.word import build_word_report
 from src.config import load_config, load_display, load_station_names, resolve
 from src.naming import apply_station_names
 from src.core.backup import assess_backup
-from src.core.n1 import analyze_n1
+from src.core.n1 import added_line, analyze_n1, compare_risks
 from src.core.open_data import load_station_capacities
+from src.core.project import parse_virtual_stations
 from src.core.sqlite_measures import get_antenna_stations_from_db, get_transits_from_db
 from src.core.sqlite_state import (
     DatabaseNotReady,
@@ -124,51 +125,117 @@ def parse_virtual_ids(line_ids: str, topology: dict) -> set[str]:
     return virtual_ids
 
 
-def compute_n1(t: str, line_ids: str) -> tuple[dict, dict]:
-    """État du réseau à t et analyse N-1, avec les lignes consignées virtuellement."""
+def parse_added_stations(raw: str) -> list[dict]:
+    """Postes ajoutés virtuellement (JSON), validés selon analysis.project de la configuration ; 422 si invalide."""
+    try:
+        return parse_virtual_stations(raw, load_config()["analysis"]["project"])
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=f"Projet invalide : {error}") from error
+
+
+def parse_added_lines(added: str, topology: dict, extra_stations: set[str] = frozenset()) -> list[dict]:
+    """Lignes ajoutées virtuellement « PosteA-PosteB », séparées par des virgules ; 422 si invalide.
+
+    extra_stations : postes virtuels du projet, que ces lignes peuvent raccorder.
+    """
+    stations = {station["id"] for station in topology["stations"]} | set(extra_stations)
+    items = [part.strip() for part in added.split(",") if part.strip()]
+    max_lines = load_config()["analysis"]["project"]["max_lines"]
+    if len(items) > max_lines:
+        raise HTTPException(status_code=422, detail=f"Projet invalide : au plus {max_lines} lignes ajoutées")
+    result, seen = [], set()
+    for item in items:
+        ends = item.split("-")
+        if len(ends) != 2 or not all(ends):
+            raise HTTPException(status_code=422, detail=f"Ligne ajoutée mal écrite (attendu PosteA-PosteB): {item}")
+        unknown = [end for end in ends if end not in stations]
+        if unknown:
+            raise HTTPException(status_code=422, detail=f"Poste(s) inconnu(s) dans la ligne ajoutée {item}: {', '.join(unknown)}")
+        if ends[0] == ends[1]:
+            raise HTTPException(status_code=422, detail=f"Ligne ajoutée entre un poste et lui-même: {item}")
+        line = added_line(*ends)
+        if line["line_id"] not in seen:
+            seen.add(line["line_id"])
+            result.append(line)
+    return result
+
+
+def compute_n1(t: str, line_ids: str, added: str = "", stations_raw: str = "") -> tuple[dict, dict]:
+    """État du réseau à t et analyse N-1, avec les lignes consignées et les lignes ajoutées virtuellement.
+
+    Avec des lignes ajoutées, la réponse contient aussi « reinforcement » : l'effet du renforcement
+    par rapport à la même situation sans ces lignes. stations_raw : postes virtuels du projet (JSON).
+    """
     try:
         state_data = network_state(t)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=f"Instant invalide: {error}") from error
     topology = get_network_topology_from_db(DB_PATH)
     virtual_ids = parse_virtual_ids(line_ids, topology)
+    new_stations = parse_added_stations(stations_raw)
+    new_ids = {station["id"] for station in new_stations}
+    additions = parse_added_lines(added, topology, new_ids)
     out_ids = {line["line_id"] for line in state_data["lines"] if line["state"] == "out_of_service"}
-    result = analyze_n1(
-        topology["stations"],
-        topology["lines"],
-        open_line_ids=virtual_ids,
-        out_of_service_line_ids=out_ids,
-    )
-    return state_data, {
+
+    def analyze(extra, extra_stations=()):
+        return analyze_n1(
+            topology["stations"],
+            topology["lines"],
+            open_line_ids=virtual_ids,
+            out_of_service_line_ids=out_ids,
+            added_lines=extra,
+            added_stations=extra_stations,
+        )
+
+    result = analyze(additions, new_ids)
+    payload = {
         "timestamp": state_data["timestamp"],
         "source": state_data["source"],
         "virtual_outages": sorted(virtual_ids),
+        "virtual_additions": additions,
+        "virtual_stations": new_stations,
         **result,
     }
+    if additions or new_stations:
+        payload["reinforcement"] = compare_risks(analyze([]), result)
+    return state_data, payload
 
 
 @app.get("/n1")
 def n1_analysis(
     t: str = Query(..., description="Instant ISO 8601"),
     line_ids: str = Query("", description="Lignes consignées virtuellement, séparées par des virgules"),
+    added_lines: str = Query("", description="Lignes ajoutées virtuellement (renforcement), « PosteA-PosteB » séparées par des virgules"),
+    added_stations: str = Query("", description="Postes ajoutés virtuellement (projet), JSON [{id, name, lat, lon}]"),
 ):
-    return compute_n1(t, line_ids)[1]
+    return compute_n1(t, line_ids, added_lines, added_stations)[1]
 
 
 @app.get("/export/word")
 def export_word(
     t: str = Query(..., description="Instant ISO 8601"),
     line_ids: str = Query("", description="Lignes consignées virtuellement (simulation), séparées par des virgules"),
+    added_lines: str = Query("", description="Lignes ajoutées virtuellement (renforcement), « PosteA-PosteB » séparées par des virgules"),
+    added_stations: str = Query("", description="Postes ajoutés virtuellement (projet), JSON [{id, name, lat, lon}]"),
 ):
     """Rapport Word du jour : schéma, état, transits (2025), alertes N-1 et capacités de reprise, contraintes.
 
     Avec line_ids, le rapport décrit la simulation : ces lignes sont marquées « consignation simulée ».
+    Avec added_lines, il décrit aussi le renforcement simulé et son effet sur les risques N-1.
     """
-    state_data, n1 = compute_n1(t, line_ids)
+    state_data, n1 = compute_n1(t, line_ids, added_lines, added_stations)
+    for station in n1["virtual_stations"]:
+        state_data["stations"].append({**station, "name": f"{station['name']} (projet)"})
     virtual_ids = set(n1["virtual_outages"])
     for line in state_data["lines"]:
         if line["line_id"] in virtual_ids:
             line["state"] = "virtual_outage"
+    for line in n1["virtual_additions"]:
+        state_data["lines"].append({
+            "id": line["line_id"], "line_id": line["line_id"], "name": line["line_id"],
+            "from": line["station_a"], "to": line["station_b"], "circuit": None,
+            "state": "virtual_addition", "source": "simulation",
+        })
     open_line_ids = sorted(
         line["line_id"] for line in state_data["lines"] if line["state"] in ("out_of_service", "virtual_outage")
     )
@@ -186,7 +253,8 @@ def export_word(
         t, state_data, constraints_data, load_display()["line_states"],
         n1=n1, backup=backup, transits=transits,
     )
-    name = "rapport-htb-simulation.docx" if virtual_ids else "rapport-htb.docx"
+    simulated = virtual_ids or n1["virtual_additions"] or n1["virtual_stations"]
+    name = "rapport-htb-simulation.docx" if simulated else "rapport-htb.docx"
     headers = {"Content-Disposition": f'attachment; filename="{name}"'}
     return StreamingResponse(
         report,

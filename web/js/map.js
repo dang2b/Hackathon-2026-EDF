@@ -114,7 +114,8 @@ window.HTB = window.HTB || {};
       m.on("zoomend", () => { this.styleRoads(); this.draw(); this.drawAreaLabels(); this.drawPlaces(); this.updateZoomLabel(); });
       m.on("moveend", () => { this.drawAreaLabels(); this.drawPlaces(); });
       m.on("move", () => { if (!this._syncing) this.linked.forEach((o) => o.follow(m.getCenter(), m.getZoom())); });
-      m.on("click", () => this.onSelect?.(null));
+      // onMapClick (posé par la page) : placement d'un poste du projet ; sinon un clic dans le vide désélectionne.
+      m.on("click", (e) => (this.onMapClick ? this.onMapClick(e.latlng) : this.onSelect?.(null)));
       this.fit(false);
       // Tant que l'utilisateur n'a ni déplacé ni zoomé la carte, elle se recadre sur tout le réseau quand sa
       // place change (mise en page, fenêtre redimensionnée).
@@ -411,6 +412,7 @@ window.HTB = window.HTB || {};
         }
       }
 
+      this.drawProjet(o, R, show, k);
       const r = T.station * k;
       const places = show("station_names") ? this.placeLabels({ r, isolated, selected: o.selection?.type === "station" ? o.selection.id : null, extra: tags, size: o.compact ? 11.5 : T.name }) : new Map();
       for (const st of this.network.stations) {
@@ -427,6 +429,41 @@ window.HTB = window.HTB || {};
         }
         const lab = places.get(st.id);
         if (lab) L.marker(ll, { pane: "noms", interactive: false, keyboard: false, icon: L.divIcon({ className: `rs-nom-ic${sat ? " sur-satellite" : ""}`, html: `<span style="font-size:${lab.size}px">${esc(st.name)}</span>`, iconSize: [lab.w, lab.h], iconAnchor: [lab.ax, lab.ay] }) }).addTo(this.net);
+      }
+    }
+
+    /**
+     * Projet de réseau (o.projet = HTB.projet.active) : lignes et postes ajoutés, en pointillés s'ils sont
+     * virtuels, en trait plein s'ils sont physiques. Cliquables : sélection « pline » (clé) ou « pstation ».
+     */
+    drawProjet(o, R, show, k) {
+      const p = o.projet, ls = this.config.line_states;
+      if (!p || (!p.lines.length && !p.stations.length)) return;
+      const pos = (id) => this.stationLL.get(id) || ((s) => s && L.latLng(s.lat, s.lon))(p.stations.find((x) => x.id === id));
+      const sel = (type, id) => o.selection?.type === type && o.selection.id === id;
+      const risky = new Set((o.n1?.risks || []).map((r) => r.line_id));
+      if (show("lines")) for (const l of p.lines) {
+        const a = pos(l.from), b = pos(l.to);
+        if (!a || !b) continue;
+        const st = l.physical ? ls.planned_line || ls.virtual_addition : ls.virtual_addition;
+        const ep = T.line * k, base = { renderer: R.halos, interactive: false, lineCap: "round" };
+        if (sel("pline", l.key)) L.polyline([a, b], { ...base, pane: "halos", color: "#0B1533", opacity: 0.35, weight: ep + 8 }).addTo(this.net);
+        if (show("n1_alerts") && risky.has(HTB.projet.lineId(l))) L.polyline([a, b], { ...base, pane: "halos", className: "rs-halo", color: this.config.n1.critical_line.color, opacity: 0.42, weight: ep + 10 }).addTo(this.net);
+        L.polyline([a, b], { ...base, renderer: R.reseau, pane: "reseau", color: st.color, weight: ep, dashArray: st.dash ? st.dash.split(" ").map((v) => v * 1.3).join(" ") : null, lineCap: st.dash ? "butt" : "round" }).addTo(this.net);
+        const hit = L.polyline([a, b], { renderer: R.reseau, pane: "reseau", color: "#000", opacity: 0, weight: T.hit, interactive: true, className: "rs-touche rs-touche-projet" }).addTo(this.net);
+        hit.bindTooltip(`<b>${esc(o.projetLabel?.(l) || HTB.projet.lineId(l))}</b><br>${esc(st.label)}`, { sticky: true, className: "rs-bulle", direction: "top", offset: [0, -8] });
+        hit.on("click", (e) => { L.DomEvent.stopPropagation(e); this.onSelect?.({ type: "pline", id: l.key }); });
+      }
+      if (!show("stations")) return;
+      const r = T.station * k, green = (ls.planned_line || ls.virtual_addition).color;
+      for (const st of p.stations) {
+        const ll = L.latLng(st.lat, st.lon);
+        if (sel("pstation", st.id)) L.circleMarker(ll, { renderer: R.postes, pane: "postes", radius: r + 6, color: "#FE5815", weight: 3, fill: false, interactive: false }).addTo(this.net);
+        if (show("n1_alerts") && (o.n1?.isolated_stations || []).includes(st.id)) L.circleMarker(ll, { renderer: R.postes, pane: "postes", className: "rs-pulse", radius: r + 8, color: this.config.n1.isolated_station.color, weight: 3, fill: false, interactive: false }).addTo(this.net);
+        const c = L.circleMarker(ll, { renderer: R.postes, pane: "postes", className: "rs-pastille-projet", radius: r + 1, color: green, weight: 3, dashArray: st.physical ? null : "3 3", fillColor: st.physical ? green : "#FFFFFF", fillOpacity: 1 }).addTo(this.net);
+        c.bindTooltip(`<b>${esc(st.name)}</b><br>${st.physical ? "Poste du projet (physique)" : "Poste virtuel"}`, { className: "rs-bulle", direction: "top", offset: [0, -10] });
+        c.on("click", (e) => { L.DomEvent.stopPropagation(e); this.onSelect?.({ type: "pstation", id: st.id }); });
+        if (show("station_names")) L.marker(ll, { pane: "noms", interactive: false, keyboard: false, icon: L.divIcon({ className: "rs-nom-ic rs-nom-projet", html: `<span style="font-size:${T.name}px">${esc(st.name)}</span>`, iconSize: null, iconAnchor: [-r - 6, 9] }) }).addTo(this.net);
       }
     }
 

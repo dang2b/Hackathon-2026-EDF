@@ -61,17 +61,39 @@ window.HTB = window.HTB || {};
   }
   const largest = (ids, lines) => new Set(components(ids, lines).sort((a, b) => b.length - a.length)[0] || []);
 
-  function n1(t, virtualOutages) {
+  // extra : projet de réseau (postes et lignes ajoutés virtuellement), {stations: [{id}], lines: [{id, from, to}]}.
+  // Avec un projet, la réponse contient « reinforcement » : son effet, comme compare_risks de src/core/n1.py.
+  function n1(t, virtualOutages, extra = null) {
+    const result = analyse(t, virtualOutages, extra);
+    if (extra && (extra.stations.length || extra.lines.length)) {
+      const before = analyse(t, virtualOutages, null);
+      const after = new Map(result.risks.map((r) => [r.line_id, new Set(r.isolated_stations)]));
+      const removed = [], reduced = [];
+      for (const r of before.risks) {
+        const rest = after.get(r.line_id) || new Set();
+        if (!rest.size) removed.push(r);
+        else if (rest.size < r.isolated_stations.length) reduced.push({ line_id: r.line_id, isolated_stations: [...rest].sort(), no_longer_isolated: r.isolated_stations.filter((s) => !rest.has(s)) });
+      }
+      result.reinforcement = {
+        reconnected_stations: before.isolated_stations.filter((s) => !result.isolated_stations.includes(s)),
+        removed_risks: removed, reduced_risks: reduced, risks_before: before.risks.length, risks_after: result.risks.length,
+      };
+    }
+    return result;
+  }
+
+  function analyse(t, virtualOutages, extra) {
     const st = state(t);
-    const ids = st.stations.map((s) => s.id);
+    const ids = st.stations.map((s) => s.id).concat((extra?.stations || []).map((s) => s.id));
     const virtual = new Set(virtualOutages);
-    const available = st.lines.filter((l) => l.state !== "out_of_service" && !virtual.has(l.id));
+    const added = (extra?.lines || []).map((l) => ({ id: l.id, from: l.from, to: l.to, added: true }));
+    const available = st.lines.filter((l) => l.state !== "out_of_service" && !virtual.has(l.id)).concat(added);
     const main = largest(ids, available);
     const risks = [];
     for (const l of available) {
       const rest = largest(ids, available.filter((x) => x.id !== l.id));
       const lost = [...main].filter((s) => !rest.has(s));
-      if (lost.length) risks.push({ line_id: l.id, isolated_stations: lost.sort() });
+      if (lost.length) risks.push({ line_id: l.id, isolated_stations: lost.sort(), ...(l.added ? { added: true } : {}) });
     }
     return {
       isolated_stations: ids.filter((s) => !main.has(s)).sort(),
@@ -152,10 +174,17 @@ window.HTB = window.HTB || {};
   // ── Météo (archive 2025, embarquée) et capacité dynamique ────────────────────────────────────
   // Bilan thermique simplifié : I² ∝ (Tc − Ta)(h0 + h1·√v), rapporté aux conditions de référence
   // (30 °C, 0,6 m/s), borné à [0,7 ; 1,5]. Facteur relatif : le jeu de données ne donne pas les capacités.
-  function capacityFactor(temp, windKmh) {
-    const v = Math.max(0, windKmh) / 3.6, ref = (75 - 30) * (1 + 1.5 * Math.sqrt(0.6));
-    const f = Math.sqrt(Math.max(0, (75 - temp) * (1 + 1.5 * Math.sqrt(v))) / ref);
-    return Math.min(1.5, Math.max(0.7, f));
+  // Paramètres de display.meteo (config/config.yaml) : configuration chargée par l'interface, sinon la copie démo.
+  const meteoCfg = () => (HTB.CONFIG || HTB.DEMO_CONFIG).meteo;
+  /**
+   * Capacité dynamique relative : bilan thermique simplifié, vent PRUDENT (design_wind_ms) et non le vent
+   * maximal du jour, qui surestimerait le refroidissement du conducteur. Seule la température de l'air varie.
+   */
+  function capacityFactor(temp) {
+    const c = meteoCfg(), h = (v) => 1 + 1.5 * Math.sqrt(v);
+    const ref = (c.conductor_max_c - c.reference_air_c) * h(c.reference_wind_ms);
+    const f = Math.sqrt(Math.max(0, (c.conductor_max_c - temp) * h(c.design_wind_ms)) / ref);
+    return Math.min(c.factor_max, Math.max(c.factor_min, f));
   }
   function meteoDay(lineId, day) {
     const M = HTB.METEO;
@@ -165,9 +194,10 @@ window.HTB = window.HTB || {};
     const [temp, wind, gust, code] = [s[0][i], s[1][i], s[2][i], s[3][i]];
     const risks = [];
     if (code >= 95) risks.push("orage");
-    if (gust >= 70) risks.push("vent_fort");
-    if (temp >= 28) risks.push("chaleur");
-    return { line_id: lineId, temperature: temp, wind, gust, storm: code >= 95, factor: Math.round(capacityFactor(temp, wind) * 100) / 100, risks };
+    const c = meteoCfg();
+    if (gust >= c.gust_alert_kmh) risks.push("vent_fort");
+    if (temp >= c.heat_alert_mean_c) risks.push("chaleur");
+    return { line_id: lineId, temperature: temp, wind, gust, storm: code >= 95, factor: Math.round(capacityFactor(temp) * 100) / 100, risks };
   }
   function meteo(t) {
     const day = t.slice(0, 10);

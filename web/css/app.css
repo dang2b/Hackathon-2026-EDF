@@ -827,7 +827,12 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .rs-ouverte-ctr { margin-top: 7px; padding: 7px 0 0 18px; border-top: 1px dashed var(--line); list-style: decimal; display: grid; gap: 4px; font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }
 .rs-ouverte .note { margin-top: 6px; font-size: 12px; }
 .rs-detail .rs-unifilaire-cadre + .rs-unifilaire-cadre { margin-top: -4px; }
-.rs-scene .rs-legende-flottante { left: auto; right: var(--m-right); bottom: calc(var(--m-bottom) + 44px); align-items: flex-end; max-width: 300px; }
+/* Légende : bouton dans le coin bas gauche de la carte, au ras des panneaux ; le contenu s'ouvre au-dessus. */
+.rs-scene .rs-legende-flottante { left: var(--m-left); right: auto; bottom: var(--m-bottom); align-items: flex-start; max-width: 300px; }
+.rs-legende-flottante > .rs-bouton { height: 40px; display: inline-flex; align-items: center; gap: 7px; }
+.rs-legende-flottante > .rs-bouton .chev { color: var(--ink-3); transition: transform .15s; }
+.rs-legende-flottante.ouverte > .rs-bouton .chev { transform: rotate(180deg); }
+.rs-legende-flottante.ouverte > .rs-bouton { border-color: var(--accent); color: var(--accent-ink); }
 .rs-scene .rs-legende { padding: 10px 12px; gap: 4px; }
 .rs-scene .rs-legende span, .rs-scene .rs-legende li { font-size: 12px; white-space: normal; }
 @media (max-height: 800px) { .rs-scene .rs-legende-flottante.ouverte .rs-legende span:nth-child(n+6) { display: none; } }
@@ -844,3 +849,26 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .rs-meteo-calme .ic { margin-top: 1px; }
 .rs-prochain { width: 100%; margin-top: 10px; height: auto; min-height: 36px; padding: 7px 12px; white-space: normal; text-align: left; justify-content: flex-start; color: var(--accent-ink); }
 .rs-meteo .rs-contraintes li { padding: 7px 8px; }
+.rs-frise-carte[hidden] { display: none; }
+
+/* ---------- Projet de réseau (postes et lignes virtuels de la simulation) ---------- */
+.rs-simulation { flex-wrap: wrap; }
+.rs-simulation .rs-outils { display: inline-flex; gap: 6px; margin-left: auto; }
+.rs-simulation .rs-outils button { padding: 4px 10px; font-size: 12.5px; }
+.rs-simulation .rs-aide { color: var(--ink); font-style: italic; }
+.rs-simulation .rs-effet { padding: 2px 8px; border-radius: 999px; background: #E3F4EC; color: #00704A; font-size: 12.5px; }
+.rs-simulation .rs-effet b { color: #00704A; margin: 0; }
+.rs-menu-projet { position: absolute; top: calc(100% + 6px); right: 0; z-index: 1200; display: flex; flex-direction: column; min-width: 240px; padding: 6px; background: var(--surface, #fff); border: 1px solid var(--line, #D9DEEA); border-radius: var(--r); box-shadow: var(--shadow-sm); }
+.rs-menu-projet[hidden] { display: none; }
+.rs-menu-projet button { text-align: left; padding: 8px 10px; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; border-radius: 6px; }
+.rs-menu-projet button:hover, .rs-menu-projet button:focus-visible { background: var(--violet-soft); }
+.rs-outil-actif, .rs-outil-actif .leaflet-container { cursor: crosshair !important; }
+.rs-nom-projet span { color: #00704A; font-weight: 700; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.rs-projet-form { margin: 10px 0; }
+.rs-projet-form summary { cursor: pointer; font-weight: 600; }
+.rs-projet-postes { display: grid; gap: 6px; margin: 8px 0; }
+.rs-projet-postes label, .rs-projet-champ { display: grid; gap: 3px; font-size: 12.5px; color: var(--muted, #5B6680); }
+.rs-projet-postes select, .rs-projet-champ input { font: inherit; padding: 6px 8px; border: 1px solid var(--line, #D9DEEA); border-radius: 6px; background: var(--surface, #fff); color: var(--ink); }
+.rs-projet-champ { margin: 10px 0; }
+.rs-projet-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.rs-danger { color: #B42318 !important; border-color: #F2B8B5 !important; }
