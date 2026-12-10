@@ -21,6 +21,7 @@
   let config, network;
   try {
     [config, network] = await Promise.all([api.config(), api.network(), api.loadAntenna(), api.loadCapacities()]);
+    HTB.CONFIG = config;   // configuration active, lue aussi par les calculs de l'interface (météo)
   } catch (err) {
     page.innerHTML = `<div class="card rs-erreur"><h3>L'API ne répond pas</h3><p>${HTB.esc(err.message)}</p><p class="note">Lancer l'API (<code>python -m uvicorn src.api.app:app</code>) ou ouvrir la page sans <code>?api=</code> pour le mode démo.</p></div>`;
     return;

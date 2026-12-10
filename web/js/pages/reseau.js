@@ -5,10 +5,10 @@ window.HTB = window.HTB || {};
 window.HTB.pages = window.HTB.pages || {};
 (function (HTB) {
   const { api, time, esc } = HTB;
-  const RISQUES = { orage: "orage", vent_fort: "rafales ≥ 70 km/h", chaleur: "chaleur ≥ 28 °C" };
 
   HTB.pages.reseau = function (root, ctx) {
     const { config, network } = ctx;
+    const RISQUES = { orage: "orage", vent_fort: `rafales ≥ ${config.meteo.gust_alert_kmh} km/h`, chaleur: `chaleur (moyenne du jour ≥ ${config.meteo.heat_alert_mean_c} °C)` };
     // Nom affiché d'un poste : nom réel s'il est configuré (config/noms_postes.csv), sinon identifiant.
     const nom = (id) => network.stations.find((s) => s.id === id)?.name || HTB.projet.station(id)?.name || id;
     // Les textes des contraintes citent les identifiants (Poste16, Poste16-Poste25_B) : on affiche les noms.
@@ -430,7 +430,7 @@ window.HTB.pages = window.HTB.pages || {};
         ${rec.note ? `<p><b>Annotation :</b> ${esc(rec.note)}</p>` : ""}
         <dl><dt>Ligne</dt><dd>${esc(l.name || l.id)}</dd><dt>Circuit</dt><dd>${esc(l.circuit || "unique")}</dd>
         <dt>Transit</dt><dd>${tr != null ? `${tr.toLocaleString("fr-FR")} ${esc(config.units.power)}${api.mode === "api" ? "" : " (moyenne)"}` : "—"}</dd></dl>
-        ${m ? `<p class="rs-meteo-ligne"><b>Météo</b> ${m.temperature} °C, vent ${m.wind} km/h (rafales ${m.gust})${m.storm ? ", orage" : ""} — capacité dynamique <b>×${m.factor.toLocaleString("fr-FR")}</b></p>` : ""}
+        ${m ? `<p class="rs-meteo-ligne"><b>Météo</b> ${m.temperature} °C, vent ${m.wind} km/h (rafales ${m.gust})${m.storm ? ", orage" : ""} — capacité dynamique (vent prudent) <b>×${m.factor.toLocaleString("fr-FR")}</b></p>` : ""}
         ${risk ? `<p class="rs-alerte-texte"><b>Ligne critique (N-1)</b> : sa perte isolerait ${risk.isolated_stations.map(nom).map(esc).join(", ")}</p>` : ""}
         ${key !== "out_of_service" ? `<button class="${S.virtual.includes(sel.id) ? "primaire" : "ghost"}" id="simuler">${S.virtual.includes(sel.id) ? "Refermer la ligne (simulation)" : "Simuler son ouverture"}</button>` : ""}
         ${S.simulation ? `<details class="rs-projet-form"><summary>Modifier le tracé (projet)</summary>
@@ -603,7 +603,7 @@ window.HTB.pages = window.HTB.pages || {};
       el.innerHTML = `<label class="rs-appliquer"><input type="checkbox" checked id="off"> Appliquer la météo à la carte</label>
         <div class="rs-meteo">
           <div class="rs-meteo-chiffres"><div><b>${Math.round(temp)} °C</b><span>air moyen sur les lignes</span></div>
-          <div class="${ecart < 0 ? "alerte" : "bon"}"><b>${ecart >= 0 ? "+" : ""}${ecart} %</b><span>capacité dynamique moyenne</span></div></div>
+          <div class="${ecart < 0 ? "alerte" : "bon"}"><b>${ecart >= 0 ? "+" : ""}${ecart} %</b><span>capacité dynamique moyenne (vent prudent)</span></div></div>
           <p class="rs-ligne-info"><span>Ligne la moins favorisée</span><b>${esc(min.line_id.replace(/Poste/g, "P"))} · ×${min.factor.toLocaleString("fr-FR")}</b></p>
           ${exposed.length ? `<ul class="rs-contraintes">${exposed.map((x) => `<li class="meteo" data-line="${esc(x.line_id)}"><i>${x.risks.includes("orage") ? "⚡" : "≋"}</i>${esc(x.line_id)} — ${x.risks.map((r) => RISQUES[r]).join(", ")}</li>`).join("")}</ul>` : `<div class="rs-vide ok">✓ Aucune ligne exposée</div>`}
           <p class="rs-sous">Jours suivants</p>
