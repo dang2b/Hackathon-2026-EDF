@@ -36,3 +36,13 @@ def test_configured_file_names_only_known_stations():
     assert resolve(load_config()["paths"]["station_names"]).exists()
     stations = (resolve(load_config()["paths"]["demo_dir"]) / "postes.csv").read_text(encoding="utf-8")
     assert names and all(station in stations for station in names)
+
+
+def test_every_demo_station_has_a_distinct_name():
+    import csv
+
+    names = load_station_names()
+    demo = resolve(load_config()["paths"]["demo_dir"]) / "postes.csv"
+    stations = [row["name"] for row in csv.DictReader(demo.open(encoding="utf-8"))]
+    assert sorted(names) == sorted(stations)
+    assert len(set(names.values())) == len(names)  # deux postes d'une même commune restent distincts
