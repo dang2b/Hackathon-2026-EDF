@@ -64,7 +64,7 @@ window.HTB = window.HTB || {};
         minZoom: 7, maxZoom: 18, maxBounds: L.latLngBounds([40.9, 7.9], [43.4, 10.2]), maxBoundsViscosity: 0.8,
       }));
       m.attributionControl.setPrefix("Leaflet");   // crédit en texte : aucune adresse internet dans la page
-      [["fond", 210], ["decoupage", 350], ["zones-noms", 360], ["halos", 400], ["reseau", 420], ["postes", 440], ["noms", 620]].forEach(([n, z]) => { m.createPane(n).style.zIndex = z; });
+      [["fond", 210], ["routes", 220], ["decoupage", 350], ["zones-noms", 360], ["halos", 400], ["reseau", 420], ["postes", 440], ["noms", 620]].forEach(([n, z]) => { m.createPane(n).style.zIndex = z; });
       m.getPane("zones-noms").style.pointerEvents = "none";
       m.getPane("noms").style.pointerEvents = "none";
       // Un moteur SVG par calque, pour que l'ordre des calques (découpage < halos < lignes < postes) soit tenu.
@@ -72,6 +72,19 @@ window.HTB = window.HTB || {};
 
       // Fond hors ligne : la terre (contour embarqué) sur la mer (couleur du conteneur).
       this.land = L.geoJSON(contour, { pane: "fond", interactive: false, style: { className: "rs-terre-l", color: "#B9C6DE", weight: 1, fillColor: "#FFFFFF", fillOpacity: 1 } });
+      // Routes principales du plan hors ligne (OpenStreetMap, embarquées) : liseré puis chaussée, à la
+      // manière d'un plan grand public ; les routes secondaires apparaissent en zoomant.
+      this.roads = L.layerGroup();
+      this.roadLayers = [];
+      if (HTB.ROUTES) {
+        const rr = L.svg({ pane: "routes", padding: 0.5 });
+        const ll = (lines) => lines.map((l) => l.map(([x, y]) => [y, x]));
+        for (const [cls, lines] of [["secondaires", HTB.ROUTES.secondaires], ["axes", HTB.ROUTES.axes]]) {
+          const bord = L.polyline(ll(lines), { renderer: rr, pane: "routes", interactive: false, className: `rs-route-bord ${cls}`, color: cls === "axes" ? "#E3C777" : "#D8D2C2", lineCap: "round", lineJoin: "round" });
+          const voie = L.polyline(ll(lines), { renderer: rr, pane: "routes", interactive: false, className: `rs-route ${cls}`, color: cls === "axes" ? "#FBE7A8" : "#FFFFFF", lineCap: "round", lineJoin: "round" });
+          this.roadLayers.push({ cls, bord, voie });
+        }
+      }
       this.tiles = null;
       this.setBasemap("hors-ligne");
 
@@ -98,7 +111,7 @@ window.HTB = window.HTB || {};
       });
       L.control.scale({ position: "bottomright", imperial: false, maxWidth: 120 }).addTo(m);
 
-      m.on("zoomend", () => { this.draw(); this.drawAreaLabels(); this.drawPlaces(); this.updateZoomLabel(); });
+      m.on("zoomend", () => { this.styleRoads(); this.draw(); this.drawAreaLabels(); this.drawPlaces(); this.updateZoomLabel(); });
       m.on("moveend", () => { this.drawAreaLabels(); this.drawPlaces(); });
       m.on("move", () => { if (!this._syncing) this.linked.forEach((o) => o.follow(m.getCenter(), m.getZoom())); });
       m.on("click", () => this.onSelect?.(null));
@@ -179,7 +192,23 @@ window.HTB = window.HTB || {};
         this.tiles.addTo(this.map);
         this.map.removeLayer(this.land);
       } else this.land.addTo(this.map);
+      if (b.url) this.map.removeLayer(this.roads); else { this.roads.addTo(this.map); this.styleRoads(); }
       if (this.places) this.drawPlaces();
+    }
+
+    /** Épaisseur des routes selon le zoom ; les routes secondaires n'apparaissent qu'à partir du zoom 9,5. */
+    styleRoads() {
+      if (!this.map.hasLayer(this.roads) && !this.roadLayers.length) return;
+      const z = this.map.getZoom();
+      for (const { cls, bord, voie } of this.roadLayers) {
+        const w = cls === "axes" ? (z < 9 ? 1.5 : z < 10.5 ? 2.4 : z < 12 ? 3.6 : 5) : (z < 10.5 ? 1.2 : z < 12 ? 2.2 : 3.4);
+        const visible = cls === "axes" || z >= 9.5;
+        for (const [layer, weight] of [[bord, w + 1.6], [voie, w]]) {
+          if (visible) { layer.setStyle({ weight }); if (!this.roads.hasLayer(layer)) this.roads.addLayer(layer); }
+          else this.roads.removeLayer(layer);
+        }
+      }
+      this.roadLayers.forEach(({ voie }) => voie.bringToFront());
     }
 
     /** Découpage affiché : "aucun", "communes" ou "epci". */
@@ -458,7 +487,7 @@ window.HTB = window.HTB || {};
   /**
    * Nomme chaque poste d'après la commune où il se trouve (coordonnées du poste, contours embarqués).
    * Plusieurs postes dans la même commune : « Commune · nom officiel » si ce nom est connu
-   * (config/noms_postes.csv, mode API), sinon « Commune 1 », « Commune 2 ». L'identifiant et le nom
+   * (config/noms_postes.csv, copié dans noms-postes.js), sinon « Commune 1 », « Commune 2 ». L'identifiant et le nom
    * d'origine restent dans `id` et `official` ; la commune dans `commune`.
    */
   NetworkMap.nameByCommune = function (network, data) {
@@ -467,7 +496,7 @@ window.HTB = window.HTB || {};
     for (const st of network.stations) {
       if (st.official !== undefined || st.latitude == null) continue;
       const f = data.communes.features.find((c) => { const b = c.properties.bbox; return st.longitude >= b[0] && st.longitude <= b[2] && st.latitude >= b[1] && st.latitude <= b[3] && inPolygon([st.longitude, st.latitude], c.geometry); });
-      st.official = st.name && st.name !== st.id ? st.name : null;
+      st.official = st.name && st.name !== st.id ? st.name : (HTB.NOMS_POSTES && HTB.NOMS_POSTES[st.id]) || null;
       st.commune = f ? f.properties.nom : null;
       if (f) groups.set(st.commune, [...(groups.get(st.commune) || []), st]);
     }

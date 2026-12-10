@@ -96,3 +96,19 @@ def test_communes_et_epci_embarques():
     assert len(data["communes"]["features"]) == 360
     assert len(data["epcis"]["features"]) == 19
     assert all(f["properties"]["nom"] and f["properties"]["epci"] for f in data["communes"]["features"])
+
+
+def test_noms_des_postes_a_jour():
+    """web/js/noms-postes.js est la copie de config/noms_postes.csv."""
+    text = (WEB / "js" / "noms-postes.js").read_text(encoding="utf-8")
+    data = json.loads(text[text.index("window.HTB.NOMS_POSTES = ") + len("window.HTB.NOMS_POSTES = "):].rstrip().rstrip(";"))
+    with (ROOT / "config" / "noms_postes.csv").open(encoding="utf-8", newline="") as fh:
+        attendu = {row["poste"]: row["nom"] for row in csv.DictReader(fh)}
+    assert data == attendu, "regénérer web/js/noms-postes.js depuis config/noms_postes.csv"
+
+
+def test_routes_du_plan_hors_ligne_embarquees():
+    text = (WEB / "js" / "corse-routes.js").read_text(encoding="utf-8")
+    assert "OpenStreetMap" in text
+    data = json.loads(text[text.index("window.HTB.ROUTES = ") + len("window.HTB.ROUTES = "):].rstrip().rstrip(";"))
+    assert data["axes"] and data["secondaires"]

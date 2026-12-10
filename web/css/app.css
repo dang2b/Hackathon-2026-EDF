@@ -785,3 +785,7 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .rs-titre-carte .rs-lettre { color: #fff; font: 800 14px/1 var(--titre); }
 .rs-titre-carte .rs-lettre.b { color: #001A70; }
 .rs-fond-cartes .rs-duo-cartes { background: var(--map-sea); }
+/* Routes du plan hors ligne en mode sombre */
+:root[data-theme="sombre"] .rs-route-bord { stroke: #1F1F22; }
+:root[data-theme="sombre"] .rs-route.secondaires { stroke: #4A4A4F; }
+:root[data-theme="sombre"] .rs-route.axes { stroke: #6B6250; }
