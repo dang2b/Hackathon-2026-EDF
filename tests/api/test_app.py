@@ -41,6 +41,23 @@ def test_network_endpoint():
     assert len(response.json()["lines"]) == 48
 
 
+def test_n1_endpoint_accepts_virtual_outage():
+    response = client.get(
+        "/n1?t=2027-03-08T10:00:00&line_ids=Poste21-Poste44"
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["virtual_outages"] == ["Poste21-Poste44"]
+    assert {"Poste15", "Poste17", "Poste19", "Poste23", "Poste37", "Poste44"} <= set(payload["isolated_stations"])
+    assert "risks" in payload
+
+
+def test_cors_headers_allow_local_interface():
+    response = client.get("/network", headers={"Origin": "http://localhost:5500"})
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "*"
+
+
 def test_word_export_returns_docx():
     response = client.get("/export/word?t=2026-12-10T12:00:00")
     assert response.status_code == 200

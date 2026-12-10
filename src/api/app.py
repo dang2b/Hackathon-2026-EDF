@@ -1,4 +1,5 @@
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, StreamingResponse
 
 from src.api.demo_data import CONSTRAINTS, HISTORY, TOPOLOGY, WORKS
@@ -7,13 +8,21 @@ from src.core.diff import diff_states
 from src.core.state import get_network_state
 from src.exports.word import build_word_report
 from src.config import resolve
+from src.core.n1 import analyze_n1
 from src.core.sqlite_state import (
+    get_all_constraints_from_db,
     get_constraints_from_db,
     get_network_state_from_db,
     get_network_topology_from_db,
 )
 
 app = FastAPI(title="Réseau HTB Corse", version="0.1.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["GET"],
+    allow_headers=["*"],
+)
 DB_PATH = resolve("data/htb.db")
 
 
@@ -71,6 +80,42 @@ def network():
         return TOPOLOGY
 
 
+@app.get("/n1")
+def n1_analysis(
+    t: str = Query(..., description="Instant ISO 8601"),
+    line_ids: str = Query("", description="Lignes consignées virtuellement, séparées par des virgules"),
+):
+    try:
+        state_data = network_state(t)
+        topology = (
+            get_network_topology_from_db(DB_PATH)
+            if DB_PATH.exists()
+            else TOPOLOGY
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=f"Instant invalide: {error}") from error
+
+    virtual_ids = {item.strip() for item in line_ids.split(",") if item.strip()}
+    out_ids = {
+        line["line_id"]
+        for line in state_data["lines"]
+        if line["state"] == "out_of_service"
+    }
+
+    result = analyze_n1(
+        topology["stations"],
+        topology["lines"],
+        open_line_ids=virtual_ids,
+        out_of_service_line_ids=out_ids,
+    )
+    return {
+        "timestamp": state_data["timestamp"],
+        "source": state_data["source"],
+        "virtual_outages": sorted(virtual_ids),
+        **result,
+    }
+
+
 @app.get("/export/word")
 def export_word(t: str = Query(..., description="Instant ISO 8601")):
     try:
@@ -79,7 +124,7 @@ def export_word(t: str = Query(..., description="Instant ISO 8601")):
         raise HTTPException(status_code=422, detail=f"Instant invalide: {error}") from error
 
     constraints_data = (
-        get_constraints_from_db("Poste16-Poste40", DB_PATH)
+        get_all_constraints_from_db(DB_PATH)
         if DB_PATH.exists()
         else CONSTRAINTS
     )

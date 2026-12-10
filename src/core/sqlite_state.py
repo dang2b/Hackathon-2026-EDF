@@ -19,8 +19,9 @@ def get_network_state_from_db(timestamp: str, db_path: Path) -> dict:
     if not db_path.exists():
         raise FileNotFoundError(db_path)
 
+    instant_datetime = parse_timestamp(timestamp)
     instant = sqlite_timestamp(timestamp)
-    source = "histo" if parse_timestamp(timestamp).year < 2027 else "prev"
+    source = "prev" if instant_datetime > datetime.now() else "histo"
 
     with connect(db_path) as conn:
         stations = conn.execute(
@@ -32,17 +33,22 @@ def get_network_state_from_db(timestamp: str, db_path: Path) -> dict:
 
         availability = conn.execute(
             """
-            SELECT line, available
-            FROM line_availability
-            WHERE source = ? AND timestamp = (
-                SELECT MAX(timestamp)
-                FROM line_availability AS latest
-                WHERE latest.line = line_availability.line
-                  AND latest.source = ?
-                  AND latest.timestamp <= ?
+            WITH ranked AS (
+                SELECT
+                    line,
+                    available,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY line
+                        ORDER BY timestamp DESC
+                    ) AS position
+                FROM line_availability
+                WHERE source = ? AND timestamp <= ?
             )
+            SELECT line, available
+            FROM ranked
+            WHERE position = 1
             """,
-            (source, source, instant),
+            (source, instant),
         ).fetchall()
 
         outages = conn.execute(
@@ -107,6 +113,19 @@ def get_constraints_from_db(line_id: str, db_path: Path) -> list[dict]:
     return [
         {"line_id": line_id, "order": number, "number": number, "text": text}
         for number, text in rows
+    ]
+
+
+def get_all_constraints_from_db(db_path: Path) -> list[dict]:
+    if not db_path.exists():
+        raise FileNotFoundError(db_path)
+    with connect(db_path) as conn:
+        rows = conn.execute(
+            "SELECT line, number, text FROM line_constraints ORDER BY line, number"
+        ).fetchall()
+    return [
+        {"line_id": line_id, "order": number, "number": number, "text": text}
+        for line_id, number, text in rows
     ]
 
 
