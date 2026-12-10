@@ -831,3 +831,16 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .rs-scene .rs-legende { padding: 10px 12px; gap: 4px; }
 .rs-scene .rs-legende span, .rs-scene .rs-legende li { font-size: 12px; white-space: normal; }
 @media (max-height: 800px) { .rs-scene .rs-legende-flottante.ouverte .rs-legende span:nth-child(n+6) { display: none; } }
+
+/* ---------- Météo : coefficient sur les lignes, panneau ---------- */
+.rs-coef-ic span { display: inline-block; transform: translate(-50%, -50%); padding: 1px 6px; border-radius: 9px; font: 700 10.5px/1.4 var(--titre); white-space: nowrap; background: #E8F5E0; color: #2F6F1A; border: 1px solid #B9DDA6; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+.rs-coef-ic.bas span { background: #FFF1E0; color: #9A4A06; border-color: #F7D9A8; }
+.rs-appliquer { align-items: flex-start; }
+.rs-appliquer input { margin-top: 3px; }
+.rs-appliquer span { display: flex; flex-direction: column; }
+.rs-appliquer b { font: 600 13.5px var(--titre); color: var(--ink); }
+.rs-appliquer small { font-size: 12px; color: var(--ink-3); font-weight: 400; }
+.rs-meteo-calme { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok-line); font-size: 12.5px; line-height: 1.4; }
+.rs-meteo-calme .ic { margin-top: 1px; }
+.rs-prochain { width: 100%; margin-top: 10px; height: auto; min-height: 36px; padding: 7px 12px; white-space: normal; text-align: left; justify-content: flex-start; color: var(--accent-ink); }
+.rs-meteo .rs-contraintes li { padding: 7px 8px; }

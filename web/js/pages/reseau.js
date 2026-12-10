@@ -127,7 +127,9 @@ window.HTB.pages = window.HTB.pages || {};
       placer();
     };
     $("#fermer-droite").onclick = () => { if (S.selection?.type === "area") map.clearArea(); S.selection = null; S.tab = "selection"; draw(); };
-    $("#ouvrir-meteo").onclick = () => { if (S.tab === "meteo") { S.tab = "selection"; } else { S.meteoOn = true; S.tab = "meteo"; } draw(); };
+    // La météo s'affiche sur la carte à la première ouverture du panneau ; ensuite, c'est la case qui décide.
+    const ouvrirMeteo = () => { if (!S.meteoVue) { S.meteoVue = true; S.meteoOn = true; } S.tab = "meteo"; };
+    $("#ouvrir-meteo").onclick = () => { if (S.tab === "meteo") S.tab = "selection"; else ouvrirMeteo(); draw(); };
     const bar = HTB.timeBar($("#temps"), { t: ctx.t, keys: true, onChange: (t) => { ctx.t = t; refresh(); } });
     const onZoomKey = (e) => {
       if (e.target.closest?.("input,select,textarea") || !root.isConnected) return;
@@ -208,7 +210,7 @@ window.HTB.pages = window.HTB.pages || {};
       box.querySelector(".rs-legende")?.remove();
       if (open) box.insertAdjacentHTML("beforeend", HTB.legendHtml(config, [`<span><svg width="20" height="20" viewBox="-10 -10 20 20"><circle r="8" fill="#FFF3C4" stroke="#E8A000" stroke-width="1.5"/><path d="M1.5,-5 L-3,1 L0,1 L-1.5,5 L3,-1 L0,-1 Z" fill="#B7791F"/></svg>Orage / vent fort (météo)</span>`]));
     };
-    $("#legende button").onclick = () => legende(!$("#legende").classList.contains("ouverte"));
+    $("#legende button").onclick = () => { S.legendeChoisie = true; legende(!$("#legende").classList.contains("ouverte")); };
     legende(true);
     $("#comparer").onclick = () => { location.hash = "#/comparer"; };
     root.querySelectorAll(".rs-impacts-onglets button").forEach((b) => (b.onclick = () => { S.vue = b.dataset.vue; draw(); }));
@@ -243,8 +245,7 @@ window.HTB.pages = window.HTB.pages || {};
 
     // Onglets
     root.querySelectorAll(".rs-onglets button[data-tab]").forEach((b) => (b.onclick = () => {
-      if (b.dataset.tab === "meteo") S.meteoOn = true;
-      S.tab = b.dataset.tab;
+      if (b.dataset.tab === "meteo") ouvrirMeteo(); else S.tab = b.dataset.tab;
       draw();
     }));
 
@@ -296,7 +297,11 @@ window.HTB.pages = window.HTB.pages || {};
       $("#meteo-actif").hidden = !S.meteoOn;
       root.querySelectorAll(".rs-onglets button[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === S.tab)));
       const ouvert = !!S.selection || S.tab === "meteo";
-      if ($("#droite").hidden === ouvert) { $("#droite").hidden = !ouvert; placer(); }
+      if ($("#droite").hidden === ouvert) {
+        $("#droite").hidden = !ouvert;
+        if (!S.legendeChoisie) legende(!ouvert);   // la légende se replie quand la fiche s'ouvre, sauf choix de l'utilisateur
+        placer();
+      }
       $("#ouvrir-meteo").setAttribute("aria-pressed", String(S.tab === "meteo"));
       $("#ouvrir-meteo").classList.toggle("on", S.meteoOn);
       $("#nb-ouvertes").textContent = lignesOuvertes().length || "";
@@ -434,27 +439,50 @@ window.HTB.pages = window.HTB.pages || {};
       el.querySelectorAll("[data-line]").forEach((b) => (b.onclick = () => { map.focusLine(b.dataset.line); choisir({ type: "line", id: b.dataset.line }); }));
     }
 
+    // Prochain jour (après l'instant affiché) où au moins une ligne est exposée à un risque météo.
+    function prochainRisque() {
+      const M = HTB.METEO;
+      if (!M) return null;
+      const jour = ctx.t.slice(0, 10);
+      for (let i = 0; i < M.days.length; i++) {
+        if (M.days[i] <= jour) continue;
+        const n = Object.values(M.lines).filter((v) => v[3][i] >= 95 || v[2][i] >= 70 || v[0][i] >= 28).length;
+        if (n) return { day: M.days[i], n };
+      }
+      return null;
+    }
+
+    // Onglet Météo : les chiffres restent lisibles ; la case affiche ou masque la météo sur la carte
+    // (coefficient de capacité de chaque ligne, pictogrammes de risque) sans fermer le panneau.
     function meteo(el) {
       const m = S.meteo;
-      if (!S.meteoOn) { el.innerHTML = `<div class="rs-vide">Météo du réseau désactivée <button class="rs-bouton" id="activer">Activer</button></div>`; el.querySelector("#activer").onclick = () => { S.meteoOn = true; draw(); }; return; }
-      if (!m?.available) { el.innerHTML = `<label class="rs-appliquer"><input type="checkbox" checked id="off"> Appliquer la météo à la carte</label><div class="rs-vide">${esc(m?.message || "Météo indisponible")}</div>`; el.querySelector("#off").onchange = () => { S.meteoOn = false; S.tab = "selection"; draw(); }; return; }
+      const jour = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+      if (!m?.available) {
+        el.innerHTML = `<div class="rs-vide">${ic("cloud", 26)}<b>Pas de météo pour cet instant</b><small>${esc(m?.message || "La météo embarquée couvre l'année 2025 seulement.")}</small></div>`;
+        return;
+      }
       const avg = m.lines.reduce((s, x) => s + x.factor, 0) / m.lines.length;
       const temp = m.lines.reduce((s, x) => s + (x.temperature ?? 0), 0) / m.lines.length;
       const min = m.lines.reduce((a, x) => (x.factor < a.factor ? x : a));
       const exposed = m.lines.filter((x) => x.risks.length);
       const ecart = Math.round((avg - 1) * 100);
-      const jour = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: "UTC" });
-      el.innerHTML = `<label class="rs-appliquer"><input type="checkbox" checked id="off"> Appliquer la météo à la carte</label>
+      const lib = (id) => { const l = network.lines.find((x) => x.id === id); return l ? map.lineLabel(l) : id; };
+      const suivant = prochainRisque();
+      el.innerHTML = `<label class="rs-appliquer"><input type="checkbox" id="sur-carte" ${S.meteoOn ? "checked" : ""}><span><b>Afficher la météo sur la carte</b><small>Coefficient de capacité sur chaque ligne et pictogrammes de risque</small></span></label>
         <div class="rs-meteo">
           <div class="rs-meteo-chiffres"><div><b>${Math.round(temp)} °C</b><span>air moyen sur les lignes</span></div>
           <div class="${ecart < 0 ? "alerte" : "bon"}"><b>${ecart >= 0 ? "+" : ""}${ecart} %</b><span>capacité dynamique moyenne</span></div></div>
-          <p class="rs-ligne-info"><span>Ligne la moins favorisée</span><b>${esc(min.line_id.replace(/Poste/g, "P"))} · ×${min.factor.toLocaleString("fr-FR")}</b></p>
-          ${exposed.length ? `<ul class="rs-contraintes">${exposed.map((x) => `<li class="meteo" data-line="${esc(x.line_id)}"><i>${x.risks.includes("orage") ? "⚡" : "≋"}</i>${esc(x.line_id)} — ${x.risks.map((r) => RISQUES[r]).join(", ")}</li>`).join("")}</ul>` : `<div class="rs-vide ok">✓ Aucune ligne exposée</div>`}
-          <p class="rs-sous">Jours suivants</p>
-          <div class="rs-meteo-jours">${m.next.map((d) => `<div title="${d.storm} ligne(s) sous orage, ${d.wind} en rafales"><span class="j">${jour(d.day)}</span><span class="r ${d.storm ? "orage" : d.wind ? "vent" : ""}">${d.storm ? "⚡ " + d.storm : d.wind ? "≋ " + d.wind : "—"}</span><span class="f">×${d.factor.toLocaleString("fr-FR")}</span></div>`).join("")}</div>
-          <p class="rs-src">${esc(m.source)}</p></div>`;
-      el.querySelector("#off").onchange = () => { S.meteoOn = false; S.tab = "selection"; draw(); };
-      el.querySelectorAll("li[data-line]").forEach((li) => (li.onclick = () => choisir({ type: "line", id: li.dataset.line })));
+          <p class="rs-ligne-info"><span>Ligne la moins favorisée</span><b>${esc(lib(min.line_id))} · ×${min.factor.toLocaleString("fr-FR")}</b></p>
+          <h4 class="rs-sous">Lignes exposées (${exposed.length})</h4>
+          ${exposed.length ? `<ul class="rs-contraintes">${exposed.map((x) => `<li class="charge_elevee" data-line="${esc(x.line_id)}" tabindex="0">${ic(x.risks.includes("orage") ? "zap" : x.risks.includes("vent_fort") ? "wind" : "thermo", 17)}<span><b>${esc(lib(x.line_id))}</b><small>${x.risks.map((r) => RISQUES[r]).join(", ")}</small></span></li>`).join("")}</ul>`
+            : `<p class="rs-meteo-calme">${ic("check", 16)}Aucune ligne exposée ce jour-là (ni orage, ni rafales ≥ 70 km/h, ni chaleur ≥ 28 °C).</p>`}
+          ${suivant ? `<button type="button" class="rs-bouton rs-prochain" id="prochain">${ic("arrow", 15)}<span>Prochain jour à risque : ${esc(jour(suivant.day))} (${suivant.n} ligne${suivant.n > 1 ? "s" : ""})</span></button>` : ""}
+          <h4 class="rs-sous">Jours suivants</h4>
+          <div class="rs-meteo-jours">${m.next.map((d) => `<div title="${d.storm} ligne(s) sous orage, ${d.wind} en rafales"><span class="j">${new Date(d.day + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: "UTC" })}</span><span class="r ${d.storm ? "orage" : d.wind ? "vent" : ""}">${d.storm ? ic("zap", 12) + d.storm : d.wind ? ic("wind", 12) + d.wind : "—"}</span><span class="f">×${d.factor.toLocaleString("fr-FR")}</span></div>`).join("")}</div>
+          <p class="rs-src">${esc(m.source)}. Coefficient indicatif : il ne modifie pas l'analyse des contraintes.</p></div>`;
+      el.querySelector("#sur-carte").onchange = (e) => { S.meteoOn = e.target.checked; draw(); };
+      el.querySelector("#prochain")?.addEventListener("click", () => { ctx.t = `${suivant.day}T12:00:00`; bar.set(ctx.t); refresh(); });
+      el.querySelectorAll("li[data-line]").forEach((li) => { li.onclick = () => { map.focusLine(li.dataset.line); choisir({ type: "line", id: li.dataset.line }, true); }; li.onkeydown = (e) => { if (e.key === "Enter") li.click(); }; });
     }
 
     // Frise de risque : une barre par jour (lignes ouvertes), rouge si un poste est isolé ; conflits en violet.
