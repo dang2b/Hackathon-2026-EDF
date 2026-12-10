@@ -196,3 +196,29 @@ def test_word_export_of_a_simulation():
 def test_word_export_rejects_unknown_simulated_line():
     response = client.get("/export/word", params={"t": "2027-06-19T10:00:00", "line_ids": "Inconnue"})
     assert response.status_code == 422
+
+
+def test_n1_with_added_line_reports_the_reinforcement():
+    params = {"t": "2027-06-19T10:00:00", "line_ids": "Poste24-Poste34", "added_lines": "Poste34-Poste15"}
+    payload = client.get("/n1", params=params).json()
+    assert payload["virtual_additions"] == [{"line_id": "+Poste34-Poste15", "station_a": "Poste34", "station_b": "Poste15"}]
+    assert len(payload["risks"]) == 3
+    removed = {risk["line_id"] for risk in payload["reinforcement"]["removed_risks"]}
+    assert "Poste17-Poste19" in removed
+
+
+def test_n1_rejects_invalid_added_lines():
+    for added in ("Poste34", "Poste34-Inconnu", "Poste34-Poste34"):
+        response = client.get("/n1", params={"t": "2027-06-19T10:00:00", "added_lines": added})
+        assert response.status_code == 422, added
+
+
+def test_word_export_describes_the_reinforcement():
+    from io import BytesIO
+    from docx import Document
+    params = {"t": "2027-06-19T10:00:00", "line_ids": "Poste24-Poste34", "added_lines": "Poste34-Poste15"}
+    response = client.get("/export/word", params=params)
+    assert response.status_code == 200
+    text = "\n".join(p.text for p in Document(BytesIO(response.content)).paragraphs)
+    assert "Sagone – Calvi (+Poste34-Poste15)" in text
+    assert "Risque supprimé : la perte de Castirla – Corscia (Poste17-Poste19)" in text

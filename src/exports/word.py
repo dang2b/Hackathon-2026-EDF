@@ -14,6 +14,7 @@ COLORS = {
     "out_of_service": "#D55E00",
     "degraded": "#E69F00",
     "virtual_outage": "#CC79A7",
+    "virtual_addition": "#00965E",
     "unknown": "#999999",
 }
 LABELS = {
@@ -21,6 +22,7 @@ LABELS = {
     "out_of_service": "Consignée pour travaux",
     "degraded": "État spécial (dégradé)",
     "virtual_outage": "Consignation simulée",
+    "virtual_addition": "Ligne ajoutée (simulation)",
     "unknown": "État inconnu",
 }
 STATION_COLOR = "#0072B2"
@@ -176,7 +178,7 @@ def _station_label(station_id: str, names: Mapping) -> str:
 def _line_label(line_id: str, names: Mapping, station_a: str | None = None, station_b: str | None = None) -> str:
     """« Castirla – Corscia (Poste17-Poste19) » si les noms des postes sont connus."""
     if station_a is None or station_b is None:
-        ends = line_id.split("_")[0].split("-")
+        ends = line_id.lstrip("+").split("_")[0].split("-")
         if len(ends) != 2:
             return line_id
         station_a, station_b = ends
@@ -195,10 +197,27 @@ def _backup_text(entry: Mapping | None) -> str:
     return f"secours complet : {load} MW à reprendre, {limit} MW de reprise ({entry['season']})"
 
 
+def _add_reinforcement(document, reinforcement: Mapping, names: Mapping) -> None:
+    """Effet du renforcement simulé : risques supprimés ou réduits, postes reconnectés."""
+    document.add_heading("Effet du renforcement simulé", level=3)
+    stations = lambda ids: ", ".join(names.get(s, s) for s in ids)
+    lines = []
+    if reinforcement["reconnected_stations"]:
+        lines.append(f"Postes de nouveau alimentés : {stations(reinforcement['reconnected_stations'])}.")
+    for risk in reinforcement["removed_risks"]:
+        lines.append(f"Risque supprimé : la perte de {_line_label(risk['line_id'], names)} n'isolerait plus {stations(risk['isolated_stations'])}.")
+    for risk in reinforcement["reduced_risks"]:
+        lines.append(f"Risque réduit : la perte de {_line_label(risk['line_id'], names)} n'isolerait plus {stations(risk['no_longer_isolated'])}.")
+    for text in lines or ["Le renforcement ne supprime aucun risque à cet instant."]:
+        document.add_paragraph(text, style="List Bullet")
+
+
 def _add_n1_section(document, n1: Mapping, backup: list[Mapping], names: Mapping) -> None:
     """Alertes N-1 : postes déjà isolés, puis lignes dont la perte isolerait des postes."""
     by_station = {entry["station"]: entry for entry in backup}
     document.add_heading("Alertes N-1", level=2)
+    if n1.get("reinforcement"):
+        _add_reinforcement(document, n1["reinforcement"], names)
     isolated = n1.get("isolated_stations", [])
     if isolated:
         document.add_paragraph(f"Postes déjà sans alimentation : {len(isolated)}.")
@@ -255,6 +274,12 @@ def build_word_report(
         document.add_paragraph(
             "Simulation : lignes consignées virtuellement : "
             + ", ".join(_line_label(line_id, names) for line_id in virtual) + "."
+        )
+    additions = list((n1 or {}).get("virtual_additions", []))
+    if additions:
+        document.add_paragraph(
+            "Simulation : lignes ajoutées virtuellement (renforcement) : "
+            + ", ".join(_line_label(line["line_id"], names, line["station_a"], line["station_b"]) for line in additions) + "."
         )
     document.add_paragraph(
         "Prototype pédagogique : données anonymisées, contraintes fictives, unités à valider. "

@@ -39,3 +39,22 @@ def test_risk_excludes_stations_already_isolated():
         isolated_before.isdisjoint(risk["isolated_stations"])
         for risk in result["risks"]
     )
+
+
+def test_added_line_removes_the_risk_it_bypasses():
+    from src.core.n1 import added_line, compare_risks
+    before = analyze_n1(STATIONS, LINES)
+    after = analyze_n1(STATIONS, LINES, added_lines=[added_line("A", "D")])
+    assert before["risks"] and after["risks"] == []
+    effect = compare_risks(before, after)
+    assert {risk["line_id"] for risk in effect["removed_risks"]} == {"A-B", "B-C", "C-D"}
+
+
+def test_added_line_reconnects_isolated_station_and_is_flagged_when_critical():
+    from src.core.n1 import added_line, compare_risks
+    stations = STATIONS + [{"id": "E"}]
+    before = analyze_n1(stations, LINES)
+    after = analyze_n1(stations, LINES, added_lines=[added_line("D", "E")])
+    assert "E" in before["isolated_stations"] and "E" not in after["isolated_stations"]
+    assert compare_risks(before, after)["reconnected_stations"] == ["E"]
+    assert {"line_id": "+D-E", "isolated_stations": ["E"], "added": True} in after["risks"]
