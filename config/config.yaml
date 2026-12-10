@@ -13,9 +13,19 @@ paths:
   # Open data EDF Corse (copie locale, rafraîchie par scripts/fetch_open_data.py) :
   # capacités d'accueil des postes sources, Licence Ouverte 2.0.
   open_data_capacities: data/open_data/capacites_accueil_corse.csv
+  # Projet de réseau exporté par l'interface (Simulation > Projet > Exporter) : ses postes et lignes
+  # « physiques » sont intégrés à la base par import_data.py. Fichier facultatif.
+  network_additions: data/ajouts_reseau.json
 
 # --- Analyse ----------------------------------------------------------------
 analysis:
+  # Projet de réseau (postes et lignes virtuels de la simulation) : limites de validation côté API.
+  project:
+    max_stations: 30
+    max_lines: 60
+    bounds:
+      lat: [41.2, 43.2]
+      lon: [8.4, 9.7]
   # Mois (1 à 12) où s'applique la limite de reprise N-2 d'hiver ; les autres, celle d'été.
   # Même règle que l'interface (web/js/substation.js).
   winter_months: [1, 2, 3, 10, 11, 12]
@@ -68,6 +78,9 @@ display:
       label: Ligne ajoutée (simulation)
       color: "#00965E"
       dash: "10 3 2 3"
+    planned_line:
+      label: Ligne du projet (physique)
+      color: "#00965E"
     unknown:
       label: État inconnu
       color: "#999999"
@@ -121,11 +134,27 @@ display:
     - id: transits
       label: Transits (2025)
       visible: false
-    # Frise de risque sous la carte : lignes ouvertes par jour, jours avec poste isolé, conflits.
-    - id: risk_timeline
-      label: Frise de risque
-      visible: false
 
   # Unités affichées à côté des valeurs.
   units:
     power: MW
+
+  # Météo du réseau (archive 2025 embarquée) : capacité dynamique relative d'une ligne et alertes.
+  # Bilan thermique simplifié : I² proportionnel à (Tc - Ta) x (1 + 1,5 x racine(v)), rapporté au cas de
+  # référence (air reference_air_c, vent reference_wind_ms). Le vent retenu est prudent (design_wind_ms) :
+  # la donnée disponible est le vent MAXIMAL du jour, qui surestimerait le refroidissement.
+  meteo:
+    conductor_max_c: 75
+    reference_air_c: 30
+    reference_wind_ms: 0.6
+    design_wind_ms: 0.6
+    factor_min: 0.7
+    factor_max: 1.5
+    heat_alert_mean_c: 28     # alerte chaleur : température MOYENNE de la journée
+    gust_alert_kmh: 70        # alerte vent : rafale maximale du jour
+
+# --- API ----------------------------------------------------------------------
+api:
+  # Adresses de l'interface autorisées à appeler l'API, en plus des adresses locales.
+  # À remplir seulement pour un déploiement sur serveur, par exemple ["http://htb.exemple.fr"].
+  allowed_origins: []

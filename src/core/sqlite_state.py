@@ -2,6 +2,7 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
+from src.core.events import outage_episodes, with_isolation
 from src.db import connect
 
 SETUP_HINT = "lancez python scripts/create_db.py puis python scripts/import_data.py"
@@ -187,3 +188,31 @@ def get_network_topology_from_db(db_path: Path) -> dict:
             for name, station_a, station_b, circuit in lines
         ],
     }
+
+
+_events_cache: dict[tuple[str, int, str], list[dict]] = {}
+
+
+def get_outage_events_from_db(source: str, db_path: Path) -> list[dict]:
+    """Épisodes de coupure d'une source (« histo » ou « prev »), avec les postes isolés à leur début."""
+    require_database(db_path)
+    key = (str(db_path.resolve()), db_path.stat().st_mtime_ns, source)
+    if key not in _events_cache:
+        with closing(connect(db_path)) as conn:
+            rows = conn.execute(
+                "SELECT line, timestamp FROM line_availability WHERE source = ? AND available = 0 "
+                "ORDER BY line, timestamp",
+                (source,),
+            ).fetchall()
+        topology = get_network_topology_from_db(db_path)
+        episodes = outage_episodes((line, parse_timestamp(ts)) for line, ts in rows)
+        _events_cache.clear()
+        _events_cache[key] = with_isolation(episodes, topology["stations"], topology["lines"])
+    return _events_cache[key]
+
+
+def get_periods_from_db(db_path: Path) -> dict[str, tuple[str, str]]:
+    """{source: (premier horodatage, dernier horodatage)} : périodes couvertes par la base."""
+    require_database(db_path)
+    with closing(connect(db_path)) as conn:
+        return get_coverage(conn, db_path)

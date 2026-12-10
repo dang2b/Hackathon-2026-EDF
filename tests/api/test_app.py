@@ -222,3 +222,99 @@ def test_word_export_describes_the_reinforcement():
     text = "\n".join(p.text for p in Document(BytesIO(response.content)).paragraphs)
     assert "Sagone – Calvi (+Poste34-Poste15)" in text
     assert "Risque supprimé : la perte de Castirla – Corscia (Poste17-Poste19)" in text
+
+
+def test_n1_with_virtual_station_raccordee_en_boucle():
+    import json
+    stations = json.dumps([{"id": "V1", "name": "Galeria", "lat": 42.33, "lon": 8.60}])
+    params = {"t": "2027-06-19T10:00:00", "line_ids": "Poste24-Poste34",
+              "added_lines": "V1-Poste34,V1-Poste15", "added_stations": stations}
+    payload = client.get("/n1", params=params).json()
+    assert payload["virtual_stations"][0]["id"] == "V1"
+    assert "V1" not in payload["isolated_stations"]
+    assert payload["reinforcement"]["risks_before"] == 7
+    assert payload["reinforcement"]["risks_after"] < 7
+
+
+def test_n1_rejects_invalid_project():
+    import json
+    t = "2027-06-19T10:00:00"
+    assert client.get("/n1", params={"t": t, "added_lines": "V1-Poste34"}).status_code == 422
+    far = json.dumps([{"id": "V1", "name": "Paris", "lat": 48.8, "lon": 2.3}])
+    assert client.get("/n1", params={"t": t, "added_stations": far}).status_code == 422
+    assert client.get("/n1", params={"t": t, "added_stations": "{"}).status_code == 422
+
+
+def test_word_export_shows_virtual_station():
+    import json
+    from io import BytesIO
+    from docx import Document
+    stations = json.dumps([{"id": "V1", "name": "Galeria", "lat": 42.33, "lon": 8.60}])
+    params = {"t": "2027-06-19T10:00:00", "added_lines": "V1-Poste34", "added_stations": stations}
+    response = client.get("/export/word", params=params)
+    assert response.status_code == 200
+    assert "simulation" in response.headers["content-disposition"]
+    text = "\n".join(p.text for p in Document(BytesIO(response.content)).paragraphs)
+    assert "Galeria (projet)" in text
+
+
+def test_n1_reports_backup_capacity_of_threatened_stations():
+    """Fonctionnalité 4 : chaque poste isolé ou menacé est comparé à sa limite de reprise."""
+    payload = client.get("/n1", params={"t": "2027-03-08T10:00:00"}).json()
+    by_station = {item["station"]: item for item in payload["backup"]}
+    threatened = set(payload["isolated_stations"]) | {s for r in payload["risks"] for s in r["isolated_stations"]}
+    assert set(by_station) == threatened
+    assert by_station["Poste23"]["status"] == "secours partiel"
+    assert by_station["Poste23"]["deficit_mw"] == 3.5
+    assert by_station["Poste23"]["season"] == "hiver"
+
+
+def test_cors_allows_local_origins_and_rejects_others():
+    local = client.get("/config", headers={"Origin": "http://127.0.0.1:5500"})
+    assert local.headers.get("access-control-allow-origin") == "http://127.0.0.1:5500"
+    other = client.get("/config", headers={"Origin": "http://exemple.invalid"})
+    assert "access-control-allow-origin" not in other.headers
+
+
+def test_events_lists_outage_episodes_with_isolated_stations():
+    events = client.get("/events", params={"period": "forecast"}).json()["events"]
+    assert len(events) == 66                      # un épisode par chantier du programme 2027
+    assert all(e["start"].startswith("2027") and e["end"] >= e["start"] for e in events)
+    assert any(e["isolated_stations"] for e in events)
+    assert client.get("/events", params={"period": "2026"}).status_code == 422
+
+
+def test_dashboard_summarises_a_period():
+    d = client.get("/dashboard", params={"period": "forecast"}).json()
+    assert d["kpis"]["episodes"] == 66
+    assert d["start"].startswith("2027") and len(d["monthly"]) == 12
+    assert d["kpis"]["hours_with_isolation"] <= d["kpis"]["hours_with_outage"] <= d["hours"]
+    assert client.get("/dashboard", params={"period": "x"}).status_code == 422
+
+
+def test_dashboard_limited_to_a_period():
+    june = {"period": "forecast", "start": "2027-06-01T00:00:00", "end": "2027-06-30T23:00:00"}
+    d = client.get("/dashboard", params=june).json()
+    assert (d["start"], d["end"], d["hours"]) == ("2027-06-01T00:00:00", "2027-06-30T23:00:00", 720)
+    assert all(m["month"] == "2027-06" for m in d["monthly"])
+    assert all(june["start"] <= x["longest_start"] <= june["end"] for x in d["lines"])
+    assert d["kpis"]["episodes"] < 66
+
+
+def test_dashboard_rejects_invalid_bounds():
+    for bad in ({"start": "2027-07-01T00:00", "end": "2027-06-01T00:00"}, {"start": "2025-06-01T00:00"}, {"end": "pas une date"}):
+        assert client.get("/dashboard", params={"period": "forecast", **bad}).status_code == 422
+
+
+def test_export_dashboard_gives_a_workbook_of_the_period():
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    r = client.get("/export/dashboard", params={"period": "forecast", "start": "2027-06-01T00:00:00", "end": "2027-06-30T23:00:00"})
+    assert r.status_code == 200
+    assert 'filename="tableau-de-bord-2027-06-01-au-2027-06-30.xlsx"' in r.headers["content-disposition"]
+    wb = load_workbook(BytesIO(r.content))
+    assert wb.sheetnames == ["Synthèse", "Mois", "Lignes coupées", "Postes isolés", "Lignes critiques", "Reprise N-2"]
+    assert wb["Synthèse"]["B5"].value == 720
+    assert client.get("/export/dashboard", params={"period": "x"}).status_code == 422

@@ -1,8 +1,8 @@
 // La coque de l'interface EDF Horizon : chargement de la configuration et du réseau, navigation entre
-// les pages (#/reseau, #/comparer, #/programme, #/methode), mode clair ou sombre.
+// les pages (#/reseau, #/comparer, #/programme, #/tableau, #/methode), mode clair ou sombre.
 (async function (HTB) {
   const { api } = HTB;
-  const PAGES = { reseau: "Réseau à l'instant", comparer: "Comparer deux états", programme: "Programme de travaux", methode: "Méthode & paramétrage" };
+  const PAGES = { reseau: "Réseau à l'instant", comparer: "Comparer deux états", programme: "Programme de travaux", tableau: "Tableau de bord", methode: "Méthode & paramétrage" };
   const page = document.getElementById("page");
 
   // Mode clair ou sombre, retenu d'une visite à l'autre.
@@ -21,6 +21,7 @@
   let config, network;
   try {
     [config, network] = await Promise.all([api.config(), api.network(), api.loadAntenna(), api.loadCapacities()]);
+    HTB.CONFIG = config;   // configuration active, lue aussi par les calculs de l'interface (météo)
   } catch (err) {
     page.innerHTML = `<div class="card rs-erreur"><h3>L'API ne répond pas</h3><p>${HTB.esc(err.message)}</p><p class="note">Lancer l'API (<code>python -m uvicorn src.api.app:app</code>) ou ouvrir la page sans <code>?api=</code> pour le mode démo.</p></div>`;
     return;
@@ -29,9 +30,12 @@
   for (const [k, v] of Object.entries(config.line_states)) document.documentElement.style.setProperty(`--etat-${k.replace(/_/g, "-")}`, v.color);
   document.documentElement.style.setProperty("--poste", config.stations.color);
   document.documentElement.style.setProperty("--alerte-n1", config.n1.isolated_station.color);
-  // Chaque poste est nommé d'après sa commune (les identifiants PosteNN restent visibles dans le détail).
+  // Nom officiel de chaque poste, sinon sa commune (les identifiants PosteNN restent visibles dans le détail).
   HTB.NetworkMap.nameByCommune(network, HTB.COMMUNES);
-  document.getElementById("mode-label").textContent = api.mode === "api" ? "Mode API" : "Mode démo · données fictives";
+  // Seul le mode démo est signalé (données fictives) ; en mode API, aucune pastille.
+  const pastille = document.getElementById("mode-label");
+  if (api.mode === "api") pastille.closest(".pastille-mode").hidden = true;
+  else pastille.textContent = "Mode démo · données fictives";
   const ctx = { config, network, t: "2025-03-11T10:00:00" };
 
   let cleanup = null;

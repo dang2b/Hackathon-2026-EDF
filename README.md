@@ -86,6 +86,8 @@ Sans base, ou avec une base vide, l'API répond une erreur 503 qui rappelle ces 
 
 Les chemins par défaut sont lus dans `config/config.yaml`.
 
+**Intégrer un projet de réseau à la base.** Dans l'interface (Éditer, Projet ▾, Exporter le projet), enregistrer le fichier sous `data/ajouts_reseau.json`, puis relancer `python scripts/import_data.py`. Les postes et lignes **physiques** deviennent de vrais éléments du réseau : chaque poste reçoit le premier identifiant `PosteNN` libre (toujours le même pour un même fichier), son nom est ajouté à `config/noms_postes.csv`, et chaque nouvelle ligne est sous tension à toutes les heures. Les éléments virtuels et les modifications de tracé ne sont pas intégrés (avertissement). Option `--ajouts FICHIER` pour un autre fichier.
+
 ### Travailler avec le classeur réel
 
 1. Copier le classeur dans `data/raw/reseau_et_contraintes_reference.xlsx`.
@@ -129,6 +131,19 @@ et utiliser ce même port partout ensuite (`http://127.0.0.1:8001/docs`, et `?ap
 
 Si la base n'a pas été préparée, chaque route répond une erreur 503 qui rappelle les deux commandes à lancer (voir « Préparer la base »).
 
+### Déployer sur un serveur Linux (optionnel)
+
+Le prototype tourne en local par défaut. Pour le rendre accessible depuis d'autres postes d'un réseau interne :
+
+1. Installer le dépôt sur le serveur comme ci-dessus (Python 3.11 ou plus, `pip install -r requirements.txt`), puis préparer la base.
+2. Indiquer l'adresse de l'interface dans `config/config.yaml`, par exemple `api: allowed_origins: ["http://serveur:5500"]`. Sans cela, le navigateur refuse les réponses de l'API.
+3. Lancer l'API en écoutant sur le réseau : `python -m uvicorn src.api.app:app --host 0.0.0.0 --port 8000`.
+4. Servir l'interface : `python3 -m http.server 5500 -d web`, puis ouvrir `http://serveur:5500/?api=http://serveur:8000`.
+
+Pour un service permanent, placer ces deux commandes dans un service systemd, ou servir `web/` et l'API derrière un serveur web (nginx) en HTTPS.
+
+**Attention** : le prototype n'a ni authentification ni chiffrement. Ne l'exposer que sur un réseau interne de confiance, jamais sur Internet. L'API reste en lecture seule (requêtes GET).
+
 ## Interface
 
 L'interface est dans `web/` : HTML, CSS et JavaScript sans outil de construction. Sa seule bibliothèque, Leaflet (carte), est copiée dans `web/vendor/leaflet/`. Elle fonctionne hors ligne : le fond de carte par défaut, les communes et les EPCI sont embarqués. Les fonds en ligne (plan OpenStreetMap, plan IGN, satellite IGN) sont des options qui demandent une connexion.
@@ -136,7 +151,7 @@ L'interface est dans `web/` : HTML, CSS et JavaScript sans outil de construction
 ### Lancer l'interface
 
 - **Mode démo (sans API ni base)** : ouvrir `web/index.html` dans un navigateur (double-clic). Les données viennent de `web/js/demo-data.js`, un extrait **fictif** du jeu anonymisé `data/demo/`.
-- **Mode API** (celui à montrer en démonstration) : dans un premier terminal, lancer l'API (`python -m uvicorn src.api.app:app`) ; dans un second, servir `web/` sur le port 5500 (`python -m http.server 5500 -b 127.0.0.1 -d web`, ou Live Server de VS Code), puis ouvrir `http://127.0.0.1:5500/?api=http://127.0.0.1:8000`. En bas du menu de gauche, le voyant doit indiquer « Mode API ». L'interface lit alors `/config`, `/network`, `/state`, `/diff`, `/constraints/{line_id}`, `/n1`, `/transits` et `/antenna`, et le menu « Exporter » → Word télécharge le document de `/export/word`.
+- **Mode API** (celui à montrer en démonstration) : dans un premier terminal, lancer l'API (`python -m uvicorn src.api.app:app`) ; dans un second, servir `web/` sur le port 5500 (`python -m http.server 5500 -b 127.0.0.1 -d web`, ou Live Server de VS Code), puis ouvrir `http://127.0.0.1:5500/?api=http://127.0.0.1:8000`. Sans `?api=`, une pastille « Mode démo · données fictives » s'affiche en haut à droite ; en mode API, elle disparaît. L'interface lit alors `/config`, `/network`, `/state`, `/diff`, `/constraints/{line_id}`, `/n1`, `/transits` et `/antenna`, et le menu « Exporter » → Word télécharge le document de `/export/word`.
 
 | Port | Rôle | Modifiable ? |
 |---|---|---|
@@ -147,20 +162,22 @@ L'interface est dans `web/` : HTML, CSS et JavaScript sans outil de construction
 
 L'interface suit la **charte graphique d'EDF** (bleu foncé `#001A70`, bleu moyen `#1057C8`, orange `#FE5815`) dans une mise en page inspirée de la carte PRIMAIR de Qualitair Corse : barre de navigation en haut, étiquettes en capitales, thème clair ou sombre (bouton en haut à droite, mémorisé). La police d'EDF étant propriétaire, l'interface utilise Plus Jakarta Sans et Work Sans (licence OFL), servies depuis `web/vendor/fonts/` ; le logo est un soleil stylisé, pas le logo officiel.
 
-**La page Carte du réseau suit l'ordre de l'énoncé.** En haut, d'abord la **date et l'heure de l'état affiché** (historique 2025 ou prévisionnel 2027, pas d'une heure ou d'un jour, lecture animée), puis la recherche, la simulation, la météo, « Comparer » et « Exporter ». À gauche, l'**état du réseau** en quatre chiffres, puis les **lignes ouvertes avec leurs contraintes** affichées directement (consignées, en état spécial ou ouvertes en simulation) et, dans un second onglet, les risques N-1. En bas à gauche de la carte, le bouton **Légende** affiche les couleurs des états ; repliée au premier lancement, elle garde ensuite l'état choisi. Un clic sur une ligne ou un poste ouvre sa **fiche** à droite : état, période, contraintes et **sous-schémas des postes**. En bas, la frise de risque.
+**La page Carte du réseau suit l'ordre de l'énoncé.** En haut, la recherche, la simulation, la météo, « Comparer » et « Exporter ». En bas de la carte, une barre réunit la **date et l'heure de l'état affiché** (historique 2025 ou prévisionnel 2027, pas d'une heure ou d'un jour, lecture animée) et, juste dessous, le **curseur temporel**, qui fait glisser l'instant heure par heure (souris ou flèches du clavier). La **molette** zoome autour du pointeur, de l'année au mois, à la semaine et au jour (boutons Année, Mois, Semaine, Jour en raccourci) ; **Maj + molette** fait défiler la fenêtre. Les graduations s'adaptent (mois, jours, heures) ; au-dessus, un **repère par coupure** (largeur = durée), rouge quand des postes sont isolés à ce moment : un clic sur un repère amène au début de la coupure, le survol donne la ligne, les dates et les postes isolés. À gauche, l'**état du réseau** en quatre chiffres, puis les **lignes ouvertes avec leurs contraintes** affichées directement (consignées, en état spécial ou ouvertes en simulation) et, dans un second onglet, les risques N-1. En bas à gauche de la carte, le bouton **Légende** affiche les couleurs des états ; repliée au premier lancement, elle garde ensuite l'état choisi. Un clic sur une ligne ou un poste ouvre sa **fiche** à droite : état, période, contraintes et **sous-schémas des postes**.
 
 **La carte occupe tout l'écran** sur les pages Carte du réseau et Comparer ; les panneaux flottent par-dessus et se replient, le bouton « carte seule » (ou la touche F) les masque tous, et la carte se cadre toute seule dans la place laissée libre. Le découpage (communes, EPCI) et les fonds de carte se choisissent dans le menu Couches.
 
-**Les postes portent le nom de leur commune**, calculé à partir de leurs coordonnées et des contours embarqués (« Bastia », « Corte »…) ; plusieurs postes dans une même commune sont distingués par leur nom officiel (`config/noms_postes.csv`, copié dans `web/js/noms-postes.js`), par exemple « Ajaccio · Aspretto ». L'identifiant `PosteNN` reste visible dans le détail et dans la recherche.
+**Les postes portent leur nom officiel** (`config/noms_postes.csv`, copié dans `web/js/noms-postes.js`), le même que l'API, le rapport Word et la notice EDF : « Sagone », « Loreto », « Corscia »… Leur **commune**, calculée à partir des coordonnées et des contours embarqués, apparaît dans l'infobulle et la fiche du poste ; un poste sans nom officiel prend le nom de sa commune. L'identifiant `PosteNN` reste visible dans le détail et dans la recherche.
 
 | Page | Fonctions |
 |---|---|
-| **Réseau à l'instant** | Barre du temps (Historique 2025 / Prévisionnel 2027, ‹ › une heure, « » un jour, saisie directe, lecture ▶, bascule d'année) ; **carte interactive** (Leaflet) du réseau, lignes colorées selon l'état (`config/config.yaml`, section `display`) ; chiffres clés (coupées, dégradées, contraintes, postes isolés) ; couches (lignes, postes, noms, alertes N-1, transits, risques météo) ; zoom (+ − ⤢, molette, glisser), échelle ; légende repliable (bouton en bas à gauche de la carte) ; panneau **Contraintes / Sélection / Météo** ; détail d'une ligne (état, période, transit, risque N-1, « Simuler son ouverture ») ou d'un poste (sous-schéma unifilaire, reprise des postes en antenne) ; **frise de risque** (une barre par jour, rouge si un poste est isolé, violet si conflit de travaux ; clic pour y aller) |
+| **Réseau à l'instant** | Barre du temps (Historique 2025 / Prévisionnel 2027, ‹ › une heure, « » un jour, saisie directe, lecture ▶, bascule d'année) ; **carte interactive** (Leaflet) du réseau, lignes colorées selon l'état (`config/config.yaml`, section `display`) ; chiffres clés (coupées, dégradées, contraintes, postes isolés) ; couches (lignes, postes, noms, alertes N-1, transits, risques météo) ; zoom (+ − ⤢, molette, glisser), échelle ; légende repliable (bouton en bas à gauche de la carte) ; panneau **Contraintes / Sélection / Météo** ; détail d'une ligne (état, période, transit, risque N-1, « Simuler son ouverture ») ou d'un poste (sous-schéma unifilaire, reprise des postes en antenne) ; **curseur temporel** en bas de la carte (zoom à la molette de l'année au jour, repères des coupures, rouges si des postes sont isolés ; clic pour y aller) |
 | **Carte** | **Fonds** (menu Couches) : Plan (défaut, hors ligne, à la manière d'un plan grand public : terre crème, mer bleue, routes principales OpenStreetMap embarquées, noms des communes selon le zoom), OSM, Plan clair et Sombre (OpenStreetMap filtré à l'affichage), Relief (OpenTopoMap), Plan IGN, Satellite (photographies aériennes IGN) ; **découpage administratif** : 360 communes ou 19 intercommunalités (EPCI), noms affichés selon le zoom, zone contenant un poste isolé teintée en rouge ; **recherche** d'une commune (nom ou code INSEE), d'un EPCI ou d'un poste, au clavier (↑ ↓ Entrée) ; **fiche d'une zone** : population, EPCI, postes situés dans la zone et leur état, lignes raccordées ; chaque poste est rattaché à sa commune ; noms des postes placés sans chevauchement |
-| Simulation | Interrupteur : chaque clic sur une ligne l'ouvre virtuellement ; postes isolés et lignes critiques recalculés, bandeau pour tout refermer |
-| Météo du réseau | Météo 2025 embarquée (Open-Meteo, CC BY 4.0) au milieu de chaque ligne : capacité dynamique (×0,7 à ×1,5 selon l'air et le vent), risques orage, rafales, chaleur, tendance des jours suivants |
-| **Comparer deux états** | Instants A et B (⇄, +1 j / +1 sem. / +1 mois) ; synthèse (lignes qui changent, coupées, contraintes, postes isolés de A à B) ; vue **Différence** (une carte colorée par évolution) ou **Côte à côte** (deux cartes au zoom lié) ; tableau des changements et contraintes apparues / levées |
+| Éditer | Interrupteur (consignation virtuelle et projet de réseau) : chaque clic sur une ligne l'ouvre virtuellement ; postes isolés et lignes critiques recalculés, bandeau pour tout refermer |
+| Projet de réseau | En simulation, **+ Poste** (clic sur la carte) et **+ Ligne** (clic sur deux postes) ajoutent des éléments **virtuels** (pointillés verts). Le panneau d'un élément le renomme, le déplace, change ses extrémités, le **rend physique** (trait plein, compté aussi hors simulation) ou le supprime. Une ligne existante peut être **re-tracée** (« Modifier le tracé ») : elle est alors consignée et remplacée par la ligne du projet. Le bandeau affiche l'effet du projet (« 7 → 3 lignes critiques »). **Projet ▾** exporte, importe ou vide les éléments virtuels. Le projet est gardé dans le navigateur, jamais en base par l'API. |
+| Météo du réseau | Météo 2025 embarquée (Open-Meteo, CC BY 4.0) au milieu de chaque ligne : capacité dynamique (selon la température de l'air, avec un vent prudent fixe), alertes rafales et chaleur (moyenne du jour), tendance des jours suivants ; seuils dans `display.meteo` Bouton Météo : la case « Afficher la météo sur la carte » pose sur chaque ligne son coefficient de capacité et les pictogrammes de risque ; bouton « Prochain jour à risque » |
+| **Comparer deux états** | Instants A et B (⇄, +1 j / +1 sem. / +1 mois) et **curseur temporel à deux poignées** A et B sur la même piste, avec les repères des coupures (un clic sur la piste ou un repère y amène la poignée la plus proche) ; synthèse (lignes qui changent, coupées, contraintes, postes isolés de A à B) ; vue **Différence** (une carte colorée par évolution) ou **Côte à côte** (deux cartes au zoom lié) ; tableau des changements et contraintes apparues / levées |
 | **Programme de travaux** | Synthèse du prévisionnel 2027 (chantiers, période, lignes, durée cumulée, conflits) ; **planning** de Gantt ou **liste** triable ; **conflits** (deux chantiers simultanés qui isolent ensemble un poste) ; import d'un programme (CSV ou JSON) contrôlé ligne par ligne |
+| **Tableau de bord** | Bilan d'une période (historique 2025 ou prévisionnel 2027) : nombre de coupures, heures avec une ligne coupée ou un poste isolé, coupures simultanées, lignes critiques en moyenne ; **graphique mensuel** ; lignes les plus coupées, postes les plus souvent isolés, lignes critiques le plus longtemps, **déficits de reprise N-2** par semaine. Un **curseur à deux poignées** (le même que celui de la carte : molette pour zoomer, repères des coupures) limite l'étude à une période, début et fin à l'heure près ; « Toute l'année » revient à la période entière. **Exporter** télécharge les données de la période choisie : classeur Excel (une feuille par tableau) en mode API, CSV en mode démo. Un clic sur une ligne ou sur la tuile du maximum ouvre la carte à cet instant. |
 | **Méthode & paramétrage** | Origine des données, calcul des impacts, paramétrage par `config/config.yaml`, limites |
 | Exports | Menu Exporter : Word (document du jour, ou de la simulation en cours : alertes N-1 décrites, capacités de reprise, transits en 2025), PDF (impression), SVG et PNG du schéma entier |
 
@@ -184,7 +201,7 @@ Raccourcis : ← → une heure, Maj + ← → un jour, espace pour la lecture, +
 | `web/js/substation.js` | Sous-schémas des postes, capacité de reprise des postes en antenne |
 | `web/js/exports.js` | Exports Word, PDF, SVG et PNG |
 | `web/js/api.js` | Accès aux données : mode démo ou mode API |
-| `web/js/demo-engine.js`, `web/js/demo-data.js` | Réponses du mode démo au format du contrat de l'API ; frise, conflits, import et météo |
+| `web/js/demo-engine.js`, `web/js/demo-data.js` | Réponses du mode démo au format du contrat de l'API ; conflits, repères du curseur, import et météo |
 | `web/js/demo-meteo.js`, `web/js/corse-contour.js` | Météo 2025 des lignes (Open-Meteo) et contour de la Corse (Licence ouverte) |
 | `web/js/time.js` | Dates et heures |
 
@@ -210,16 +227,19 @@ Tout le paramétrage est dans `config/config.yaml`, modifiable sans toucher au c
 | Section | Ce qu'elle règle |
 |---|---|
 | `paths` | Emplacement du classeur réel, du jeu de démo et de la base SQLite. |
-| `analysis` | Mois d'hiver (`winter_months`) : choix de la limite de reprise N-2, hiver ou été. |
+| `analysis` | Mois d'hiver (`winter_months`) : choix de la limite de reprise N-2, hiver ou été. Limites de validation du projet de réseau (`project` : nombre de postes et de lignes, zone autorisée). |
+| `paths.network_additions` | Projet exporté par l'interface (`data/ajouts_reseau.json`, facultatif) : ses postes et lignes **physiques** sont intégrés à la base par `import_data.py`. |
+| `api.allowed_origins` | Adresses de l'interface autorisées à appeler l'API en plus des adresses locales : vide en local, à remplir pour un déploiement sur serveur. |
 | `demo` | Génération du jeu de démo : graine aléatoire, motif des noms anonymisés, décimales, alias des postes du classeur (`station_aliases`). |
 | `paths.open_data_capacities` | Copie locale de l'open data EDF Corse « Capacités d'accueil du réseau - Corse » (`data/open_data/`), rafraîchie par `python scripts/fetch_open_data.py` (connexion requise, jamais pendant la démo). |
 | `paths.station_names` | Fichier `config/noms_postes.csv` (colonnes `poste,nom`) : nom réel affiché pour chaque identifiant `PosteNN`. Un poste absent garde son identifiant. Relu à chaque requête de l'API. Colonne `poste_source` : nom du poste source dans l'open data EDF Corse, pour rattacher sa capacité d'accueil. |
-| `display.line_states` | Libellé, couleur et trait (`dash`) de chaque état de ligne : `energized`, `out_of_service`, `degraded`, `virtual_outage`, `virtual_addition` (ligne ajoutée en simulation), `unknown`. |
+| `display.line_states` | Libellé, couleur et trait (`dash`) de chaque état de ligne : `energized`, `out_of_service`, `degraded`, `virtual_outage`, `virtual_addition` (ligne ajoutée en simulation), `planned_line` (ligne du projet rendue physique), `unknown`. |
 | `display.stations`, `display.line_width` | Couleur, rayon et taille du nom des postes ; épaisseur des lignes. |
 | `display.n1` | Couleurs et libellés des alertes N-1 (ligne critique, poste isolé). |
 | `display.diff` | Couleurs et libellés de la comparaison de deux instants. |
 | `display.layers` | Couches proposées dans l'interface, leur ordre et leur visibilité au chargement. |
 | `display.units` | Unités affichées (puissance en MW). |
+| `display.meteo` | Météo du réseau : température maximale du conducteur, cas de référence, vent prudent retenu pour la capacité dynamique, bornes du facteur, seuils des alertes chaleur (moyenne du jour) et rafales. |
 
 Exemple : pour afficher les lignes consignées en rouge vif, remplacer la couleur de `out_of_service` :
 

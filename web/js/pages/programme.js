@@ -29,6 +29,9 @@ window.HTB.pages = window.HTB.pages || {};
       </div>`;
     const $ = (s) => root.querySelector(s);
     const voir = (t) => { ctx.t = t; location.hash = "#/reseau"; };
+    // Noms officiels des postes, comme sur la carte : « Casamozza — Lucciana (A) » plutôt que Poste16-Poste25_A.
+    const nom = (id) => ctx.network.stations.find((s) => s.id === id)?.name || id;
+    const ligne = (id) => { const l = ctx.network.lines.find((x) => x.id === id); return l ? `${nom(l.from)} — ${nom(l.to)}${l.circuit ? ` (${l.circuit})` : ""}` : id; };
     $("#vues").onclick = (e) => { if (e.target.dataset.v) { P.vue = e.target.dataset.v; render(); } };
     $("#filtre").oninput = (e) => { P.filtre = e.target.value.toLowerCase(); render(); };
     $("#tri").onchange = (e) => { P.tri = e.target.value; render(); };
@@ -38,7 +41,7 @@ window.HTB.pages = window.HTB.pages || {};
       const works = api.works();
       const conflits = api.conflicts();
       const enConflit = new Set(conflits.flatMap((c) => c.works));
-      const visibles = works.filter((w) => !P.filtre || [w.id, w.line_id].join(" ").toLowerCase().includes(P.filtre))
+      const visibles = works.filter((w) => !P.filtre || [w.id, w.line_id, ligne(w.line_id)].join(" ").toLowerCase().includes(P.filtre))
         .sort((a, b) => (P.tri === "ligne" ? a.line_id.localeCompare(b.line_id) || a.start.localeCompare(b.start) : P.tri === "duree" ? heures(b) - heures(a) : a.start.localeCompare(b.start)));
       const premier = works.reduce((m, w) => (w.start < m ? w.start : m), works[0]?.start || ""), dernier = works.reduce((m, w) => (w.end > m ? w.end : m), "");
       $("#fichier").innerHTML = P.fichier ? `Fichier <b>${esc(P.fichier)}</b> importé dans cette page (mode démo)` : `Fichier d'export du jeu de démo : <b>data/demo/evenements_prev.csv</b>`;
@@ -51,9 +54,9 @@ window.HTB.pages = window.HTB.pages || {};
       root.querySelectorAll("#vues button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === P.vue)));
       $("#tri").hidden = P.vue !== "liste";
       if (P.vue === "planning") planning($("#vue"), visibles, enConflit);
-      else $("#vue").innerHTML = `<div class="rs-table-defile"><table class="rs-table"><thead><tr><th>Référence</th><th>Ligne</th><th>Début</th><th>Fin</th><th class="num">Durée</th><th></th></tr></thead><tbody>${visibles.map((w) => `<tr class="${enConflit.has(w.id) ? "conflit" : ""}"><td>${esc(w.id)}${enConflit.has(w.id) ? `<span class="rs-puce plein conflit">conflit</span>` : ""}</td><td><b>${esc(w.line_id)}</b></td><td>${esc(time.label(w.start))}</td><td>${esc(time.label(w.end))}</td><td class="num">${duree(w)}</td><td><button class="rs-lien" data-t="${w.start}">Carte →</button></td></tr>`).join("")}</tbody></table></div>`;
+      else $("#vue").innerHTML = `<div class="rs-table-defile"><table class="rs-table"><thead><tr><th>Référence</th><th>Ligne</th><th>Début</th><th>Fin</th><th class="num">Durée</th><th></th></tr></thead><tbody>${visibles.map((w) => `<tr class="${enConflit.has(w.id) ? "conflit" : ""}"><td>${esc(w.id)}${enConflit.has(w.id) ? `<span class="rs-puce plein conflit">conflit</span>` : ""}</td><td><b title="${esc(w.line_id)}">${esc(ligne(w.line_id))}</b></td><td>${esc(time.label(w.start))}</td><td>${esc(time.label(w.end))}</td><td class="num">${duree(w)}</td><td><button class="rs-lien" data-t="${w.start}">Carte →</button></td></tr>`).join("")}</tbody></table></div>`;
       $("#vue").querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => voir(b.dataset.t)));
-      $("#conflits").innerHTML = conflits.length ? `<ul class="rs-conflits">${conflits.map((c) => `<li><div class="rs-conflit-tete"><b>${c.works.map(esc).join(" + ")}</b></div><span class="rs-conflit-date">${esc(time.short(c.start))} → ${esc(time.short(c.end))}</span><p class="poste_isole">${c.lines.map(esc).join(" + ")} : ${c.isolated_stations.map(esc).join(", ")} isolé${c.isolated_stations.length > 1 ? "s" : ""}</p><button class="rs-lien" data-t="${time.addHours(c.start, 1)}">Voir sur la carte →</button></li>`).join("")}</ul>` : `<div class="rs-vide ok">✓ Aucun conflit</div>`;
+      $("#conflits").innerHTML = conflits.length ? `<ul class="rs-conflits">${conflits.map((c) => `<li><div class="rs-conflit-tete"><b>${c.works.map(esc).join(" + ")}</b></div><span class="rs-conflit-date">${esc(time.short(c.start))} → ${esc(time.short(c.end))}</span><p class="poste_isole">${c.lines.map((x) => esc(ligne(x))).join(" + ")} : ${c.isolated_stations.map((x) => esc(nom(x))).join(", ")} isolé${c.isolated_stations.length > 1 ? "s" : ""}</p><button class="rs-lien" data-t="${time.addHours(c.start, 1)}">Voir sur la carte →</button></li>`).join("")}</ul>` : `<div class="rs-vide ok">✓ Aucun conflit</div>`;
       $("#conflits").querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => voir(b.dataset.t)));
     }
 
@@ -77,7 +80,7 @@ window.HTB.pages = window.HTB.pages || {};
             <div class="pl-mois">${mois.map((m) => `<span style="left:${m.i * px}px;width:${m.n * px}px">${esc(m.m)}</span>`).join("")}</div>
             <div class="pl-jours">${days.map((d, i) => `<span class="${d.getUTCDay() % 6 === 0 ? "we" : ""}" style="left:${i * px}px;width:${px}px">${P.echelle === "jours" ? `<small>${"DLMMJVS"[d.getUTCDay()]}</small>${d.getUTCDate()}` : d.getUTCDay() === 1 ? d.getUTCDate() : ""}</span>`).join("")}</div>
           </div></div>
-          ${lignes.map((l) => `<div class="pl-ligne"><div class="pl-ouvrage"><b class="pl-nom">${esc(l)}</b></div><div class="pl-piste">${works.filter((w) => w.line_id === l).map((w) => { const r = barre(w); return `<button class="pl-barre${enConflit.has(w.id) ? " conflit" : ""}" style="left:${r.left}px;width:${r.width}px" data-id="${esc(w.id)}" title="${esc(w.id)} · ${esc(duree(w))}">${r.width > 30 ? duree(w) : ""}</button>`; }).join("")}</div></div>`).join("")}
+          ${lignes.map((l) => `<div class="pl-ligne"><div class="pl-ouvrage"><b class="pl-nom" title="${esc(l)}">${esc(ligne(l))}</b></div><div class="pl-piste">${works.filter((w) => w.line_id === l).map((w) => { const r = barre(w); return `<button class="pl-barre${enConflit.has(w.id) ? " conflit" : ""}" style="left:${r.left}px;width:${r.width}px" data-id="${esc(w.id)}" title="${esc(w.id)} · ${esc(duree(w))}">${r.width > 30 ? duree(w) : ""}</button>`; }).join("")}</div></div>`).join("")}
         </div></div><div class="pl-info" id="pl-info"><span class="vide">Survolez un chantier pour son détail · cliquez pour le voir sur la carte</span></div></div>`;
       el.querySelector(".pl-defile").scrollLeft = premier * px;
       el.querySelector("#echelle").onclick = (e) => { if (e.target.dataset.e) { P.echelle = e.target.dataset.e; render(); } };
@@ -85,7 +88,7 @@ window.HTB.pages = window.HTB.pages || {};
       el.querySelectorAll(".pl-barre").forEach((b) => {
         const w = parId.get(b.dataset.id);
         b.onclick = () => voir(time.addHours(w.start, 1));
-        b.onmouseenter = () => { el.querySelector("#pl-info").innerHTML = `<b>${esc(w.id)}</b><span>${esc(w.line_id)}</span><span>${esc(time.label(w.start))} → ${esc(time.label(w.end))} (${duree(w)})</span>${enConflit.has(w.id) ? "<em>en conflit</em>" : ""}`; };
+        b.onmouseenter = () => { el.querySelector("#pl-info").innerHTML = `<b>${esc(w.id)}</b><span>${esc(ligne(w.line_id))}</span><span>${esc(time.label(w.start))} → ${esc(time.label(w.end))} (${duree(w)})</span>${enConflit.has(w.id) ? "<em>en conflit</em>" : ""}`; };
       });
     }
 

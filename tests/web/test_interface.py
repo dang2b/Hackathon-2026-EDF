@@ -6,7 +6,7 @@ import re
 
 import yaml
 
-from src.config import ROOT
+from src.config import ROOT, load_config
 
 WEB = ROOT / "web"
 
@@ -120,3 +120,122 @@ def test_legende_repliee_par_defaut_et_choix_retenu():
     assert "legende(true)" not in reseau
     assert 'localStorage.getItem("htb-legende") === "ouverte"' in reseau
     assert 'aria-controls="legende-contenu"' in reseau
+
+
+def test_capacite_dynamique_calculee_avec_un_vent_prudent():
+    """La capacité ne dépend plus du vent maximal du jour (trop optimiste) : seuils et vent dans display.meteo."""
+    import math
+    engine = (WEB / "js" / "demo-engine.js").read_text(encoding="utf-8")
+    assert "capacityFactor(temp)" in engine and "capacityFactor(temp, wind)" not in engine
+    c = load_config()["display"]["meteo"]
+    h = lambda v: 1 + 1.5 * math.sqrt(v)
+    factor = lambda t: math.sqrt((c["conductor_max_c"] - t) * h(c["design_wind_ms"]) / ((c["conductor_max_c"] - c["reference_air_c"]) * h(c["reference_wind_ms"])))
+    assert 1.15 < factor(8) < 1.3      # janvier : environ +22 %
+    assert 1.0 < factor(24) < 1.1      # août : environ +6 %
+    assert c["factor_min"] < 1 < c["factor_max"]
+
+
+def test_fin_des_travaux_prevus_incluse_comme_dans_la_base():
+    # La dernière heure d'un chantier 2027 est indisponible dans la base : le moteur démo doit la compter.
+    engine = (WEB / "js" / "demo-engine.js").read_text(encoding="utf-8")
+    assert "ms <= toMs(record.end)" in engine
+    assert 'active(r, ms, t >= "2026")' in engine
+
+
+def test_carte_affiche_le_nom_officiel_avant_la_commune():
+    source = (WEB / "js" / "map.js").read_text(encoding="utf-8")
+    assert "if (st.official) { st.name = st.official; continue; }" in source
+
+
+def test_programme_affiche_les_noms_des_postes():
+    source = (WEB / "js" / "pages" / "programme.js").read_text(encoding="utf-8")
+    assert "const nom = " in source and "const ligne = " in source
+
+
+def test_pied_de_page_ne_dit_plus_anonymise():
+    for path in (WEB / "index.html", WEB / "js" / "exports.js"):
+        assert "anonymis" not in path.read_text(encoding="utf-8")
+
+
+def test_projet_refuse_par_l_api_signale_sans_bloquer_l_interface():
+    """Un projet refusé (422) ne fige plus la carte : l'analyse est refaite sans lui et la raison est affichée."""
+    api = (WEB / "js" / "api.js").read_text(encoding="utf-8")
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    assert "typeof b.detail" in api and "err.status = r.status" in api
+    assert "err.status !== 422" in reseau and "api.n1(t, S.virtual, null)" in reseau
+    assert "rs-projet-refuse" in reseau
+
+
+def test_outil_de_placement_prioritaire_sur_les_objets_de_la_carte():
+    """Avec « + Poste » ou « Déplacer », un clic sur une ligne, un poste ou une commune place l'élément."""
+    carte = (WEB / "js" / "map.js").read_text(encoding="utf-8")
+    assert carte.count("this.placer(e)") == 5
+
+
+def test_poste_du_projet_pose_seulement_sur_la_terre():
+    """Un clic en mer ne pose aucun poste : contour de la Corse vérifié avant placement, curseur « interdit »."""
+    projet = (WEB / "js" / "projet.js").read_text(encoding="utf-8")
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    assert "function onLand(lat, lon)" in projet and "HTB.CONTOUR" in projet
+    assert "if (!HTB.projet.onLand(ll.lat, ll.lng))" in reseau
+    assert "rs-hors-terre" in reseau
+    contour = (WEB / "js" / "corse-contour.js").read_text(encoding="utf-8")
+    assert '"type":"FeatureCollection"' in contour
+
+
+def test_risques_n1_affichent_la_capacite_de_reprise():
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    moteur = (WEB / "js" / "demo-engine.js").read_text(encoding="utf-8")
+    assert "S.n1.backup" in reseau and "déficit de reprise" in reseau
+    assert "result.backup = backup(t, result)" in moteur
+
+
+def test_conflits_du_programme_juges_par_paire_sur_le_reseau_complet():
+    """Chaque paire est évaluée seule : le second « sans » ne doit pas repartir d'un programme déjà amputé."""
+    moteur = (WEB / "js" / "demo-engine.js").read_text(encoding="utf-8")
+    assert "const both = isolatedWith([a, b]), onlyA = isolatedWith([a]), onlyB = isolatedWith([b]);" in moteur
+    assert "keep(" not in moteur
+
+
+def test_reprise_non_renseignee_affichee():
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    assert "capacité de reprise non renseignée" in reseau
+
+
+def test_curseur_de_l_annee_avec_reperes_des_coupures():
+    ui = (WEB / "js" / "ui.js").read_text(encoding="utf-8")
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    api = (WEB / "js" / "api.js").read_text(encoding="utf-8")
+    assert "HTB.timeSlider = function" in ui and 'type="range"' in ui and "rs-repere" in ui
+    assert "HTB.timeSlider($(\"#curseur\")" in reseau and "curseur.set(t);" in reseau
+    assert "/events?period=" in api and "E.events(period)" in api
+
+
+def test_curseur_zoome_a_la_molette():
+    ui = (WEB / "js" / "ui.js").read_text(encoding="utf-8")
+    assert 'addEventListener("wheel"' in ui and "passive: false" in ui
+    assert '["Année", Infinity], ["Mois", 31 * DAY], ["Semaine", 7 * DAY], ["Jour", DAY]' in ui
+
+
+def test_onglet_tableau_de_bord():
+    index = (WEB / "index.html").read_text(encoding="utf-8")
+    assert 'href="#/tableau"' in index and "js/pages/tableau.js" in index
+    assert "dashboard" in (WEB / "js" / "api.js").read_text(encoding="utf-8")
+    assert "function dashboard" in (WEB / "js" / "demo-engine.js").read_text(encoding="utf-8")
+
+
+def test_comparer_a_et_b_sur_le_meme_curseur():
+    comparer = (WEB / "js" / "pages" / "comparer.js").read_text(encoding="utf-8")
+    ui = (WEB / "js" / "ui.js").read_text(encoding="utf-8")
+    assert 'keys: ["a", "b"]' in comparer and "data-cible" not in comparer   # plus de sélection A / B
+    assert 'curseur.set(C.a, "a"); curseur.set(C.b, "b");' in comparer
+    assert "rs-poignee" in ui and "nearest(" in ui
+
+
+def test_tableau_de_bord_periode_au_curseur_et_export():
+    tableau = (WEB / "js" / "pages" / "tableau.js").read_text(encoding="utf-8")
+    ui = (WEB / "js" / "ui.js").read_text(encoding="utf-8")
+    assert "HTB.periodSlider(" in tableau and "api.dashboard(period, debut, fin)" in tableau
+    assert "HTB.periodSlider = function" in ui and 'data-b="lo"' in ui and 'data-b="hi"' in ui and "setRange(" in ui
+    assert "dashboardXlsxUrl" in (WEB / "js" / "api.js").read_text(encoding="utf-8")
+    assert "dashboardCsv(" in (WEB / "js" / "exports.js").read_text(encoding="utf-8")
