@@ -13,6 +13,7 @@ window.HTB = window.HTB || {};
   }
   const q = encodeURIComponent;
   let antennaCache = null; // mode API : réponse de /antenna, chargée une fois au démarrage
+  let capacityCache = {};   // mode API : capacités d'accueil (open data EDF Corse), chargées au démarrage
 
   /** Transit de chaque ligne en mode démo : {line_id: MW}, sans les lignes sans valeur. */
   function demoTransits(t) {
@@ -38,6 +39,9 @@ window.HTB = window.HTB || {};
     transits: (t) => (base ? get(`/transits?t=${q(t)}`).then((r) => r.transits) : Promise.resolve(demoTransits(t))),
     /** À appeler une fois au démarrage, avant antenna(). */
     loadAntenna: async () => { if (base) antennaCache = await get("/antenna"); },
+    /** Capacités d'accueil des postes sources (open data EDF Corse). Mode démo : aucune. */
+    loadCapacities: async () => { if (base) capacityCache = await get("/capacities").catch(() => ({})); },
+    capacity: (id) => capacityCache[id] || null,
     antenna: (id) => (base ? (antennaCache && antennaCache[id]) || null : E.antenna(id)),
     // Calculs de l'interface, sur les données de démonstration (pas encore de route d'API) :
     // frise de risque, conflits du programme, import d'un programme, météo embarquée.

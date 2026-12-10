@@ -182,6 +182,7 @@ window.HTB.pages = window.HTB.pages || {};
           ${isolated ? `<span class="rs-badge" style="background:${config.n1.isolated_station.color}">Isolé — plus relié au réseau principal</span>` : ""}
           ${ant && ant.load != null ? `<dl><dt>Charge (semaine)</dt><dd>${ant.load.toLocaleString("fr-FR")} ${esc(config.units.power)}</dd><dt>Reprise N-2</dt><dd>${ant.limit ?? "—"} ${esc(config.units.power)} (${ant.season})</dd></dl>
             ${ant.limit != null && ant.load > ant.limit ? `<p class="rs-alerte-texte">Déficit de reprise : ${(ant.load - ant.limit).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ${esc(config.units.power)}</p>` : ""}` : ""}
+          ${capaciteHtml(api.capacity(sel.id))}
           ${HTB.substationSvg(sel.id, ctxSub)}</div>`;
         return;
       }
@@ -211,6 +212,18 @@ window.HTB.pages = window.HTB.pages || {};
       const box = el.querySelector("#ctr");
       const r = await api.constraints(sel.id);
       if (box?.isConnected) box.outerHTML = (r.constraints || []).length ? `<ol class="rs-liste-ctr">${r.constraints.map((c) => `<li>${esc(c.text)}</li>`).join("")}</ol>` : `<p class="note">Aucune contrainte enregistrée.</p>`;
+    }
+
+    // Capacité d'accueil du poste source (open data EDF Corse), si le poste y figure.
+    function capaciteHtml(c) {
+      if (!c) return "";
+      const mw = (v) => (v == null ? "—" : `${v.toLocaleString("fr-FR")} ${esc(config.units.power)}`);
+      return `<h4 class="rs-sous">Capacité d'accueil</h4>
+        <dl><dt>Injection sur le réseau HTB</dt><dd>${esc(c.injection_htb || "—")}</dd>
+        <dt>Capacité de transformation</dt><dd>${mw(c.capacite_transformation_mw)}</dd>
+        <dt>File d'attente HTA</dt><dd>${mw(c.file_attente_hta_mw)}</dd>
+        <dt>Réservée S3REnR</dt><dd>${mw(c.capacite_reservee_mw)}</dd></dl>
+        <p class="note">Open data EDF Corse, mise à jour du ${esc(c.date_mise_a_jour)} (Licence Ouverte 2.0)</p>`;
     }
 
     function meteo(el) {
