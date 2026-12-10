@@ -107,4 +107,26 @@ Horodatages au format texte `YYYY-MM-DD HH:MM:SS`. Le découpage des noms de lig
 
 ## Paramétrage
 
-Les chemins et paramètres sont dans `config/config.yaml`, modifiable sans toucher au code.
+Tout le paramétrage est dans `config/config.yaml`, modifiable sans toucher au code. Recharger la page (ou relancer l'API) suffit pour voir le changement.
+
+| Section | Ce qu'elle règle |
+|---|---|
+| `paths` | Emplacement du classeur réel, du jeu de démo et de la base SQLite. |
+| `demo` | Génération du jeu de démo : graine aléatoire, motif des noms anonymisés, décimales. |
+| `display.line_states` | Libellé, couleur et trait (`dash`) de chaque état de ligne : `energized`, `out_of_service`, `degraded`, `virtual_outage`, `unknown`. |
+| `display.stations`, `display.line_width` | Couleur, rayon et taille du nom des postes ; épaisseur des lignes. |
+| `display.n1` | Couleurs et libellés des alertes N-1 (ligne critique, poste isolé). |
+| `display.diff` | Couleurs et libellés de la comparaison de deux instants. |
+| `display.layers` | Couches proposées dans l'interface, leur ordre et leur visibilité au chargement. |
+| `display.units` | Unités affichées (puissance en MW). |
+
+Exemple : pour afficher les lignes consignées en rouge vif, remplacer la couleur de `out_of_service` :
+
+```yaml
+display:
+  line_states:
+    out_of_service:
+      color: "#FF0000"
+```
+
+Les couleurs s'écrivent au format `#RRGGBB`. La palette par défaut (Okabe-Ito) reste lisible par les daltoniens, et chaque état a son propre trait pour ne pas reposer sur la seule couleur. Une configuration invalide (couleur mal écrite, couche en double, libellé manquant) est signalée au chargement par `load_display()` de `src/config.py`, avec la clé fautive.
