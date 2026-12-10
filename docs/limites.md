@@ -22,7 +22,9 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 ## Analyse N-1
 
 - **Analyse topologique.** Un poste est considéré comme alimenté s'il reste relié au reste du réseau par des lignes disponibles. Le prototype ne calcule ni transits, ni reports de charge, ni surcharges : une ligne restée en service est supposée capable de tout reprendre.
-- **Renforcement simulé topologique.** Une ligne ajoutée virtuellement relie deux postes sans longueur, capacité ni coût : elle montre quels risques un renforcement supprimerait, pas s'il est réalisable. Rien n'est enregistré en base.
+- **Renforcement simulé topologique.** Une ligne ou un poste ajouté virtuellement n'a ni longueur, ni capacité, ni coût : le projet montre quels risques il supprimerait, pas s'il est réalisable. Rien n'est enregistré en base par l'API.
+- **Projet de réseau gardé dans le navigateur.** Les postes et lignes du projet sont stockés dans le navigateur (localStorage) : changer de navigateur ou vider ses données les efface. Les exporter (Projet ▾) pour les garder ou les partager.
+- **Intégration en base partielle.** `import_data.py` intègre les postes et lignes physiques, sans contraintes, transits ni capacité de reprise pour eux ; les modifications de tracé d'une ligne existante ne sont pas intégrées. Le rapport Word ne distingue pas encore une ligne physique d'une ligne virtuelle.
 - **Pas de postes sources.** Faute de liste des points d'injection, un poste est « alimenté » s'il appartient au plus grand ensemble connexe du réseau (`src/core/n1.py`).
 - **Capacités de reprise.** L'interface affiche, pour un poste en antenne, sa charge de la semaine face à sa limite de reprise N-2 (hiver ou été). Un déficit de reprise est signalé dans la fiche du poste sélectionné et, pour chaque poste menacé, dans le document Word (`src/core/backup.py` : charge de la semaine face à la limite de la saison, mois d'hiver dans `analysis.winter_months`) ; il n'est pas en alerte sur la carte.
 

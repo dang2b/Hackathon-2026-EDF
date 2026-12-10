@@ -13,9 +13,19 @@ paths:
   # Open data EDF Corse (copie locale, rafraîchie par scripts/fetch_open_data.py) :
   # capacités d'accueil des postes sources, Licence Ouverte 2.0.
   open_data_capacities: data/open_data/capacites_accueil_corse.csv
+  # Projet de réseau exporté par l'interface (Simulation > Projet > Exporter) : ses postes et lignes
+  # « physiques » sont intégrés à la base par import_data.py. Fichier facultatif.
+  network_additions: data/ajouts_reseau.json
 
 # --- Analyse ----------------------------------------------------------------
 analysis:
+  # Projet de réseau (postes et lignes virtuels de la simulation) : limites de validation côté API.
+  project:
+    max_stations: 30
+    max_lines: 60
+    bounds:
+      lat: [41.2, 43.2]
+      lon: [8.4, 9.7]
   # Mois (1 à 12) où s'applique la limite de reprise N-2 d'hiver ; les autres, celle d'été.
   # Même règle que l'interface (web/js/substation.js).
   winter_months: [1, 2, 3, 10, 11, 12]
@@ -68,6 +78,9 @@ display:
       label: Ligne ajoutée (simulation)
       color: "#00965E"
       dash: "10 3 2 3"
+    planned_line:
+      label: Ligne du projet (physique)
+      color: "#00965E"
     unknown:
       label: État inconnu
       color: "#999999"

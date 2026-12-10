@@ -25,6 +25,15 @@ window.HTB = window.HTB || {};
     return out;
   }
 
+  /** Paramètres de la simulation pour /n1 et /export/word : lignes consignées, lignes et postes ajoutés. */
+  function simulationQuery(virtual, projet) {
+    let s = virtual.length ? `&line_ids=${q(virtual.join(","))}` : "";
+    if (projet?.lines.length) s += `&added_lines=${q(projet.lines.map((l) => `${l.from}-${l.to}`).join(","))}`;
+    if (projet?.stations.length) s += `&added_stations=${q(JSON.stringify(projet.stations.map(({ id, name, lat, lon }) => ({ id, name, lat, lon }))))}`;
+    return s;
+  }
+  const demoProjet = (p) => (p ? { stations: p.stations, lines: p.lines.map((l) => ({ id: HTB.projet.lineId(l), from: l.from, to: l.to })) } : null);
+
   HTB.api = {
     mode: base ? "api" : "demo",
     config: () => (base ? get("/config") : Promise.resolve(E.config())),
@@ -32,9 +41,10 @@ window.HTB = window.HTB || {};
     state: (t) => (base ? get(`/state?t=${q(t)}`) : Promise.resolve(E.state(t))),
     diff: (t1, t2) => (base ? get(`/diff?t1=${q(t1)}&t2=${q(t2)}`) : Promise.resolve(E.diff(t1, t2))),
     constraints: (id) => (base ? get(`/constraints/${q(id)}`) : Promise.resolve(E.constraints(id))),
-    n1: (t, virtual) => (base ? get(`/n1?t=${q(t)}&line_ids=${q(virtual.join(","))}`) : Promise.resolve(E.n1(t, virtual))),
-    /** Adresse du document Word produit par l'API (python-docx), ou null en mode démo. Avec les lignes simulées. */
-    wordUrl: (t, virtual = []) => (base ? `${base.replace(/\/$/, "")}/export/word?t=${q(t)}${virtual.length ? `&line_ids=${q(virtual.join(","))}` : ""}` : null),
+    /** Analyse N-1 avec les lignes consignées virtuellement et le projet actif ({stations, lines} de HTB.projet.active). */
+    n1: (t, virtual, projet = null) => (base ? get(`/n1?t=${q(t)}${simulationQuery(virtual, projet)}`) : Promise.resolve(E.n1(t, virtual, demoProjet(projet)))),
+    /** Adresse du document Word produit par l'API (python-docx), ou null en mode démo. Avec la simulation et le projet. */
+    wordUrl: (t, virtual = [], projet = null) => (base ? `${base.replace(/\/$/, "")}/export/word?t=${q(t)}${simulationQuery(virtual, projet)}` : null),
     /** Transits de l'instant : {line_id: MW}. API : valeur de l'heure ; démo : moyenne du mois et de l'heure. */
     transits: (t) => (base ? get(`/transits?t=${q(t)}`).then((r) => r.transits) : Promise.resolve(demoTransits(t))),
     /** À appeler une fois au démarrage, avant antenna(). */

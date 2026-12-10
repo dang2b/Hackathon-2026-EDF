@@ -61,17 +61,39 @@ window.HTB = window.HTB || {};
   }
   const largest = (ids, lines) => new Set(components(ids, lines).sort((a, b) => b.length - a.length)[0] || []);
 
-  function n1(t, virtualOutages) {
+  // extra : projet de réseau (postes et lignes ajoutés virtuellement), {stations: [{id}], lines: [{id, from, to}]}.
+  // Avec un projet, la réponse contient « reinforcement » : son effet, comme compare_risks de src/core/n1.py.
+  function n1(t, virtualOutages, extra = null) {
+    const result = analyse(t, virtualOutages, extra);
+    if (extra && (extra.stations.length || extra.lines.length)) {
+      const before = analyse(t, virtualOutages, null);
+      const after = new Map(result.risks.map((r) => [r.line_id, new Set(r.isolated_stations)]));
+      const removed = [], reduced = [];
+      for (const r of before.risks) {
+        const rest = after.get(r.line_id) || new Set();
+        if (!rest.size) removed.push(r);
+        else if (rest.size < r.isolated_stations.length) reduced.push({ line_id: r.line_id, isolated_stations: [...rest].sort(), no_longer_isolated: r.isolated_stations.filter((s) => !rest.has(s)) });
+      }
+      result.reinforcement = {
+        reconnected_stations: before.isolated_stations.filter((s) => !result.isolated_stations.includes(s)),
+        removed_risks: removed, reduced_risks: reduced, risks_before: before.risks.length, risks_after: result.risks.length,
+      };
+    }
+    return result;
+  }
+
+  function analyse(t, virtualOutages, extra) {
     const st = state(t);
-    const ids = st.stations.map((s) => s.id);
+    const ids = st.stations.map((s) => s.id).concat((extra?.stations || []).map((s) => s.id));
     const virtual = new Set(virtualOutages);
-    const available = st.lines.filter((l) => l.state !== "out_of_service" && !virtual.has(l.id));
+    const added = (extra?.lines || []).map((l) => ({ id: l.id, from: l.from, to: l.to, added: true }));
+    const available = st.lines.filter((l) => l.state !== "out_of_service" && !virtual.has(l.id)).concat(added);
     const main = largest(ids, available);
     const risks = [];
     for (const l of available) {
       const rest = largest(ids, available.filter((x) => x.id !== l.id));
       const lost = [...main].filter((s) => !rest.has(s));
-      if (lost.length) risks.push({ line_id: l.id, isolated_stations: lost.sort() });
+      if (lost.length) risks.push({ line_id: l.id, isolated_stations: lost.sort(), ...(l.added ? { added: true } : {}) });
     }
     return {
       isolated_stations: ids.filter((s) => !main.has(s)).sort(),
