@@ -42,8 +42,14 @@ def tracked_db(tmp_path, monkeypatch):
     lambda db: sqlite_state.get_network_state_from_db("2025-01-01T00:00:00", db),
     lambda db: sqlite_state.get_constraints_from_db("Poste1-Poste2", db),
     lambda db: sqlite_state.get_network_topology_from_db(db),
+    lambda db: sqlite_state.get_all_constraints_from_db(db),
 ])
 def test_every_query_closes_its_connection(tracked_db, call):
-    call(tracked_db)
+    # La base de test est vide : la lecture d'état lève DatabaseNotReady,
+    # la connexion doit être fermée quand même.
+    try:
+        call(tracked_db)
+    except sqlite_state.DatabaseNotReady:
+        pass
     assert TrackedConnection.opened == 1
     assert TrackedConnection.closed == 1
