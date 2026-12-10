@@ -19,15 +19,14 @@ from src.core.sqlite_state import (
     parse_timestamp,
 )
 
+LOCAL_ORIGINS = ["http://localhost", "http://localhost:5500", "http://127.0.0.1", "http://127.0.0.1:5500"]
+
 app = FastAPI(title="Réseau HTB Corse", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost",
-        "http://localhost:5500",
-        "http://127.0.0.1",
-        "http://127.0.0.1:5500",
-    ],
+    # Adresses autorisées à appeler l'API depuis un navigateur : local par défaut,
+    # complétées par api.allowed_origins (config.yaml) pour un déploiement sur serveur.
+    allow_origins=LOCAL_ORIGINS + list(load_config().get("api", {}).get("allowed_origins") or []),
     allow_methods=["GET"],
     allow_headers=["*"],
 )
@@ -198,6 +197,12 @@ def compute_n1(t: str, line_ids: str, added: str = "", stations_raw: str = "") -
     }
     if additions or new_stations:
         payload["reinforcement"] = compare_risks(analyze([]), result)
+    # Capacités de reprise des postes isolés ou menacés (notice EDF, fonctionnalité 4).
+    at_risk = set(result["isolated_stations"]) | {s for risk in result["risks"] for s in risk["isolated_stations"]}
+    winter_months = load_config().get("analysis", {}).get("winter_months", [1, 2, 3, 10, 11, 12])
+    payload["backup"] = assess_backup(
+        at_risk - new_ids, get_antenna_stations_from_db(DB_PATH), parse_timestamp(t), winter_months
+    )
     return state_data, payload
 
 
@@ -243,10 +248,7 @@ def export_word(
     for open_line_id in open_line_ids:
         constraints_data.extend(get_constraints_from_db(open_line_id, DB_PATH))
 
-    antenna = get_antenna_stations_from_db(DB_PATH)
-    winter_months = load_config().get("analysis", {}).get("winter_months", [1, 2, 3, 10, 11, 12])
-    at_risk = set(n1["isolated_stations"]) | {s for risk in n1["risks"] for s in risk["isolated_stations"]}
-    backup = assess_backup(at_risk, antenna, parse_timestamp(t), winter_months)
+    backup = n1["backup"]
     transits = get_transits_from_db(t, DB_PATH)["transits"]
 
     report = build_word_report(

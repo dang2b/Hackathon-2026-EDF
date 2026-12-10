@@ -131,6 +131,19 @@ et utiliser ce même port partout ensuite (`http://127.0.0.1:8001/docs`, et `?ap
 
 Si la base n'a pas été préparée, chaque route répond une erreur 503 qui rappelle les deux commandes à lancer (voir « Préparer la base »).
 
+### Déployer sur un serveur Linux (optionnel)
+
+Le prototype tourne en local par défaut. Pour le rendre accessible depuis d'autres postes d'un réseau interne :
+
+1. Installer le dépôt sur le serveur comme ci-dessus (Python 3.11 ou plus, `pip install -r requirements.txt`), puis préparer la base.
+2. Indiquer l'adresse de l'interface dans `config/config.yaml`, par exemple `api: allowed_origins: ["http://serveur:5500"]`. Sans cela, le navigateur refuse les réponses de l'API.
+3. Lancer l'API en écoutant sur le réseau : `python -m uvicorn src.api.app:app --host 0.0.0.0 --port 8000`.
+4. Servir l'interface : `python3 -m http.server 5500 -d web`, puis ouvrir `http://serveur:5500/?api=http://serveur:8000`.
+
+Pour un service permanent, placer ces deux commandes dans un service systemd, ou servir `web/` et l'API derrière un serveur web (nginx) en HTTPS.
+
+**Attention** : le prototype n'a ni authentification ni chiffrement. Ne l'exposer que sur un réseau interne de confiance, jamais sur Internet. L'API reste en lecture seule (requêtes GET).
+
 ## Interface
 
 L'interface est dans `web/` : HTML, CSS et JavaScript sans outil de construction. Sa seule bibliothèque, Leaflet (carte), est copiée dans `web/vendor/leaflet/`. Elle fonctionne hors ligne : le fond de carte par défaut, les communes et les EPCI sont embarqués. Les fonds en ligne (plan OpenStreetMap, plan IGN, satellite IGN) sont des options qui demandent une connexion.
@@ -215,6 +228,7 @@ Tout le paramétrage est dans `config/config.yaml`, modifiable sans toucher au c
 | `paths` | Emplacement du classeur réel, du jeu de démo et de la base SQLite. |
 | `analysis` | Mois d'hiver (`winter_months`) : choix de la limite de reprise N-2, hiver ou été. Limites de validation du projet de réseau (`project` : nombre de postes et de lignes, zone autorisée). |
 | `paths.network_additions` | Projet exporté par l'interface (`data/ajouts_reseau.json`, facultatif) : ses postes et lignes **physiques** sont intégrés à la base par `import_data.py`. |
+| `api.allowed_origins` | Adresses de l'interface autorisées à appeler l'API en plus des adresses locales : vide en local, à remplir pour un déploiement sur serveur. |
 | `demo` | Génération du jeu de démo : graine aléatoire, motif des noms anonymisés, décimales, alias des postes du classeur (`station_aliases`). |
 | `paths.open_data_capacities` | Copie locale de l'open data EDF Corse « Capacités d'accueil du réseau - Corse » (`data/open_data/`), rafraîchie par `python scripts/fetch_open_data.py` (connexion requise, jamais pendant la démo). |
 | `paths.station_names` | Fichier `config/noms_postes.csv` (colonnes `poste,nom`) : nom réel affiché pour chaque identifiant `PosteNN`. Un poste absent garde son identifiant. Relu à chaque requête de l'API. Colonne `poste_source` : nom du poste source dans l'open data EDF Corse, pour rattacher sa capacité d'accueil. |

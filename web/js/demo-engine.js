@@ -83,7 +83,20 @@ window.HTB = window.HTB || {};
         removed_risks: removed, reduced_risks: reduced, risks_before: before.risks.length, risks_after: result.risks.length,
       };
     }
+    result.backup = backup(t, result);
     return result;
+  }
+
+  /** Capacités de reprise des postes isolés ou menacés : même règle que src/core/backup.py. */
+  function backup(t, result) {
+    const ids = new Set(result.isolated_stations);
+    result.risks.forEach((r) => r.isolated_stations.forEach((s) => ids.add(s)));
+    return [...ids].filter((s) => D.antenna_stations[s]).sort().map((s) => {
+      const a = HTB.antennaInfo(s, t);
+      const deficit = a.load == null || a.limit == null ? null : Math.round(Math.max(0, a.load - a.limit) * 10) / 10;
+      return { station: s, season: a.season, load_mw: a.load, limit_mw: a.limit, deficit_mw: deficit,
+        status: deficit == null ? "inconnu" : deficit > 0 ? "secours partiel" : "secours complet" };
+    });
   }
 
   function analyse(t, virtualOutages, extra) {

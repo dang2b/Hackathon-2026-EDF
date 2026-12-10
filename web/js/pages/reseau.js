@@ -407,10 +407,19 @@ window.HTB.pages = window.HTB.pages || {};
 
     function contraintes(el) {
       const iso = S.n1.isolated_stations, risks = S.n1.risks;
+      const reprise = new Map((S.n1.backup || []).map((b) => [b.station, b]));
+      const mw = (v) => `${v.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ${esc(config.units.power)}`;
+      // Fonctionnalité 4 : un poste privé d'alimentation peut-il être repris en secours ?
+      const secours = (ids) => {
+        const items = ids.map((s) => reprise.get(s)).filter((b) => b && b.status !== "inconnu");
+        return items.length ? `<small class="rs-reprise">${items.map((b) => b.deficit_mw > 0
+          ? `<em class="deficit">${esc(nom(b.station))} : déficit de reprise ${mw(b.deficit_mw)} (${mw(b.load_mw)} à reprendre, ${mw(b.limit_mw)} en ${esc(b.season)})</em>`
+          : `${esc(nom(b.station))} : secours complet (${mw(b.load_mw)} ≤ ${mw(b.limit_mw)})`).join("<br>")}</small>` : "";
+      };
       if (!iso.length && !risks.length) { el.innerHTML = `<div class="rs-vide ok">${ic("check", 26)}<b>Aucune contrainte</b><small>Aucun poste isolé, aucune ligne critique.</small></div>`; return; }
       el.innerHTML = `<ul class="rs-contraintes">
-        ${iso.map((s) => `<li class="poste_isole" data-station="${esc(s)}" tabindex="0">${ic("isolated", 17)}<span><b>${esc(nom(s))}</b><small>Poste isolé du réseau principal</small></span></li>`).join("")}
-        ${risks.map((r) => `<li class="charge_elevee" data-line="${esc(r.line_id)}" tabindex="0">${ic("warning", 17)}<span><b>${esc(etiquetteLigne(r.line_id))}</b><small>Critique : sa perte isolerait ${r.isolated_stations.map(nom).map(esc).join(", ")}</small></span></li>`).join("")}</ul>`;
+        ${iso.map((s) => `<li class="poste_isole" data-station="${esc(s)}" tabindex="0">${ic("isolated", 17)}<span><b>${esc(nom(s))}</b><small>Poste isolé du réseau principal</small>${secours([s])}</span></li>`).join("")}
+        ${risks.map((r) => `<li class="charge_elevee" data-line="${esc(r.line_id)}" tabindex="0">${ic("warning", 17)}<span><b>${esc(etiquetteLigne(r.line_id))}</b><small>Critique : sa perte isolerait ${r.isolated_stations.map(nom).map(esc).join(", ")}</small>${secours(r.isolated_stations)}</span></li>`).join("")}</ul>`;
       el.querySelectorAll("li").forEach((li) => (li.onkeydown = (e) => { if (e.key === "Enter") li.click(); }));
       el.querySelectorAll("li").forEach((li) => (li.onclick = () => {
         const pl = li.dataset.line && projetDeLigne(li.dataset.line);

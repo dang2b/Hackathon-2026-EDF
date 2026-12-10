@@ -256,3 +256,21 @@ def test_word_export_shows_virtual_station():
     assert "simulation" in response.headers["content-disposition"]
     text = "\n".join(p.text for p in Document(BytesIO(response.content)).paragraphs)
     assert "Galeria (projet)" in text
+
+
+def test_n1_reports_backup_capacity_of_threatened_stations():
+    """Fonctionnalité 4 : chaque poste isolé ou menacé est comparé à sa limite de reprise."""
+    payload = client.get("/n1", params={"t": "2027-03-08T10:00:00"}).json()
+    by_station = {item["station"]: item for item in payload["backup"]}
+    threatened = set(payload["isolated_stations"]) | {s for r in payload["risks"] for s in r["isolated_stations"]}
+    assert set(by_station) == threatened
+    assert by_station["Poste23"]["status"] == "secours partiel"
+    assert by_station["Poste23"]["deficit_mw"] == 3.5
+    assert by_station["Poste23"]["season"] == "hiver"
+
+
+def test_cors_allows_local_origins_and_rejects_others():
+    local = client.get("/config", headers={"Origin": "http://127.0.0.1:5500"})
+    assert local.headers.get("access-control-allow-origin") == "http://127.0.0.1:5500"
+    other = client.get("/config", headers={"Origin": "http://exemple.invalid"})
+    assert "access-control-allow-origin" not in other.headers
