@@ -156,3 +156,9 @@ display:
     factor_max: 1.5
     heat_alert_mean_c: 28     # alerte chaleur : température MOYENNE de la journée
     gust_alert_kmh: 70        # alerte vent : rafale maximale du jour
+
+# --- API ----------------------------------------------------------------------
+api:
+  # Adresses de l'interface autorisées à appeler l'API, en plus des adresses locales.
+  # À remplir seulement pour un déploiement sur serveur, par exemple ["http://htb.exemple.fr"].
+  allowed_origins: []

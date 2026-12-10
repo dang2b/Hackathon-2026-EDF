@@ -360,6 +360,8 @@ button.ct:hover .ct-fl, button.ct:focus-visible .ct-fl { opacity: 1; }
 .rs-detail .rs-sous { margin: 6px 0 -4px; }
 .rs-meteo-ligne { font-size: 13px; color: var(--ink-2); padding: 8px 10px; border-radius: var(--r-sm); background: var(--accent-soft); }
 .rs-alerte-texte { font-size: 13px; color: var(--crit); }
+.rs-reprise { display: block; margin-top: 3px; }
+.rs-reprise .deficit { font-style: normal; color: var(--crit); font-weight: 600; }
 .rs-liste-ctr { padding-left: 18px; list-style: decimal; display: grid; gap: 6px; font-size: 13px; color: var(--ink-2); line-height: 1.5; }
 .rs-unifilaire-cadre { border: 1px solid var(--line); border-radius: var(--r-sm); overflow-x: auto; background: var(--surface); }
 .rs-unifilaire { display: block; width: 100%; height: auto; }

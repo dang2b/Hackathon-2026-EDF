@@ -54,7 +54,7 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 
 ## Fonctionnement
 
-- **Usage local, mono-utilisateur.** Pas d'authentification ni de gestion des accès concurrents. Le déploiement sur un serveur Linux est une option non réalisée à ce stade.
+- **Usage local, mono-utilisateur.** Pas d'authentification ni de gestion des accès concurrents. Le déploiement sur un serveur Linux est décrit dans le README (adresses autorisées dans `api.allowed_origins`), mais n'a pas été testé sur un vrai serveur ; à réserver à un réseau interne de confiance.
 - **Données figées.** La base est remplie par un import manuel (`scripts/import_data.py`). Il n'y a pas de synchronisation automatique avec les outils d'EDF.
 - **Écran d'ordinateur.** L'interface est conçue pour un écran de PC, pas pour un mobile.
 

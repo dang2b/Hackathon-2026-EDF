@@ -181,3 +181,10 @@ def test_poste_du_projet_pose_seulement_sur_la_terre():
     assert "rs-hors-terre" in reseau
     contour = (WEB / "js" / "corse-contour.js").read_text(encoding="utf-8")
     assert '"type":"FeatureCollection"' in contour
+
+
+def test_risques_n1_affichent_la_capacite_de_reprise():
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    moteur = (WEB / "js" / "demo-engine.js").read_text(encoding="utf-8")
+    assert "S.n1.backup" in reseau and "déficit de reprise" in reseau
+    assert "result.backup = backup(t, result)" in moteur
