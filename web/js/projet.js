@@ -19,6 +19,22 @@ window.HTB = window.HTB || {};
   const save = () => localStorage.setItem(KEY, JSON.stringify(P));
   const lineId = (l) => `+${l.from}-${l.to}`;
 
+  // Un poste ne se pose que sur la terre : point à l'intérieur du contour de la Corse (HTB.CONTOUR, IGN).
+  const inRing = (x, y, ring) => {
+    let inside = false;
+    for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
+      const [xa, ya] = ring[a], [xb, yb] = ring[b];
+      if ((ya > y) !== (yb > y) && x < ((xb - xa) * (y - ya)) / (yb - ya) + xa) inside = !inside;
+    }
+    return inside;
+  };
+  function onLand(lat, lon) {
+    const features = HTB.CONTOUR?.features;
+    if (!features) return true;   // contour absent : l'API reste seule juge (zone de config/config.yaml)
+    return features.some((f) => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates)
+      .some((poly) => inRing(lon, lat, poly[0]) && !poly.slice(1).some((hole) => inRing(lon, lat, hole))));
+  }
+
   HTB.projet = {
     get stations() { return P.stations; },
     get lines() { return P.lines; },
@@ -26,6 +42,7 @@ window.HTB = window.HTB || {};
     station: (id) => P.stations.find((s) => s.id === id),
     line: (key) => P.lines.find((l) => l.key === key),
     lineId,
+    onLand,
 
     addStation(lat, lon) {
       const id = `V${P.next.station++}`;

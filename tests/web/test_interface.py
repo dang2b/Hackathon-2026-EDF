@@ -133,3 +133,29 @@ def test_capacite_dynamique_calculee_avec_un_vent_prudent():
     assert 1.15 < factor(8) < 1.3      # janvier : environ +22 %
     assert 1.0 < factor(24) < 1.1      # août : environ +6 %
     assert c["factor_min"] < 1 < c["factor_max"]
+
+
+def test_projet_refuse_par_l_api_signale_sans_bloquer_l_interface():
+    """Un projet refusé (422) ne fige plus la carte : l'analyse est refaite sans lui et la raison est affichée."""
+    api = (WEB / "js" / "api.js").read_text(encoding="utf-8")
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    assert "typeof b.detail" in api and "err.status = r.status" in api
+    assert "err.status !== 422" in reseau and "api.n1(t, S.virtual, null)" in reseau
+    assert "rs-projet-refuse" in reseau
+
+
+def test_outil_de_placement_prioritaire_sur_les_objets_de_la_carte():
+    """Avec « + Poste » ou « Déplacer », un clic sur une ligne, un poste ou une commune place l'élément."""
+    carte = (WEB / "js" / "map.js").read_text(encoding="utf-8")
+    assert carte.count("this.placer(e)") == 5
+
+
+def test_poste_du_projet_pose_seulement_sur_la_terre():
+    """Un clic en mer ne pose aucun poste : contour de la Corse vérifié avant placement, curseur « interdit »."""
+    projet = (WEB / "js" / "projet.js").read_text(encoding="utf-8")
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    assert "function onLand(lat, lon)" in projet and "HTB.CONTOUR" in projet
+    assert "if (!HTB.projet.onLand(ll.lat, ll.lng))" in reseau
+    assert "rs-hors-terre" in reseau
+    contour = (WEB / "js" / "corse-contour.js").read_text(encoding="utf-8")
+    assert '"type":"FeatureCollection"' in contour

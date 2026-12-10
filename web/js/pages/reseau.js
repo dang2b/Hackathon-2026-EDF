@@ -261,14 +261,24 @@ window.HTB.pages = window.HTB.pages || {};
       const pl = projetDeLigne(lineId);
       return pl ? `${projetLabel(pl)} (projet)` : map.lineLabel(network.lines.find((l) => l.id === lineId) || { from: lineId, to: "" });
     };
-    const AIDE = { poste: "cliquez sur la carte pour placer le nouveau poste", ligne: "cliquez sur le premier poste, puis sur le second", deplacer: "cliquez sur la carte pour la nouvelle position du poste" };
+    const AIDE = { poste: "cliquez sur la terre pour placer le nouveau poste", ligne: "cliquez sur le premier poste, puis sur le second", deplacer: "cliquez sur la terre pour la nouvelle position du poste" };
     function outil(mode) {
       S.mode = mode;
       S.pick = [];
+      S.horsTerre = false;
       map.onMapClick = mode === "poste" || mode === "deplacer" ? poser : null;
       $("#carte").classList.toggle("rs-outil-actif", !!mode);
+      $("#carte").classList.remove("rs-hors-terre");
     }
+    // Curseur « interdit » au-dessus de la mer tant qu'un outil de placement est actif.
+    map.map.on("mousemove", (e) => {
+      const placement = S.mode === "poste" || S.mode === "deplacer";
+      $("#carte").classList.toggle("rs-hors-terre", placement && !HTB.projet.onLand(e.latlng.lat, e.latlng.lng));
+    });
     function poser(ll) {
+      // En mer : rien n'est posé, l'outil reste actif et le bandeau rappelle de cliquer sur la terre.
+      if (!HTB.projet.onLand(ll.lat, ll.lng)) { S.horsTerre = true; draw(); return; }
+      S.horsTerre = false;
       if (S.mode === "poste") { const id = HTB.projet.addStation(ll.lat, ll.lng); outil(null); S.selection = { type: "pstation", id }; S.tab = "selection"; }
       else if (S.mode === "deplacer" && S.selection?.type === "pstation") { HTB.projet.updateStation(S.selection.id, { lat: +ll.lat.toFixed(5), lon: +ll.lng.toFixed(5) }); outil(null); }
       refresh();
@@ -310,11 +320,18 @@ window.HTB.pages = window.HTB.pages || {};
     async function refresh() {
       const seq = ++refreshSeq;
       const t = ctx.t;
-      const [state, n1, transits] = await Promise.all([
-        api.state(t), api.n1(t, virtuels(), projetActif()), t < "2026" ? api.transits(t).catch(() => ({})) : Promise.resolve({}),
+      // Projet refusé par l'API (poste hors de la zone du réseau, nom invalide…) : l'analyse est refaite
+      // sans le projet et la raison s'affiche dans le bandeau, pour pouvoir corriger ou supprimer l'élément.
+      const p = projetActif(), avecProjet = p.stations.length || p.lines.length;
+      const analyse = api.n1(t, virtuels(), p).then((r) => [r, null], async (err) => {
+        if (!avecProjet || err.status !== 422) throw err;
+        return [await api.n1(t, S.virtual, null), err.message];
+      });
+      const [state, [n1, erreurProjet], transits] = await Promise.all([
+        api.state(t), analyse, t < "2026" ? api.transits(t).catch(() => ({})) : Promise.resolve({}),
       ]);
       if (seq !== refreshSeq || t !== ctx.t) return;
-      Object.assign(S, { state, n1, transits, meteo: api.meteo(t) });
+      Object.assign(S, { state, n1, transits, erreurProjet, meteo: api.meteo(t) });
       draw();
       frise();
     }
@@ -335,7 +352,7 @@ window.HTB.pages = window.HTB.pages || {};
       $("#instant").textContent = time.label(ctx.t);
       $("#regime").textContent = S.state.source === "historical" ? "Historique" : "Prévisionnel";
       $("#regime").className = `rs-etat-regime ${S.state.source === "historical" ? "hist" : "prev"}`;
-      $("#bandeau").hidden = !S.simulation;
+      $("#bandeau").hidden = !S.simulation && !S.erreurProjet;
       bandeau(pl);
       $("#nb").textContent = nb || "";
       $("#nb").hidden = !nb;
@@ -465,11 +482,12 @@ window.HTB.pages = window.HTB.pages || {};
     // Bandeau de la simulation : lignes ouvertes, outils du projet, effet du projet sur les risques N-1.
     function bandeau(pl) {
       const b = $("#bandeau"), nv = S.virtual.length, rf = S.n1.reinforcement;
-      const etat = S.mode ? `<span class="rs-aide">${esc(AIDE[S.mode])}${S.mode === "ligne" && S.pick.length ? ` (départ : ${esc(nom(S.pick[0]))})` : ""} · Échap pour annuler</span>`
+      const etat = S.mode ? `<span class="rs-aide">${S.horsTerre ? "<b>Pas en mer :</b> " : ""}${esc(AIDE[S.mode])}${S.mode === "ligne" && S.pick.length ? ` (départ : ${esc(nom(S.pick[0]))})` : ""} · Échap pour annuler</span>`
         : nv ? `${S.virtual.map((id) => esc(map.lineLabel(network.lines.find((l) => l.id === id) || { from: id, to: "" }))).join(", ")} ${pl(nv, "ouverte")} <button id="tout">Tout refermer</button>`
         : "cliquez sur une ligne pour l'ouvrir";
       const effet = rf ? `<span class="rs-effet" title="Lignes critiques sans puis avec le projet">Projet : <b>${rf.risks_before} → ${rf.risks_after}</b> ${pl(rf.risks_after, "ligne")} ${pl(rf.risks_after, "critique")}</span>` : "";
-      b.innerHTML = `<b>Simulation</b>${etat}${effet}
+      const refus = S.erreurProjet ? `<span class="rs-projet-refuse" role="alert">Projet ignoré par l'analyse : ${esc(S.erreurProjet)}. Déplacez ou supprimez l'élément en cause.</span>` : "";
+      b.innerHTML = `<b>Simulation</b>${etat}${effet}${refus}
         <span class="rs-outils">
           <button class="${S.mode === "poste" ? "primaire" : "ghost"}" id="outil-poste" title="Ajouter un poste virtuel">+ Poste</button>
           <button class="${S.mode === "ligne" ? "primaire" : "ghost"}" id="outil-ligne" title="Ajouter une ligne virtuelle entre deux postes">+ Ligne</button>
