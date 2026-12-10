@@ -10,7 +10,6 @@ from src.exports.word import build_word_report
 from src.config import load_display, resolve
 from src.core.n1 import analyze_n1
 from src.core.sqlite_state import (
-    get_all_constraints_from_db,
     get_constraints_from_db,
     get_network_state_from_db,
     get_network_topology_from_db,
@@ -19,7 +18,12 @@ from src.core.sqlite_state import (
 app = FastAPI(title="Réseau HTB Corse", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "http://localhost",
+        "http://localhost:5500",
+        "http://127.0.0.1",
+        "http://127.0.0.1:5500",
+    ],
     allow_methods=["GET"],
     allow_headers=["*"],
 )
@@ -29,7 +33,7 @@ DB_PATH = resolve("data/htb.db")
 def network_state(timestamp: str):
     try:
         return get_network_state_from_db(timestamp, DB_PATH)
-    except (FileNotFoundError, ValueError):
+    except FileNotFoundError:
         return get_network_state(timestamp, TOPOLOGY, HISTORY, WORKS)
 
 
@@ -109,6 +113,10 @@ def n1_analysis(
         raise HTTPException(status_code=422, detail=f"Instant invalide: {error}") from error
 
     virtual_ids = {item.strip() for item in line_ids.split(",") if item.strip()}
+    known_line_ids = {line["id"] for line in topology["lines"]}
+    unknown_ids = virtual_ids - known_line_ids
+    if unknown_ids:
+        raise HTTPException(status_code=422, detail=f"Ligne(s) inconnue(s): {', '.join(sorted(unknown_ids))}")
     out_ids = {
         line["line_id"]
         for line in state_data["lines"]
@@ -136,11 +144,20 @@ def export_word(t: str = Query(..., description="Instant ISO 8601")):
     except ValueError as error:
         raise HTTPException(status_code=422, detail=f"Instant invalide: {error}") from error
 
-    constraints_data = (
-        get_all_constraints_from_db(DB_PATH)
-        if DB_PATH.exists()
-        else CONSTRAINTS
-    )
+    open_line_ids = {
+        line["line_id"]
+        for line in state_data["lines"]
+        if line["state"] == "out_of_service"
+    }
+    if DB_PATH.exists():
+        constraints_data = []
+        for open_line_id in sorted(open_line_ids):
+            constraints_data.extend(get_constraints_from_db(open_line_id, DB_PATH))
+    else:
+        constraints_data = [
+            constraint for constraint in CONSTRAINTS
+            if constraint["line_id"] in open_line_ids
+        ]
     report = build_word_report(t, state_data, constraints_data)
     headers = {"Content-Disposition": 'attachment; filename="rapport-htb.docx"'}
     return StreamingResponse(
