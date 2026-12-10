@@ -65,7 +65,6 @@ window.HTB.pages = window.HTB.pages || {};
                 </div>
               </div>
             </div>
-            <div class="grp grp-curseur"><span class="etq">Curseur temporel · repères des coupures</span><div id="curseur"></div></div>
           </div>
           <aside class="rs-gauche" id="gauche">
             <section class="card rs-etat">
@@ -90,6 +89,7 @@ window.HTB.pages = window.HTB.pages || {};
             </div>
             <div class="rs-onglet" id="onglet"></div>
           </aside>
+          <section class="card rs-curseur-carte" id="curseur-carte" aria-label="Curseur temporel et repères des coupures"><div id="curseur"></div></section>
           <section class="card rs-frise-carte" id="bas" hidden><div class="rs-frise" id="frise"></div></section>
         </div>
       </div>`;
@@ -104,7 +104,8 @@ window.HTB.pages = window.HTB.pages || {};
       if (!scene.isConnected) return;
       const R = scene.getBoundingClientRect(), box = (id) => { const e = $(id); return e && !e.hidden && e.offsetParent ? e.getBoundingClientRect() : null; };
       const seule = scene.classList.contains("carte-seule"), etroit = R.width < 900;
-      const o = box("#outils"), g = box("#gauche"), d = box("#droite"), b = box("#bas");
+      const o = box("#outils"), g = box("#gauche"), d = box("#droite"), c = box("#curseur-carte"), f = box("#bas");
+      const b = c || f ? { top: Math.min(c?.top ?? Infinity, f?.top ?? Infinity) } : null;
       const pad = {
         top: !seule && o ? o.bottom - R.top + 8 : 12,
         left: !seule && !etroit && g && !$("#gauche").classList.contains("replie") ? g.right - R.left + 8 : 12,
@@ -121,7 +122,7 @@ window.HTB.pages = window.HTB.pages || {};
       placer();
     }
     const ro = new ResizeObserver(placer);
-    ["#outils", "#gauche", "#droite", "#bas", "#scene"].forEach((id) => ro.observe($(id)));
+    ["#outils", "#gauche", "#droite", "#curseur-carte", "#bas", "#scene"].forEach((id) => ro.observe($(id)));
     $("#replier").onclick = () => {
       const r = $("#gauche").classList.toggle("replie");
       $("#replier").setAttribute("aria-expanded", String(!r));

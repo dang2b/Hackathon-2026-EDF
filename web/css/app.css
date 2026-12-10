@@ -393,7 +393,7 @@ button.ct:hover .ct-fl, button.ct:focus-visible .ct-fl { opacity: 1; }
 
 /* ---------- Page Réseau : barre d'outils, trois colonnes, ligne du temps ---------- */
 .rs-page { display: flex; flex-direction: column; gap: var(--gap); }
-.rs-outils-barre { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; padding: 12px 14px; position: relative; z-index: 20; }
+.rs-outils-barre { display: flex; align-items: flex-end; gap: 16px; padding: 12px 14px; position: relative; z-index: 20; }
 .rs-outils-barre .grp { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
 .rs-outils-barre .grp-recherche { flex: 1 1 260px; }
 .rs-outils-barre .grp-fin { margin-left: auto; }
@@ -617,13 +617,14 @@ ul.prose li::before { content: ""; position: absolute; left: 0; top: .62em; widt
 .content.page-reseau, .content.page-comparer { height: 100%; padding: 0; }
 .rs-scene { position: relative; height: 100%; min-height: 540px; display: block; --m-top: 12px; --m-left: 12px; --m-right: 12px; --m-bottom: 12px; --shadow-float: 0 6px 20px -6px rgba(11, 27, 51, .22), 0 1px 3px rgba(11, 27, 51, .08); }
 .rs-carte-fond { position: absolute; inset: 0; border: 0; border-radius: 0; }
-.rs-surcouche { position: absolute; inset: 12px; z-index: 10; display: grid; grid-template-columns: var(--col-g) minmax(0, 1fr) var(--col-d); grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; pointer-events: none; }
+.rs-surcouche { position: absolute; inset: 12px; z-index: 10; display: grid; grid-template-columns: var(--col-g) minmax(0, 1fr) var(--col-d); grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 12px; pointer-events: none; }
 .rs-surcouche > * { pointer-events: auto; min-height: 0; }
 .rs-surcouche .card, .rs-surcouche .rs-panneau, .rs-surcouche .rs-comparateur { box-shadow: var(--shadow-float); }
 .rs-surcouche > .rs-outils-barre, .rs-surcouche > .rs-comparateur { grid-column: 1 / -1; grid-row: 1; }
 .rs-surcouche > .rs-gauche { grid-column: 1; grid-row: 2; align-self: start; max-height: 100%; }
 .rs-surcouche > .rs-panneau { grid-column: 3; grid-row: 2; align-self: start; max-height: 100%; }
-.rs-surcouche > .rs-frise-carte { grid-column: 1 / -1; grid-row: 3; }
+.rs-surcouche > .rs-curseur-carte { grid-column: 1 / -1; grid-row: 3; }
+.rs-surcouche > .rs-frise-carte { grid-column: 1 / -1; grid-row: 4; }
 .rs-scene.carte-seule .rs-surcouche { display: none; }
 .rs-etat-tete { gap: 8px; }
 .rs-etat-tete .etq { margin-right: auto; }
@@ -877,23 +878,23 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .rs-projet-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .rs-danger { color: #B42318 !important; border-color: #F2B8B5 !important; }
 
-/* Curseur de l'année et repères des coupures */
-.rs-outils-barre .grp-curseur { flex: 1 1 100%; gap: 4px; }
-.rs-curseur { position: relative; }
-.rs-reperes { position: relative; height: 12px; margin: 0 8px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+/* Curseur temporel compact, en bas de la carte, et repères des coupures */
+.rs-curseur-carte { padding: 6px 12px 4px; }
+.rs-curseur { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.rs-curseur-piste { min-width: 0; }
+.rs-reperes { position: relative; height: 8px; margin: 0 8px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
 .rs-repere { position: absolute; top: 0; bottom: 0; min-width: 3px; padding: 0; border: 0; border-radius: 2px; background: var(--coupure); opacity: .55; cursor: pointer; }
 .rs-repere.grave { background: var(--isole); opacity: .9; z-index: 1; }
 .rs-repere:hover, .rs-repere:focus-visible { opacity: 1; outline: 2px solid var(--accent-ink); outline-offset: 1px; z-index: 2; }
-.rs-curseur input[type="range"] { width: 100%; margin: 2px 0 0; accent-color: var(--accent-ink); cursor: pointer; }
-.rs-curseur-mois { position: relative; height: 14px; margin: 0 8px; font-size: 11px; color: var(--ink-3); }
-.rs-curseur-mois { overflow: hidden; }
+.rs-curseur input[type="range"] { display: block; width: 100%; height: 16px; margin: 1px 0 0; accent-color: var(--accent-ink); cursor: pointer; }
+.rs-curseur-mois { position: relative; height: 13px; margin: 0 8px; overflow: hidden; font-size: 10.5px; color: var(--ink-3); }
 .rs-curseur-mois span { position: absolute; transform: translateX(-2px); white-space: nowrap; }
-.rs-curseur-legende { display: flex; gap: 14px; align-items: center; font-size: 11.5px; color: var(--ink-3); margin: 0; }
-.rs-curseur-legende i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; vertical-align: middle; margin-right: 3px; }
+.rs-curseur-zoom { display: inline-grid; grid-template-columns: auto auto; gap: 1px; padding: 2px; border-radius: 7px; background: var(--surface-3); }
+.rs-curseur-zoom button { border: 0; background: none; padding: 1px 8px; border-radius: 5px; font: 600 10.5px var(--titre); color: var(--ink-3); cursor: pointer; text-align: left; }
+.rs-curseur-zoom button[aria-pressed="true"] { background: var(--surface); color: var(--accent-ink); }
+.rs-curseur-info { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; white-space: nowrap; }
+.rs-curseur-info output { font: 600 12.5px var(--titre); color: var(--ink); }
+.rs-curseur-legende { display: flex; gap: 10px; font-size: 10.5px; color: var(--ink-3); }
+.rs-curseur-legende i { display: inline-block; width: 10px; height: 7px; border-radius: 2px; vertical-align: middle; margin-right: 3px; }
 .rs-curseur-legende i.c { background: var(--coupure); opacity: .55; }
 .rs-curseur-legende i.g { background: var(--isole); }
-.rs-curseur-zoom { display: inline-flex; gap: 2px; padding: 2px; border-radius: 7px; background: var(--surface-3); margin-left: 6px; }
-.rs-curseur-zoom button { border: 0; background: none; padding: 2px 8px; border-radius: 5px; font: 600 11.5px var(--titre); color: var(--ink-3); cursor: pointer; }
-.rs-curseur-zoom button[aria-pressed="true"] { background: var(--surface); color: var(--accent-ink); }
-.rs-aide-zoom { font-size: 11px; color: var(--ink-3); }
-.rs-curseur-legende output { margin-left: auto; font-weight: 600; color: var(--ink-2, var(--ink)); }

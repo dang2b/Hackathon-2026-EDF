@@ -137,12 +137,13 @@ window.HTB = window.HTB || {};
     const cfg = HTB.CONFIG || HTB.DEMO_CONFIG; // couleurs de config.yaml : ligne consignée, poste isolé
     el.style.setProperty("--coupure", cfg.line_states.out_of_service.color);
     el.style.setProperty("--isole", cfg.n1.isolated_station.color);
-    el.innerHTML = `<div class="rs-reperes" role="list" aria-label="Coupures de la période"></div>
-      <input type="range" min="0" step="1" aria-label="Curseur de date et heure (molette : zoom)">
-      <div class="rs-curseur-mois" aria-hidden="true"></div>
-      <div class="rs-curseur-legende"><span><i class="c"></i> coupure de ligne</span><span><i class="g"></i> postes isolés</span>
-        <span class="rs-curseur-zoom" role="group" aria-label="Échelle du curseur">${NIVEAUX.map(([n], i) => `<button type="button" data-z="${i}">${n}</button>`).join("")}</span>
-        <small class="rs-aide-zoom">molette : zoom · Maj + molette : défiler</small><output></output></div>`;
+    el.innerHTML = `<div class="rs-curseur-zoom" role="group" aria-label="Échelle du curseur">${NIVEAUX.map(([n], i) => `<button type="button" data-z="${i}">${n}</button>`).join("")}</div>
+      <div class="rs-curseur-piste" title="Molette : zoom · Maj + molette : défiler · clic sur un repère : aller à la coupure">
+        <div class="rs-reperes" role="list" aria-label="Coupures de la période"></div>
+        <input type="range" min="0" step="1" aria-label="Curseur de date et heure (molette : zoom)">
+        <div class="rs-curseur-mois" aria-hidden="true"></div>
+      </div>
+      <div class="rs-curseur-info"><output></output><span class="rs-curseur-legende"><span><i class="c"></i>coupure</span><span><i class="g"></i>postes isolés</span></span></div>`;
     const range = el.querySelector("input"), reperes = el.querySelector(".rs-reperes"), out = el.querySelector("output");
     const hourOf = (t) => Math.round((time.toMs(t) - start) / H);
     const at = (h) => time.fromMs(start + h * H);
