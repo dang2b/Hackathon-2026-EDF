@@ -181,12 +181,32 @@ window.HTB = window.HTB || {};
       this.el.querySelector(".map-zoom span").textContent = `${Math.round((W / this.view.w) * 100)} %`;
     }
 
+    /** Cadre du schéma entier, agrandi pour contenir tout ce qui est dessiné (noms des postes compris). */
+    exportBox(margin = 8) {
+      let x0 = 0, y0 = 0, x1 = W, y1 = this.H;
+      const ctm = this.svg.getScreenCTM();
+      if (!ctm) return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; // schéma non affiché
+      const toSvg = ctm.inverse();
+      for (const el of this.svg.children) {
+        if (el.classList.contains("map-bg")) continue;
+        // Position à l'écran (transformations comprises), reconvertie en coordonnées du schéma.
+        const r = el.getBoundingClientRect();
+        if (!r.width && !r.height) continue;
+        const a = new DOMPoint(r.left, r.top).matrixTransform(toSvg);
+        const b = new DOMPoint(r.right, r.bottom).matrixTransform(toSvg);
+        x0 = Math.min(x0, a.x - margin); y0 = Math.min(y0, a.y - margin);
+        x1 = Math.max(x1, b.x + margin); y1 = Math.max(y1, b.y + margin);
+      }
+      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    }
+
     /** Le schéma entier en SVG autonome (styles en ligne), pour l'export. */
     exportSvg(title) {
       const clone = this.svg.cloneNode(true);
-      clone.setAttribute("viewBox", this.svg.dataset.full);
-      clone.setAttribute("width", W * 2);
-      clone.setAttribute("height", Math.round(this.H * 2));
+      const box = this.exportBox();
+      clone.setAttribute("viewBox", `${box.x} ${box.y} ${box.w} ${box.h}`);
+      clone.setAttribute("width", Math.round(box.w * 2));
+      clone.setAttribute("height", Math.round(box.h * 2));
       clone.querySelector(".map-bg")?.setAttribute("fill", "#EEF3FA");
       clone.querySelectorAll("text.name").forEach((t) => { t.setAttribute("fill", "#14213D"); t.setAttribute("stroke", "#fff"); t.setAttribute("paint-order", "stroke"); t.setAttribute("font-weight", "700"); t.setAttribute("font-family", "Arial, sans-serif"); });
       clone.querySelectorAll("text.transit").forEach((t) => { t.setAttribute("fill", "#3B4A6B"); t.setAttribute("stroke", "#fff"); t.setAttribute("paint-order", "stroke"); t.setAttribute("font-family", "Arial, sans-serif"); });
