@@ -1,0 +1,18 @@
+# Paramétrage du prototype. Chemins relatifs à la racine du dépôt.
+
+paths:
+  # Classeur de référence fourni (jamais committé).
+  raw_workbook: data/raw/reseau_et_contraintes_reference.xlsx
+  # Jeu de démonstration anonymisé (committé).
+  demo_dir: data/demo
+
+demo:
+  # Graine du générateur : rend le jeu de démo reproductible.
+  seed: 42
+  # Un poste dont le nom ne suit pas ce motif est considéré comme non anonymisé
+  # et renommé par make_demo.py.
+  station_pattern: "^Poste\\d+$"
+  # Préfixe des noms donnés aux postes renommés.
+  station_prefix: Poste
+  # Nombre de décimales gardées pour les puissances et consommations.
+  decimals: 2
