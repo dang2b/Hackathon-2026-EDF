@@ -33,6 +33,7 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 - **Transits.** Seulement en historique (2025, seule année mesurée). En mode API, la couche affiche la valeur de l'heure choisie (`/transits`) ; en mode démo, la moyenne 2025 de la ligne pour le mois et l'heure choisis.
 - **Calculs faits par l'interface.** La frise de risque, les conflits de travaux, l'import d'un programme et la météo sont calculés dans le navigateur sur les données de démonstration, y compris en mode API (l'API n'a pas encore de route pour eux). Un programme importé n'est pas enregistré : il remplace celui de démo jusqu'au rechargement de la page.
 - **Météo figée.** La météo est un extrait 2025 embarqué (`web/js/demo-meteo.js`, Open-Meteo) ; il n'y en a pas pour 2027. La capacité dynamique est une formule simplifiée du bilan thermique d'un conducteur, indicative.
+- **Temps de réponse en mode API.** Sur un ordinateur portable récent, la page Réseau se met à jour en 2 s environ après un changement de date, la page Comparer en 3 s environ (5 appels à l'API). Pendant la démo, attendre l'affichage avant de commenter.
 - **Noms superposés.** À l'échelle par défaut, quelques noms de postes proches se chevauchent ; il faut zoomer pour les lire.
 
 ## Fonctionnement

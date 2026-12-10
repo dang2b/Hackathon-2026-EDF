@@ -16,7 +16,7 @@ python -m uvicorn src.api.app:app                               # terminal 1
 python -m http.server 5500 --bind 127.0.0.1 -d web              # terminal 2
 ```
 
-Puis ouvrir `http://127.0.0.1:5500/?api=http://127.0.0.1:8000`. En bas du menu de gauche, le voyant doit afficher « Mode API ».
+Puis ouvrir `http://127.0.0.1:5500/?api=http://127.0.0.1:8000`. En mode API, chaque changement de date met 2 à 3 s à s'afficher : attendre avant de commenter. En bas du menu de gauche, le voyant doit afficher « Mode API ».
 
 **Plan B, sans serveur** : ouvrir `web/index.html` par double-clic (« Mode démo · données fictives »). Mêmes résultats aux étapes 1 à 3. À l'étape 4, le mode démo montre en plus une ligne à l'état spécial (`Poste16-Poste25_B`, dégradé le 5 mars) : 5 changements au lieu de 4. L'export Word est alors composé par le navigateur.
 
@@ -40,7 +40,7 @@ Puis ouvrir `http://127.0.0.1:5500/?api=http://127.0.0.1:8000`. En bas du menu d
 
 Toujours le 8 mars 2027, 10h00. Onglet « Contraintes » du panneau de droite : les postes isolés en rouge, les lignes critiques en jaune. Compteurs : « 3 postes isolés », « 11 contraintes ».
 
-- **Postes déjà sans alimentation** à cause des travaux prévus : `Poste28` (seule ligne : `Poste44-Poste28`), `Poste34` et `Poste46` (coupés par `Poste34-Poste37`). Ils doivent apparaître en alerte.
+- **Postes déjà sans alimentation** à cause des travaux prévus : `Poste28` (seule ligne : `Poste44-Poste28`), `Poste34` et `Poste46` (coupés par `Poste34-Poste37`). Ils doivent apparaître en alerte. En mode API, `Poste46` s'affiche sous son nom réel, « Loreto » (`config/noms_postes.csv`).
 - **Risques N-1** : la perte d'une seconde ligne couperait d'autres postes. La plus critique : `Poste21-Poste44`, dont la perte isolerait 6 postes (`Poste15`, `Poste17`, `Poste19`, `Poste23`, `Poste37`, `Poste44`).
 - **Consignation virtuelle** : activer l'interrupteur « Simulation », cliquer sur `Poste21-Poste44`, et voir ces 6 postes passer en alerte. « Tout refermer » remet le réseau dans son état prévu.
 - Message : « avant de valider une fenêtre de travaux, on sait quels postes on met en danger ».
