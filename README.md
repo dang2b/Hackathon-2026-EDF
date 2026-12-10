@@ -153,7 +153,7 @@ L'interface suit la **charte graphique d'EDF** (bleu foncé `#001A70`, bleu moye
 
 **La carte occupe tout l'écran** sur les pages Carte du réseau et Comparer ; les panneaux flottent par-dessus et se replient, le bouton « carte seule » (ou la touche F) les masque tous, et la carte se cadre toute seule dans la place laissée libre. Le découpage (communes, EPCI) et les fonds de carte se choisissent dans le menu Couches.
 
-**Les postes portent le nom de leur commune**, calculé à partir de leurs coordonnées et des contours embarqués (« Bastia », « Corte »…) ; plusieurs postes dans une même commune sont distingués par leur nom officiel (`config/noms_postes.csv`, copié dans `web/js/noms-postes.js`), par exemple « Ajaccio · Aspretto ». L'identifiant `PosteNN` reste visible dans le détail et dans la recherche.
+**Les postes portent leur nom officiel** (`config/noms_postes.csv`, copié dans `web/js/noms-postes.js`), le même que l'API, le rapport Word et la notice EDF : « Sagone », « Loreto », « Corscia »… Leur **commune**, calculée à partir des coordonnées et des contours embarqués, apparaît dans l'infobulle et la fiche du poste ; un poste sans nom officiel prend le nom de sa commune. L'identifiant `PosteNN` reste visible dans le détail et dans la recherche.
 
 | Page | Fonctions |
 |---|---|

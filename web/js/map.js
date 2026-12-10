@@ -424,7 +424,7 @@ window.HTB = window.HTB || {};
         if (show("stations")) {
           const c = L.circleMarker(ll, { renderer: R.postes, pane: "postes", className: "rs-pastille-l", radius: r, color: "#FFFFFF", weight: 2, fillColor: cfg.stations.color, fillOpacity: 1 }).addTo(this.net);
           const com = this.communeOf(st.id);
-          c.bindTooltip(`<b>${esc(st.name)}</b><br>${esc(st.official && !st.name.includes(st.official) ? `${st.official} · ${st.id}` : st.id)}${isolated.has(st.id) ? "<br><em>isolé</em>" : ""}`, { className: "rs-bulle", direction: "top", offset: [0, -10] });
+          c.bindTooltip(`<b>${esc(st.name)}</b><br>${esc(st.commune && st.commune !== st.name ? `${st.commune} · ${st.id}` : st.id)}${isolated.has(st.id) ? "<br><em>isolé</em>" : ""}`, { className: "rs-bulle", direction: "top", offset: [0, -10] });
           c.on("click", (e) => { L.DomEvent.stopPropagation(e); this.onSelect?.({ type: "station", id: st.id }); });
         }
         const lab = places.get(st.id);
@@ -538,13 +538,15 @@ window.HTB = window.HTB || {};
       const f = data.communes.features.find((c) => { const b = c.properties.bbox; return st.longitude >= b[0] && st.longitude <= b[2] && st.latitude >= b[1] && st.latitude <= b[3] && inPolygon([st.longitude, st.latitude], c.geometry); });
       st.official = st.name && st.name !== st.id ? st.name : (HTB.NOMS_POSTES && HTB.NOMS_POSTES[st.id]) || null;
       st.commune = f ? f.properties.nom : null;
+      // Nom officiel du poste (config/noms_postes.csv), le même que l'API, le Word et la notice EDF ;
+      // la commune reste affichée dans l'infobulle et la fiche du poste. Sans nom officiel : la commune.
+      if (st.official) { st.name = st.official; continue; }
       if (f) groups.set(st.commune, [...(groups.get(st.commune) || []), st]);
     }
     for (const [commune, list] of groups) {
       if (list.length === 1) { list[0].name = commune; continue; }
-      let n = 0;
       list.sort((a, b) => a.id.localeCompare(b.id, "fr", { numeric: true }));
-      for (const st of list) st.name = st.official && st.official !== commune ? `${commune} · ${st.official}` : st.official === commune && list.filter((x) => x.official === commune).length === 1 ? commune : `${commune} ${++n}`;
+      list.forEach((st, i) => { st.name = `${commune} ${i + 1}`; });
     }
   };
   NetworkMap.BASEMAPS = BASEMAPS;

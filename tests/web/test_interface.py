@@ -133,3 +133,25 @@ def test_capacite_dynamique_calculee_avec_un_vent_prudent():
     assert 1.15 < factor(8) < 1.3      # janvier : environ +22 %
     assert 1.0 < factor(24) < 1.1      # août : environ +6 %
     assert c["factor_min"] < 1 < c["factor_max"]
+
+
+def test_fin_des_travaux_prevus_incluse_comme_dans_la_base():
+    # La dernière heure d'un chantier 2027 est indisponible dans la base : le moteur démo doit la compter.
+    engine = (WEB / "js" / "demo-engine.js").read_text(encoding="utf-8")
+    assert "ms <= toMs(record.end)" in engine
+    assert 'active(r, ms, t >= "2026")' in engine
+
+
+def test_carte_affiche_le_nom_officiel_avant_la_commune():
+    source = (WEB / "js" / "map.js").read_text(encoding="utf-8")
+    assert "if (st.official) { st.name = st.official; continue; }" in source
+
+
+def test_programme_affiche_les_noms_des_postes():
+    source = (WEB / "js" / "pages" / "programme.js").read_text(encoding="utf-8")
+    assert "const nom = " in source and "const ligne = " in source
+
+
+def test_pied_de_page_ne_dit_plus_anonymise():
+    for path in (WEB / "index.html", WEB / "js" / "exports.js"):
+        assert "anonymis" not in path.read_text(encoding="utf-8")
