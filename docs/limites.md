@@ -45,4 +45,4 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 ## Qualité
 
 - **Tests.** Les tests couvrent le calcul, l'API, les exports, le jeu de démo et les fichiers de l'interface (`tests/web/`). Pas de test automatisé de l'interface dans le navigateur.
-- **Systèmes testés.** À compléter avec les résultats de `scripts/check_install.py` sur les machines de l'équipe (macOS, Linux, Windows).
+- **Systèmes testés.** `scripts/check_install.py` a réussi sur les machines de l'équipe sous macOS, Linux et Windows au début du hackathon (J1). Depuis, seule l'installation macOS a été refaite (Python 3.15, avec Pillow) : relancer le script sur Linux et Windows après le gel.
