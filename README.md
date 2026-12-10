@@ -54,8 +54,56 @@ En cas d'échec :
 
 ## Données
 
-- `data/demo/` : jeu de démonstration anonymisé, versionné, produit par `scripts/make_demo.py`.
-- `data/raw/` : données réelles, uniquement en local, jamais committées.
+### D'où viennent les données
+
+EDF fournit un classeur Excel de référence de 8 feuilles : postes et coordonnées, lignes, disponibilité horaire des lignes (historique 2025 et prévisionnel 2027), travaux prévus en 2027, transits 2025, contraintes des lignes, consommation et capacité de reprise des postes. Le détail est dans `AGENTS.md`, section 4.
+
+- `data/raw/` : le classeur réel, uniquement en local, jamais committé (ignoré par Git).
+- `data/demo/` : le jeu de démonstration anonymisé, versionné. Un CSV par feuille, même structure que le classeur.
+
+### Préparer la base (à faire une fois)
+
+Avec l'environnement virtuel activé, depuis la racine du dépôt :
+
+```bash
+python scripts/create_db.py      # crée la base vide data/htb.db
+python scripts/import_data.py    # la remplit avec le jeu de démo (environ 10 s)
+```
+
+La base `data/htb.db` n'est pas versionnée : chacun la recrée en local. Relancer `import_data.py` remplace les données, sans doublons.
+
+### Les trois scripts
+
+| Script | Rôle | Options |
+|---|---|---|
+| `scripts/create_db.py` | Crée la base SQLite selon le schéma `src/db/schema.sql` (8 tables). Sans effet sur une base existante. | `--db CHEMIN`, `--force` pour repartir d'une base vide |
+| `scripts/import_data.py` | Lit le jeu de démo ou le classeur, passe les données horaires au format long (une rangée par heure et par ligne), contrôle la cohérence des travaux prévus, puis remplit la base. | `--source CLASSEUR_OU_DOSSIER` (défaut : `data/demo`), `--db CHEMIN` |
+| `scripts/make_demo.py` | Produit `data/demo/` à partir du classeur réel : renomme les postes au nom réel, invente les coordonnées manquantes, remplace les textes de contraintes par des textes fictifs. Résultat reproductible. | `--source CLASSEUR`, `--output DOSSIER` |
+
+Les chemins par défaut sont lus dans `config/config.yaml`.
+
+### Travailler avec le classeur réel
+
+1. Copier le classeur dans `data/raw/reseau_et_contraintes_reference.xlsx`.
+2. Pour importer les données réelles en local : `python scripts/import_data.py --source data/raw/reseau_et_contraintes_reference.xlsx`.
+3. Pour régénérer le jeu de démo : `python scripts/make_demo.py`, puis vérifier le diff de `data/demo/` avant de committer.
+
+Ne jamais committer le classeur ni une base remplie avec les données réelles.
+
+### Tables de la base
+
+| Table | Contenu |
+|---|---|
+| `stations` | postes, latitude et longitude |
+| `lines` | lignes, avec leurs deux postes et leur circuit (`A`, `B` ou vide) |
+| `line_availability` | disponibilité horaire (1 sous tension, 0 consignée), `source` = `histo` ou `prev` |
+| `line_power` | transits horaires 2025 |
+| `outage_events` | travaux prévus : ligne, début, fin, durée |
+| `line_constraints` | contraintes textuelles par ligne |
+| `station_load` | consommation par poste et par semaine |
+| `station_backup_limit` | capacité de reprise N-2 par poste, hiver et été |
+
+Horodatages au format texte `YYYY-MM-DD HH:MM:SS`. Le découpage des noms de lignes (`PosteA-PosteB_X`) est dans `src/naming.py`.
 
 ## Paramétrage
 
