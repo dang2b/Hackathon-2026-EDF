@@ -107,6 +107,18 @@ Ne jamais committer le classeur ni une base remplie avec les données réelles.
 
 Horodatages au format texte `YYYY-MM-DD HH:MM:SS`. Le découpage des noms de lignes (`PosteA-PosteB_X`) est dans `src/naming.py`.
 
+## Lancer l'application
+
+Après avoir préparé la base (voir plus haut), avec l'environnement virtuel activé :
+
+```bash
+python -m uvicorn src.api.app:app
+```
+
+L'API écoute sur `http://127.0.0.1:8000`, uniquement sur la machine locale. La liste des routes et un formulaire pour les essayer sont sur `http://127.0.0.1:8000/docs`.
+
+Si la base n'a pas été préparée, chaque route répond une erreur 503 qui rappelle les deux commandes à lancer (voir « Préparer la base »).
+
 ## Paramétrage
 
 Tout le paramétrage est dans `config/config.yaml`, modifiable sans toucher au code. Recharger la page (ou relancer l'API) suffit pour voir le changement.
