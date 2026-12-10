@@ -91,8 +91,8 @@ window.HTB = window.HTB || {};
   function backup(t, result) {
     const ids = new Set(result.isolated_stations);
     result.risks.forEach((r) => r.isolated_stations.forEach((s) => ids.add(s)));
-    return [...ids].filter((s) => D.antenna_stations[s]).sort().map((s) => {
-      const a = HTB.antennaInfo(s, t);
+    return [...ids].sort().map((s) => {
+      const a = HTB.antennaInfo(s, t) || { load: null, limit: null, season: null };
       const deficit = a.load == null || a.limit == null ? null : Math.round(Math.max(0, a.load - a.limit) * 10) / 10;
       return { station: s, season: a.season, load_mw: a.load, limit_mw: a.limit, deficit_mw: deficit,
         status: deficit == null ? "inconnu" : deficit > 0 ? "secours partiel" : "secours complet" };
@@ -149,13 +149,11 @@ window.HTB = window.HTB || {};
       if (a.line_id === b.line_id) continue;
       const start = a.start > b.start ? a.start : b.start, end = a.end < b.end ? a.end : b.end;
       if (start >= end) continue;
-      const t = HTB.time.addHours(start, 1);
-      const both = new Set(n1(t, []).isolated_stations);
-      const keep = (w) => D.works.filter((x) => x !== w);
-      const saved = D.works;
-      D.works = keep(b); const onlyA = new Set(n1(t, []).isolated_stations);
-      D.works = keep(a); const onlyB = new Set(n1(t, []).isolated_stations);
-      D.works = saved;
+      // Chaque paire est jugée seule sur le réseau complet : un poste que les deux chantiers isolent
+      // ensemble, mais qu'aucun n'isole seul. Les autres chantiers du moment n'interviennent pas.
+      const t = HTB.time.addHours(start, 1), saved = D.works;
+      const isolatedWith = (ws) => { D.works = ws; try { return new Set(n1(t, []).isolated_stations); } finally { D.works = saved; } };
+      const both = isolatedWith([a, b]), onlyA = isolatedWith([a]), onlyB = isolatedWith([b]);
       const isolated = [...both].filter((s) => !onlyA.has(s) && !onlyB.has(s));
       if (isolated.length) out.push({ start, end, works: [a.id, b.id], lines: [a.line_id, b.line_id], isolated_stations: isolated.sort() });
     }
