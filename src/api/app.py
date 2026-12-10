@@ -7,6 +7,7 @@ from src.exports.word import build_word_report
 from src.config import load_config, load_display, load_station_names, resolve
 from src.naming import apply_station_names
 from src.core.n1 import analyze_n1
+from src.core.open_data import load_station_capacities
 from src.core.sqlite_measures import get_antenna_stations_from_db, get_transits_from_db
 from src.core.sqlite_state import (
     DatabaseNotReady,
@@ -90,6 +91,13 @@ def transits(t: str = Query(..., description="Instant ISO 8601")):
 def antenna_stations():
     """Postes en antenne : charge hebdomadaire et limites de reprise N-2 (hiver, été)."""
     return get_antenna_stations_from_db(DB_PATH)
+
+
+@app.get("/capacities")
+def station_capacities():
+    """Capacités d'accueil des postes sources (open data EDF Corse), par identifiant de poste."""
+    paths = load_config()["paths"]
+    return load_station_capacities(resolve(paths["open_data_capacities"]), resolve(paths["station_names"]))
 
 
 @app.get("/config")

@@ -171,3 +171,12 @@ def test_network_and_state_show_configured_station_names():
         assert entry["name"] == name
     lines = client.get("/network").json()["lines"]
     assert any(station in (line["from"], line["to"]) for line in lines)  # les identifiants ne changent pas
+
+
+def test_capacities_route_serves_open_data_per_station():
+    response = client.get("/capacities")
+    assert response.status_code == 200
+    capacities = response.json()
+    assert len(capacities) == 34
+    assert all(key.startswith("Poste") for key in capacities)
+    assert all("Licence Ouverte" in value["source"] for value in capacities.values())

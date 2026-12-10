@@ -10,6 +10,9 @@ paths:
   # Noms réels des postes (autorisés par EDF), affichés à la place des identifiants PosteNN.
   # Un poste absent du fichier garde son identifiant. Modifiable sans toucher au code.
   station_names: config/noms_postes.csv
+  # Open data EDF Corse (copie locale, rafraîchie par scripts/fetch_open_data.py) :
+  # capacités d'accueil des postes sources, Licence Ouverte 2.0.
+  open_data_capacities: data/open_data/capacites_accueil_corse.csv
 
 demo:
   # Graine du générateur : rend le jeu de démo reproductible.

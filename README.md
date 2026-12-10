@@ -176,6 +176,19 @@ Raccourcis : ← → une heure, Maj + ← → un jour, espace pour la lecture, +
 
 `tests/web/test_interface.py` vérifie que les fichiers chargés existent, qu'aucune ressource ne vient d'internet, que les données de démo correspondent au jeu anonymisé et que la copie de la configuration d'affichage est à jour.
 
+## Open data
+
+Sources ouvertes copiées dans le dépôt : le prototype ne fait aucun appel réseau.
+
+| Source | Licence | Usage |
+|---|---|---|
+| [Open Data EDF Corse](https://opendata.edf.fr), « Capacités d'accueil du réseau - Corse » (EDF SEI) | Licence Ouverte 2.0 | Noms officiels des 34 postes sources ; capacité d'accueil, file d'attente HTA et capacité réservée S3REnR dans le panneau d'un poste. |
+| [geo.api.gouv.fr](https://geo.api.gouv.fr), contours des communes (IGN, INSEE) | Licence Ouverte 2.0 | Commune de chaque poste, pour vérifier la correspondance des noms. |
+| [Open-Meteo](https://open-meteo.com), archive 2025 | CC BY 4.0 | Météo au milieu de chaque ligne. |
+| IGN, contour de la Corse (france-geojson) | Licence Ouverte | Fond de carte. |
+
+Rafraîchir les capacités d'accueil : `python scripts/fetch_open_data.py`.
+
 ## Paramétrage
 
 Tout le paramétrage est dans `config/config.yaml`, modifiable sans toucher au code. Recharger la page (ou relancer l'API) suffit pour voir le changement.
@@ -184,7 +197,8 @@ Tout le paramétrage est dans `config/config.yaml`, modifiable sans toucher au c
 |---|---|
 | `paths` | Emplacement du classeur réel, du jeu de démo et de la base SQLite. |
 | `demo` | Génération du jeu de démo : graine aléatoire, motif des noms anonymisés, décimales. |
-| `paths.station_names` | Fichier `config/noms_postes.csv` (colonnes `poste,nom`) : nom réel affiché pour chaque identifiant `PosteNN`. Un poste absent garde son identifiant. Relu à chaque requête de l'API. Noms actuels : commune qui contient chaque poste, d'après les contours des communes de [geo.api.gouv.fr](https://geo.api.gouv.fr) (IGN et INSEE, Licence Ouverte 2.0), à faire confirmer par EDF. |
+| `paths.open_data_capacities` | Copie locale de l'open data EDF Corse « Capacités d'accueil du réseau - Corse » (`data/open_data/`), rafraîchie par `python scripts/fetch_open_data.py` (connexion requise, jamais pendant la démo). |
+| `paths.station_names` | Fichier `config/noms_postes.csv` (colonnes `poste,nom`) : nom réel affiché pour chaque identifiant `PosteNN`. Un poste absent garde son identifiant. Relu à chaque requête de l'API. Colonne `poste_source` : nom du poste source dans l'open data EDF Corse, pour rattacher sa capacité d'accueil. |
 | `display.line_states` | Libellé, couleur et trait (`dash`) de chaque état de ligne : `energized`, `out_of_service`, `degraded`, `virtual_outage`, `unknown`. |
 | `display.stations`, `display.line_width` | Couleur, rayon et taille du nom des postes ; épaisseur des lignes. |
 | `display.n1` | Couleurs et libellés des alertes N-1 (ligne critique, poste isolé). |

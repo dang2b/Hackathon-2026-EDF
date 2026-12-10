@@ -4,7 +4,7 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 
 ## Données
 
-- **Noms des postes.** Les identifiants restent `PosteNN` ; les noms réels, autorisés par EDF, sont affichés à partir de `config/noms_postes.csv`. Le classeur ne donnant pas la correspondance, chaque nom est celui de la **commune qui contient le poste** (contours officiels des communes) : ce n'est pas forcément le nom d'exploitation du poste, à faire confirmer par EDF. Quatre postes sont à Ajaccio, deux à Zonza, deux à Santa-Maria-Siché : leur identifiant est ajouté au nom. `Poste46` garde le nom réel donné par le classeur, mais ses coordonnées sont inventées. Le mode démo sans API affiche toujours les identifiants. Les textes de contraintes sont fictifs. Le prototype n'a pas été évalué sur les données réelles en conditions d'exploitation.
+- **Noms des postes.** Les identifiants restent `PosteNN` ; les noms réels, autorisés par EDF, sont affichés à partir de `config/noms_postes.csv`. 34 postes portent le **nom officiel de leur poste source**, tiré de l'open data EDF Corse (jeu « Capacités d'accueil du réseau - Corse ») : la correspondance avec les identifiants suit l'ordre alphabétique des noms et la commune où se trouve chaque poste, à faire confirmer par EDF. Poste44 et Poste45, absents de l'open data, gardent un nom de commune ou de site. `Poste46` est le poste « LORETO » du classeur, dont les coordonnées sont inventées : c'est très probablement le même poste que `Poste24` (Loreto), à faire confirmer par EDF. Le mode démo sans API affiche toujours les identifiants. Les textes de contraintes sont fictifs.
 - **Deux états seulement.** La disponibilité d'une ligne vaut 1 (sous tension) ou 0 (consignée). Les états intermédiaires (dégradé, annotations) ne sont pas présents dans les données : ils ne peuvent être affichés que s'ils sont ajoutés à la source.
 - **Périodes couvertes.** Historique et transits : année 2025. Prévisionnel : année 2027. Le mode (historique ou prévisionnel) est choisi d'après la période qui contient la date. Une date hors de ces périodes, par exemple en 2026, est refusée : l'API renvoie une erreur 422 qui indique les périodes couvertes.
 - **Pas horaire.** L'état est connu heure par heure.
@@ -15,7 +15,7 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 - **Capacité de reprise manquante.** `Poste29` n'a pas de limite de reprise N-2 (valeur vide dans la source, `NULL` en base).
 - **Contraintes inventées.** Les textes de contraintes du classeur sont des textes de remplissage ; le jeu de démo les remplace par des textes générés, marqués « contrainte fictive ».
 - **Unités supposées.** Les transits et les consommations sont supposés en MW, en attente de confirmation par EDF.
-- **Open data.** Le portail open data Corsica n'est pas utilisé. L'interface embarque deux sources ouvertes, sans appel réseau : la météo 2025 d'Open-Meteo (CC BY 4.0) et le contour de la Corse de l'IGN (france-geojson, Licence ouverte).
+- **Open data.** Sources ouvertes embarquées, sans appel réseau : capacités d'accueil des postes sources de l'open data EDF Corse (Licence Ouverte 2.0, `data/open_data/`), contours des communes (geo.api.gouv.fr, Licence Ouverte 2.0), météo 2025 d'Open-Meteo (CC BY 4.0) et contour de la Corse de l'IGN (Licence ouverte). La production horaire par filière de l'open data EDF Corse s'arrête à 2024 : elle n'est pas utilisée, l'historique du prototype étant 2025.
 
 ## Analyse N-1
 

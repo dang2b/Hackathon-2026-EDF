@@ -44,10 +44,11 @@ Aucune brique n'appelle de service externe : tout fonctionne hors ligne.
 
 ## Open data
 
-Le portail open data Corsica n'est pas utilisé. Trois sources ouvertes sont embarquées dans le dépôt, sans appel réseau pendant l'utilisation, et citées dans le README :
+Sources ouvertes embarquées dans le dépôt, sans appel réseau pendant l'utilisation, et citées dans le README :
 
 | Source | Licence | Fichier | Usage |
 |---|---|---|---|
+| Open Data EDF Corse (opendata.edf.fr), « Capacités d'accueil du réseau - Corse », EDF SEI | Licence Ouverte 2.0 | `data/open_data/capacites_accueil_corse.csv` (rafraîchi par `scripts/fetch_open_data.py`) | Noms officiels des postes sources et capacité d'accueil affichée dans le panneau d'un poste (`GET /capacities`). |
+| geo.api.gouv.fr, contours des communes (IGN, INSEE) | Licence Ouverte 2.0 | — (calcul ponctuel) | Commune de chaque poste, pour vérifier la correspondance des noms. |
 | Open-Meteo, archive historique 2025 | CC BY 4.0 | `web/js/demo-meteo.js` | Météo au milieu de chaque ligne, capacité dynamique. |
 | IGN, contour des départements 2A et 2B (france-geojson) | Licence ouverte | `web/js/corse-contour.js` | Fond de carte du schéma. |
-| geo.api.gouv.fr, contours des communes (IGN et INSEE) | Licence Ouverte 2.0 | `config/noms_postes.csv` | Nom affiché de chaque poste : sa commune, calculée une fois, sans appel réseau ensuite. |
