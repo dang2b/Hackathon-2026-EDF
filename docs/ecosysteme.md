@@ -44,9 +44,10 @@ Aucune brique n'appelle de service externe : tout fonctionne hors ligne.
 
 ## Open data
 
-Le portail open data Corsica n'est pas utilisé. Deux sources ouvertes sont embarquées dans l'interface, sans appel réseau, et citées dans le README :
+Le portail open data Corsica n'est pas utilisé. Trois sources ouvertes sont embarquées dans le dépôt, sans appel réseau pendant l'utilisation, et citées dans le README :
 
 | Source | Licence | Fichier | Usage |
 |---|---|---|---|
 | Open-Meteo, archive historique 2025 | CC BY 4.0 | `web/js/demo-meteo.js` | Météo au milieu de chaque ligne, capacité dynamique. |
 | IGN, contour des départements 2A et 2B (france-geojson) | Licence ouverte | `web/js/corse-contour.js` | Fond de carte du schéma. |
+| geo.api.gouv.fr, contours des communes (IGN et INSEE) | Licence Ouverte 2.0 | `config/noms_postes.csv` | Nom affiché de chaque poste : sa commune, calculée une fois, sans appel réseau ensuite. |

@@ -67,7 +67,7 @@ Avec l'environnement virtuel activé, depuis la racine du dépôt :
 
 ```bash
 python scripts/create_db.py      # crée la base vide data/htb.db
-python scripts/import_data.py    # la remplit avec le jeu de démo (environ 10 s)
+python scripts/import_data.py    # la remplit avec le jeu de démo (environ 15 s)
 ```
 
 La base `data/htb.db` n'est pas versionnée : chacun la recrée en local. Relancer `import_data.py` remplace les données, sans doublons.
@@ -134,7 +134,7 @@ L'interface est dans `web/` : HTML, CSS et JavaScript sans outil de construction
 ### Lancer l'interface
 
 - **Mode démo (sans API ni base)** : ouvrir `web/index.html` dans un navigateur (double-clic). Les données viennent de `web/js/demo-data.js`, un extrait **fictif** du jeu anonymisé `data/demo/`.
-- **Mode API** (celui à montrer en démonstration) : dans un premier terminal, lancer l'API (`python -m uvicorn src.api.app:app`) ; dans un second, servir `web/` sur le port 5500 (`python -m http.server 5500 -b 127.0.0.1 -d web`, ou Live Server de VS Code), puis ouvrir `http://127.0.0.1:5500/?api=http://127.0.0.1:8000`. Le badge en haut de la page doit indiquer « Mode API ». L'interface lit alors `/config`, `/network`, `/state`, `/diff`, `/constraints/{line_id}`, `/n1`, `/transits` et `/antenna`, et le bouton Export Word télécharge le document de `/export/word`.
+- **Mode API** (celui à montrer en démonstration) : dans un premier terminal, lancer l'API (`python -m uvicorn src.api.app:app`) ; dans un second, servir `web/` sur le port 5500 (`python -m http.server 5500 -b 127.0.0.1 -d web`, ou Live Server de VS Code), puis ouvrir `http://127.0.0.1:5500/?api=http://127.0.0.1:8000`. En bas du menu de gauche, le voyant doit indiquer « Mode API ». L'interface lit alors `/config`, `/network`, `/state`, `/diff`, `/constraints/{line_id}`, `/n1`, `/transits` et `/antenna`, et le menu « Exporter » → Word télécharge le document de `/export/word`.
 
 | Port | Rôle | Modifiable ? |
 |---|---|---|
