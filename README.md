@@ -119,6 +119,43 @@ L'API écoute sur `http://127.0.0.1:8000`, uniquement sur la machine locale. La 
 
 Si la base n'a pas été préparée, chaque route répond une erreur 503 qui rappelle les deux commandes à lancer (voir « Préparer la base »).
 
+## Interface
+
+L'interface est dans `web/` : HTML, CSS et JavaScript sans outil de construction ni dépendance externe. Elle fonctionne hors ligne.
+
+### Lancer l'interface
+
+- **Mode démo (sans API ni base)** : ouvrir `web/index.html` dans un navigateur (double-clic). Les données viennent de `web/js/demo-data.js`, un extrait **fictif** du jeu anonymisé `data/demo/`.
+- **Mode API** : lancer l'API (`uvicorn src.api.app:app`), servir `web/` sur le port 5500 autorisé par l'API (`python -m http.server 5500 -d web`, ou Live Server de VS Code), puis ouvrir `http://127.0.0.1:5500/?api=http://127.0.0.1:8000`. L'interface lit alors `/config`, `/network`, `/state`, `/diff`, `/constraints/{line_id}` et `/n1`, et le bouton Export Word télécharge le document de `/export/word`.
+
+### Ce que fait l'interface
+
+| Écran | Fonctions |
+|---|---|
+| **Réseau à l'instant** | Schéma SVG du réseau (postes placés par leurs coordonnées), lignes colorées selon l'état (couleurs, libellés et traits lus dans `config/config.yaml`, section `display`) ; sélecteur date et heure utilisable au clavier ; bascule historique 2025 / prévisionnel 2027 ; couches activables (lignes, postes, noms, alertes N-1, transits) ; zoom (boutons, molette, glisser) ; légende |
+| Popups | Clic sur une ligne ouverte : état, période, contraintes, sous-schémas des deux postes (départs ouverts ou fermés) |
+| Consignation virtuelle et N-1 | Clic sur des lignes pour les consigner virtuellement ; postes isolés et lignes critiques (dont la perte isolerait des postes) signalés sur le schéma et listés |
+| **Comparaison** | Deux instants A et B : lignes qui changent d'état mises en évidence sur le schéma et listées ; survol ou clic pour les repérer |
+| Exports | Schéma en SVG ; document Word de la journée (schéma, lignes ouvertes et contraintes, risques N-1) |
+| Animation | Lecture qui fait défiler le réseau par pas de 1 h, 6 h ou 1 jour |
+
+Raccourcis : ← → une heure, Maj + ← → un jour, espace pour l'animation, + − 0 pour le zoom, Échap ferme une popup.
+
+### Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `web/index.html`, `web/css/app.css` | Page et style |
+| `web/js/app.js` | Écrans, panneaux, popups, animation |
+| `web/js/map.js` | Schéma SVG, couches, zoom, export SVG |
+| `web/js/substation.js` | Sous-schémas des postes, capacité de reprise des postes en antenne |
+| `web/js/exports.js` | Exports SVG et Word |
+| `web/js/api.js` | Accès aux données : mode démo ou mode API |
+| `web/js/demo-engine.js`, `web/js/demo-data.js` | Réponses du mode démo, au format du contrat de l'API |
+| `web/js/time.js` | Dates et heures |
+
+`tests/web/test_interface.py` vérifie que les fichiers chargés existent, qu'aucune ressource ne vient d'internet, que les données de démo correspondent au jeu anonymisé et que la copie de la configuration d'affichage est à jour.
+
 ## Paramétrage
 
 Tout le paramétrage est dans `config/config.yaml`, modifiable sans toucher au code. Recharger la page (ou relancer l'API) suffit pour voir le changement.
