@@ -1,3 +1,4 @@
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
@@ -23,7 +24,7 @@ def get_network_state_from_db(timestamp: str, db_path: Path) -> dict:
     instant = sqlite_timestamp(timestamp)
     source = "prev" if instant_datetime > datetime.now() else "histo"
 
-    with connect(db_path) as conn:
+    with closing(connect(db_path)) as conn:
         stations = conn.execute(
             "SELECT name, latitude, longitude FROM stations ORDER BY name"
         ).fetchall()
@@ -105,7 +106,7 @@ def get_network_state_from_db(timestamp: str, db_path: Path) -> dict:
 def get_constraints_from_db(line_id: str, db_path: Path) -> list[dict]:
     if not db_path.exists():
         raise FileNotFoundError(db_path)
-    with connect(db_path) as conn:
+    with closing(connect(db_path)) as conn:
         rows = conn.execute(
             "SELECT number, text FROM line_constraints WHERE line = ? ORDER BY number",
             (line_id,),
@@ -132,7 +133,7 @@ def get_all_constraints_from_db(db_path: Path) -> list[dict]:
 def get_network_topology_from_db(db_path: Path) -> dict:
     if not db_path.exists():
         raise FileNotFoundError(db_path)
-    with connect(db_path) as conn:
+    with closing(connect(db_path)) as conn:
         stations = conn.execute(
             "SELECT name, latitude, longitude FROM stations ORDER BY name"
         ).fetchall()
