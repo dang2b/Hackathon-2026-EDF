@@ -222,3 +222,12 @@ def test_onglet_tableau_de_bord():
     assert 'href="#/tableau"' in index and "js/pages/tableau.js" in index
     assert "dashboard" in (WEB / "js" / "api.js").read_text(encoding="utf-8")
     assert "function dashboard" in (WEB / "js" / "demo-engine.js").read_text(encoding="utf-8")
+
+
+def test_tableau_de_bord_periode_au_curseur_et_export():
+    tableau = (WEB / "js" / "pages" / "tableau.js").read_text(encoding="utf-8")
+    ui = (WEB / "js" / "ui.js").read_text(encoding="utf-8")
+    assert "range: true" in tableau and "api.dashboard(period, debut, fin)" in tableau
+    assert 'data-b="lo"' in ui and 'data-b="hi"' in ui and "setRange(" in ui
+    assert "dashboardXlsxUrl" in (WEB / "js" / "api.js").read_text(encoding="utf-8")
+    assert "dashboardCsv(" in (WEB / "js" / "exports.js").read_text(encoding="utf-8")

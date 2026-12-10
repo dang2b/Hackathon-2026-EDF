@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 
 from src.core.diff import diff_states
+from src.exports.dashboard_xlsx import build_dashboard_workbook
 from src.exports.word import build_word_report
 from src.config import load_config, load_display, load_station_names, resolve
 from src.naming import apply_station_names
@@ -104,26 +105,67 @@ def outage_events(period: str = Query(..., description="« historical » (2025) 
 
 
 _dashboard_cache: dict[tuple, dict] = {}
+DASHBOARD_CACHE_SIZE = 16
 
 
-@app.get("/dashboard")
-def dashboard(period: str = Query(..., description="« historical » (2025) ou « forecast » (2027)")):
-    """Tableau de bord de la période : coupures, postes isolés, lignes critiques, déficits de reprise."""
+def dashboard_for(period: str, start: str | None, end: str | None) -> dict:
+    """Tableau de bord de [start, end] dans la période (bornes absentes : toute la période).
+
+    Bornes validées : instants ISO lisibles, dans la période couverte par la base, start avant end.
+    """
     if period not in EVENT_SOURCES:
         raise HTTPException(status_code=422, detail="Période inconnue : historical ou forecast")
     source = EVENT_SOURCES[period]
-    key = (period, DB_PATH.stat().st_mtime_ns) if DB_PATH.exists() else None
+    first, last = (parse_timestamp(x) for x in get_periods_from_db(DB_PATH)[source])
+    try:
+        a = parse_timestamp(start).replace(minute=0, second=0, microsecond=0) if start else first
+        b = parse_timestamp(end).replace(minute=0, second=0, microsecond=0) if end else last
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=f"Instant invalide : {error}") from error
+    if not (first <= a <= b <= last):
+        raise HTTPException(
+            status_code=422,
+            detail=f"Période invalide : début et fin entre {first:%d/%m/%Y %H:%M} et {last:%d/%m/%Y %H:%M}, début avant fin",
+        )
+    key = (period, a, b, DB_PATH.stat().st_mtime_ns)
     if key not in _dashboard_cache:
         events = get_outage_events_from_db(source, DB_PATH)
         topology = get_network_topology_from_db(DB_PATH)
-        first, last = get_periods_from_db(DB_PATH)[source]
         winter_months = load_config().get("analysis", {}).get("winter_months", [1, 2, 3, 10, 11, 12])
-        _dashboard_cache.clear()
+        if len(_dashboard_cache) >= DASHBOARD_CACHE_SIZE:
+            _dashboard_cache.pop(next(iter(_dashboard_cache)))
         _dashboard_cache[key] = build_dashboard(
-            events, topology["stations"], topology["lines"], parse_timestamp(first), parse_timestamp(last),
-            get_antenna_stations_from_db(DB_PATH), winter_months,
+            events, topology["stations"], topology["lines"], a, b, get_antenna_stations_from_db(DB_PATH), winter_months,
         )
     return {"period": period, **_dashboard_cache[key]}
+
+
+@app.get("/dashboard")
+def dashboard(
+    period: str = Query(..., description="« historical » (2025) ou « forecast » (2027)"),
+    start: str | None = Query(None, description="Début de la période étudiée (ISO 8601), par défaut le début des données"),
+    end: str | None = Query(None, description="Fin de la période étudiée (ISO 8601, heure incluse), par défaut la fin des données"),
+):
+    """Tableau de bord de la période : coupures, postes isolés, lignes critiques, déficits de reprise."""
+    return dashboard_for(period, start, end)
+
+
+@app.get("/export/dashboard")
+def export_dashboard(
+    period: str = Query(..., description="« historical » (2025) ou « forecast » (2027)"),
+    start: str | None = Query(None, description="Début de la période étudiée (ISO 8601)"),
+    end: str | None = Query(None, description="Fin de la période étudiée (ISO 8601, heure incluse)"),
+):
+    """Classeur Excel du tableau de bord sur la période choisie : une feuille par tableau."""
+    data = dashboard_for(period, start, end)
+    topology = get_network_topology_from_db(DB_PATH)
+    workbook = build_dashboard_workbook(data, topology["lines"], load_station_names(), load_display().get("units", {}))
+    name = f"tableau-de-bord-{data['start'][:10]}-au-{data['end'][:10]}.xlsx"
+    return StreamingResponse(
+        workbook,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
 
 
 @app.get("/antenna")

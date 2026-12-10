@@ -1,9 +1,10 @@
 // Page « Tableau de bord » : ce que disent les données d'une période (historique 2025 ou programme 2027) :
 // coupures, temps passé avec un poste isolé, postes et lignes les plus exposés, déficits de reprise N-2.
+// Le curseur à deux poignées limite l'étude à une période (début et fin) ; l'export suit cette période.
 window.HTB = window.HTB || {};
 window.HTB.pages = window.HTB.pages || {};
 (function (HTB) {
-  const { api, time, esc } = HTB;
+  const { api, time, esc, icon: ic } = HTB;
   const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
   const nf = (v, d = 0) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: d });
 
@@ -12,12 +13,18 @@ window.HTB.pages = window.HTB.pages || {};
     const nom = (id) => network.stations.find((s) => s.id === id)?.name || id;
     const ligne = (id) => { const l = network.lines.find((x) => x.id === id); return l ? `${nom(l.from)} — ${nom(l.to)}${l.circuit ? ` (${l.circuit})` : ""}` : id; };
     const couleurCoupure = config.line_states.out_of_service.color, couleurIsole = config.n1.isolated_station.color;
-    let period = ctx.t < "2026" ? "historical" : "forecast", seq = 0;
+    let period = ctx.t < "2026" ? "historical" : "forecast", seq = 0, data = null;
+    let [debut, fin] = [null, null]; // bornes choisies au curseur ; null : toute la période
 
     root.innerHTML = `<div class="rs-page rs-tableau">
       <div class="rs-entete-page"><div><h2>Tableau de bord</h2><p id="sous-titre"></p></div>
         <div class="rs-segment" id="periode" role="group" aria-label="Période">
           <button type="button" data-p="historical">Historique 2025</button><button type="button" data-p="forecast">Prévisionnel 2027</button></div></div>
+      <section class="card tb-periode" aria-label="Période étudiée">
+        <div class="tb-periode-tete"><span class="etq" title="Faites glisser les deux poignées : début et fin de la période (heures incluses)">Période étudiée</span>
+          <div class="tb-actions"><button type="button" class="rs-bouton" id="toute">Toute l'année</button>
+            <button type="button" class="rs-bouton primaire" id="exporter" title="Exporter les données du tableau de bord sur la période choisie">${ic("download", 16)}<span></span></button></div></div>
+        <div id="curseur"></div></section>
       <div class="tb-tuiles" id="tuiles"></div>
       <section class="card tb-carte"><h3>Heures par mois avec au moins une ligne coupée, et avec un poste isolé</h3>
         <div class="tb-legende"><span><i style="background:${esc(couleurCoupure)}"></i>au moins une ligne coupée</span><span><i style="background:${esc(couleurIsole)}"></i>au moins un poste isolé</span></div>
@@ -30,6 +37,12 @@ window.HTB.pages = window.HTB.pages || {};
       </div></div>`;
     const $ = (s) => root.querySelector(s);
     const voir = (t) => { ctx.t = t; location.hash = "#/reseau"; };
+    $("#exporter span").textContent = api.mode === "api" ? "Exporter (Excel)" : "Exporter (CSV)";
+    const curseur = HTB.timeSlider($("#curseur"), {
+      range: true, onPick: voir,
+      onRange: (a, b) => { debut = a; fin = b; charger(); },
+      lineLabel: ligne, stationName: nom,
+    });
 
     /** Tableau à barres horizontales : une valeur par ligne, la barre proportionnelle au maximum. */
     function table(rows, cols, max, couleur) {
@@ -74,8 +87,15 @@ window.HTB.pages = window.HTB.pages || {};
       const s = ++seq;
       root.querySelectorAll("#periode button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.p === period)));
       $("#tuiles").innerHTML = `<p class="tb-vide">Calcul…</p>`;
-      const d = await api.dashboard(period);
+      curseur.setRange(period, debut, fin);
+      $("#toute").disabled = !debut && !fin;
+      let d;
+      try { d = await api.dashboard(period, debut, fin); } catch (err) {
+        if (s === seq) $("#tuiles").innerHTML = `<p class="tb-vide" role="alert">${esc(err.message)}</p>`;
+        return;
+      }
       if (s !== seq || !root.isConnected) return;
+      data = { ...d, period };
       const k = d.kpis, pct = (h) => `${nf((h / d.hours) * 100)} % du temps`;
       $("#sous-titre").textContent = `${period === "historical" ? "Historique des consignations" : "Programme prévisionnel des travaux"} · du ${time.label(d.start)} au ${time.label(d.end)} · ${api.mode === "api" ? "calculé par l'API" : "mode démo"}`;
       const tuile = (titre, valeur, detail, cls = "", t = null) => `<div class="tuile ${cls}"${t ? ` data-t="${esc(t)}" tabindex="0" title="Voir sur la carte"` : ""}><span>${esc(titre)}</span><b>${valeur}</b><small>${esc(detail)}</small></div>`;
@@ -106,15 +126,23 @@ window.HTB.pages = window.HTB.pages || {};
       ], d.hours, config.n1.critical_line.color);
       $("#reprise").innerHTML = table(rep, [
         { titre: "Poste", format: (r) => nom(r.station) },
-        { titre: "Semaines en déficit", barre: true, cle: "weeks_deficit", format: (r) => `${nf(r.weeks_deficit)} / 52` },
+        { titre: "Semaines en déficit", barre: true, cle: "weeks_deficit", format: (r) => `${nf(r.weeks_deficit)} / ${nf(d.weeks)}` },
         { titre: "Déficit max.", num: true, format: (r) => `${nf(r.max_deficit_mw, 1)} ${config.units.power} (sem. ${r.week_of_max})` },
-      ], 52, couleurIsole);
+      ], d.weeks || 1, couleurIsole);
       root.querySelectorAll("[data-t]").forEach((el) => {
         el.onclick = () => voir(el.dataset.t);
         el.onkeydown = (e) => { if (e.key === "Enter") voir(el.dataset.t); };
       });
     }
-    $("#periode").onclick = (e) => { const b = e.target.closest("[data-p]"); if (b && b.dataset.p !== period) { period = b.dataset.p; charger(); } };
+    $("#periode").onclick = (e) => { const b = e.target.closest("[data-p]"); if (b && b.dataset.p !== period) { period = b.dataset.p; debut = fin = null; charger(); } };
+    $("#toute").onclick = () => { if (debut || fin) { debut = fin = null; charger(); } };
+    // Export de la période choisie : classeur Excel de l'API, ou CSV composé dans le navigateur en mode démo.
+    $("#exporter").onclick = () => {
+      if (!data) return;
+      const url = api.dashboardXlsxUrl(period, data.start, data.end);
+      if (url) location.href = url;
+      else HTB.exports.dashboardCsv(data, { nom, ligne, power: config.units.power });
+    };
     charger();
     return () => { seq++; };
   };

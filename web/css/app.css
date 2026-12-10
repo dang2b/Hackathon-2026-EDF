@@ -927,3 +927,17 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .tb-barre-cell b { position: relative; display: block; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tb-vide { color: var(--ink-3); font-size: 13px; }
 @media (max-width: 1200px) { .tb-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tb-grille { grid-template-columns: 1fr; } }
+
+/* Tableau de bord : période choisie au curseur à deux poignées */
+.tb-periode { padding: 10px 14px 6px; }
+.tb-periode-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.tb-actions { display: flex; gap: 8px; }
+.rs-glissieres { position: relative; height: 18px; margin-top: 1px; }
+.rs-glissieres input[type="range"] { position: absolute; inset: 0; width: 100%; height: 18px; margin: 0; background: none; pointer-events: none; accent-color: var(--accent-ink); -webkit-appearance: none; appearance: none; }
+.rs-glissieres input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: transparent; }
+.rs-glissieres input[type="range"]::-moz-range-track { height: 4px; background: transparent; }
+.rs-glissieres input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent-ink); cursor: ew-resize; box-shadow: var(--shadow-sm); }
+.rs-glissieres input[type="range"]::-moz-range-thumb { pointer-events: auto; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent-ink); cursor: ew-resize; }
+.rs-glissieres input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.rs-glissieres::before { content: ""; position: absolute; left: 7px; right: 7px; top: 7px; height: 4px; border-radius: 2px; background: var(--surface-3); }
+.rs-glissieres .rs-bande { position: absolute; top: 7px; height: 4px; border-radius: 2px; background: var(--accent-ink); margin-left: 0; }
