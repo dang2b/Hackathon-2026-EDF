@@ -63,6 +63,11 @@ display:
       label: Consignation simulée
       color: "#8A4FC8"
       dash: "8 4"
+    # Ligne ajoutée virtuellement (renforcement simulé, /n1?added_lines=).
+    virtual_addition:
+      label: Ligne ajoutée (simulation)
+      color: "#00965E"
+      dash: "10 3 2 3"
     unknown:
       label: État inconnu
       color: "#999999"
