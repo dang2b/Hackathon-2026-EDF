@@ -33,7 +33,7 @@ window.HTB.pages = window.HTB.pages || {};
             <button type="button" class="rs-bouton" id="couches" aria-expanded="false">${ic("layers", 16)}<span>Couches</span><em class="compte" id="nb-couches"></em></button>
             <div class="rs-menu rs-menu-couches" id="menu-couches" hidden></div>
           </div>
-          <div class="rs-legende-flottante" id="legende"><button type="button" class="rs-bouton" aria-expanded="false">Légende ▴</button></div>
+          <div class="rs-legende-flottante" id="legende"><button type="button" class="rs-bouton" aria-expanded="false" aria-controls="legende-contenu" title="Afficher ou masquer la légende des couleurs">${ic("info", 16)}<span>Légende</span>${ic("chevron-up", 14, "chev")}</button></div>
         </section>
         <div class="rs-surcouche">
           <div class="rs-outils-barre card" id="outils">
@@ -202,15 +202,20 @@ window.HTB.pages = window.HTB.pages || {};
     L.DomEvent.disableClickPropagation($("#recherche"));
     L.DomEvent.disableScrollPropagation($("#recherche"));
 
+    // Légende repliée par défaut, en bas à gauche de la carte ; le choix de l'utilisateur est retenu.
     const legende = (open) => {
-      const box = $("#legende");
+      const box = $("#legende"), btn = box.querySelector("button");
       box.classList.toggle("ouverte", open);
-      box.querySelector("button").textContent = open ? "Légende ▾" : "Légende ▴";
+      btn.setAttribute("aria-expanded", String(open));
+      try { localStorage.setItem("htb-legende", open ? "ouverte" : "fermee"); } catch { /* stockage indisponible */ }
       box.querySelector(".rs-legende")?.remove();
       if (open) box.insertAdjacentHTML("beforeend", HTB.legendHtml(config, [`<span><svg width="20" height="20" viewBox="-10 -10 20 20"><circle r="8" fill="#FFF3C4" stroke="#E8A000" stroke-width="1.5"/><path d="M1.5,-5 L-3,1 L0,1 L-1.5,5 L3,-1 L0,-1 Z" fill="#B7791F"/></svg>Orage / vent fort (météo)</span>`]));
+      if (open) box.querySelector(".rs-legende").id = "legende-contenu";
     };
     $("#legende button").onclick = () => legende(!$("#legende").classList.contains("ouverte"));
-    legende(true);
+    let legendeOuverte = false;
+    try { legendeOuverte = localStorage.getItem("htb-legende") === "ouverte"; } catch { /* stockage indisponible */ }
+    legende(legendeOuverte);
     $("#comparer").onclick = () => { location.hash = "#/comparer"; };
     root.querySelectorAll(".rs-impacts-onglets button").forEach((b) => (b.onclick = () => { S.vue = b.dataset.vue; draw(); }));
     $("#exporter").onclick = () => { $("#menu-export").hidden = !$("#menu-export").hidden; };

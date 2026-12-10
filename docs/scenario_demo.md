@@ -25,7 +25,7 @@ Puis ouvrir `http://127.0.0.1:5500/?api=http://127.0.0.1:8000`. En mode API, cha
 - **Date : 9 janvier 2025, 10h00**, page « Réseau à l'instant » : saisir la date dans la barre du temps. L'étiquette passe à « Historique ».
 - Lignes ouvertes attendues : `Poste16-Poste26`, `Poste16-Poste40`, `Poste21-Poste25_B`.
 - À montrer :
-  - les trois lignes colorées « consignée » (compteur « 3 coupées »), le reste « sous tension », avec la « Légende » ;
+  - les trois lignes colorées « consignée » (compteur « 3 coupées »), le reste « sous tension » ; ouvrir la « Légende » (bouton en bas à gauche de la carte) pour montrer les couleurs ;
   - « Couches » : masquer puis réafficher les noms des postes ;
   - clic sur `Poste16-Poste40` : onglet « Sélection » avec ses 3 contraintes (fictives), dont « Production locale à limiter à 39 MW côté Poste40 ».
 - Message : « on voit en un coup d'œil ce qui est ouvert, et pourquoi c'est sensible ».

@@ -112,3 +112,11 @@ def test_routes_du_plan_hors_ligne_embarquees():
     assert "OpenStreetMap" in text
     data = json.loads(text[text.index("window.HTB.ROUTES = ") + len("window.HTB.ROUTES = "):].rstrip().rstrip(";"))
     assert data["axes"] and data["secondaires"]
+
+
+def test_legende_repliee_par_defaut_et_choix_retenu():
+    """La légende ne couvre pas la carte au chargement : elle s'ouvre au clic et le choix est retenu."""
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    assert "legende(true)" not in reseau
+    assert 'localStorage.getItem("htb-legende") === "ouverte"' in reseau
+    assert 'aria-controls="legende-contenu"' in reseau

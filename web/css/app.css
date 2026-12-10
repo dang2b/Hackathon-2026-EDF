@@ -827,7 +827,12 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .rs-ouverte-ctr { margin-top: 7px; padding: 7px 0 0 18px; border-top: 1px dashed var(--line); list-style: decimal; display: grid; gap: 4px; font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }
 .rs-ouverte .note { margin-top: 6px; font-size: 12px; }
 .rs-detail .rs-unifilaire-cadre + .rs-unifilaire-cadre { margin-top: -4px; }
-.rs-scene .rs-legende-flottante { left: auto; right: var(--m-right); bottom: calc(var(--m-bottom) + 44px); align-items: flex-end; max-width: 300px; }
+/* Légende : bouton dans le coin bas gauche de la carte, au ras des panneaux ; le contenu s'ouvre au-dessus. */
+.rs-scene .rs-legende-flottante { left: var(--m-left); right: auto; bottom: var(--m-bottom); align-items: flex-start; max-width: 300px; }
+.rs-legende-flottante > .rs-bouton { height: 40px; display: inline-flex; align-items: center; gap: 7px; }
+.rs-legende-flottante > .rs-bouton .chev { color: var(--ink-3); transition: transform .15s; }
+.rs-legende-flottante.ouverte > .rs-bouton .chev { transform: rotate(180deg); }
+.rs-legende-flottante.ouverte > .rs-bouton { border-color: var(--accent); color: var(--accent-ink); }
 .rs-scene .rs-legende { padding: 10px 12px; gap: 4px; }
 .rs-scene .rs-legende span, .rs-scene .rs-legende li { font-size: 12px; white-space: normal; }
 @media (max-height: 800px) { .rs-scene .rs-legende-flottante.ouverte .rs-legende span:nth-child(n+6) { display: none; } }
