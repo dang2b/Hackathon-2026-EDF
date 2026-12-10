@@ -864,6 +864,7 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .rs-menu-projet button { text-align: left; padding: 8px 10px; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; border-radius: 6px; }
 .rs-menu-projet button:hover, .rs-menu-projet button:focus-visible { background: var(--violet-soft); }
 .rs-outil-actif, .rs-outil-actif .leaflet-container { cursor: crosshair !important; }
+.rs-outil-actif.rs-hors-terre, .rs-outil-actif.rs-hors-terre .leaflet-container, .rs-outil-actif.rs-hors-terre .leaflet-interactive { cursor: not-allowed !important; }
 .rs-nom-projet span { color: #00704A; font-weight: 700; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
 .rs-projet-form { margin: 10px 0; }
 .rs-projet-form summary { cursor: pointer; font-weight: 600; }

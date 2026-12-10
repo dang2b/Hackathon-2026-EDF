@@ -148,3 +148,14 @@ def test_outil_de_placement_prioritaire_sur_les_objets_de_la_carte():
     """Avec « + Poste » ou « Déplacer », un clic sur une ligne, un poste ou une commune place l'élément."""
     carte = (WEB / "js" / "map.js").read_text(encoding="utf-8")
     assert carte.count("this.placer(e)") == 5
+
+
+def test_poste_du_projet_pose_seulement_sur_la_terre():
+    """Un clic en mer ne pose aucun poste : contour de la Corse vérifié avant placement, curseur « interdit »."""
+    projet = (WEB / "js" / "projet.js").read_text(encoding="utf-8")
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    assert "function onLand(lat, lon)" in projet and "HTB.CONTOUR" in projet
+    assert "if (!HTB.projet.onLand(ll.lat, ll.lng))" in reseau
+    assert "rs-hors-terre" in reseau
+    contour = (WEB / "js" / "corse-contour.js").read_text(encoding="utf-8")
+    assert '"type":"FeatureCollection"' in contour
