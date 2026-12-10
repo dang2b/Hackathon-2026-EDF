@@ -209,3 +209,10 @@ def get_outage_events_from_db(source: str, db_path: Path) -> list[dict]:
         _events_cache.clear()
         _events_cache[key] = with_isolation(episodes, topology["stations"], topology["lines"])
     return _events_cache[key]
+
+
+def get_periods_from_db(db_path: Path) -> dict[str, tuple[str, str]]:
+    """{source: (premier horodatage, dernier horodatage)} : périodes couvertes par la base."""
+    require_database(db_path)
+    with closing(connect(db_path)) as conn:
+        return get_coverage(conn, db_path)

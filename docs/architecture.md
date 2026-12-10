@@ -57,6 +57,7 @@ Tout tourne sur la machine locale : aucun appel réseau au lancement ni pendant 
 | `GET /transits?t=` | Transit (MW) de chaque ligne à l'heure t, `{"timestamp", "transits": {ligne: MW}}`. Vide hors de 2025, seule année mesurée. |
 | `GET /capacities` | Capacités d'accueil des postes sources (open data EDF Corse, Licence Ouverte 2.0), par identifiant de poste. |
 | `GET /events?period=historical\|forecast` | Épisodes de coupure de la période (ligne, début, fin incluse, durée) et postes isolés à leur début : repères du curseur de l'année (`src/core/events.py`). |
+| `GET /dashboard?period=historical\|forecast` | Tableau de bord de la période (`src/core/dashboard.py`) : indicateurs, bilan mensuel, lignes et postes les plus exposés, lignes critiques, déficits de reprise N-2. Calculé une fois par période et gardé en mémoire jusqu'au prochain import. |
 | `GET /antenna` | Postes en antenne : charge des 52 semaines et limites de reprise N-2 hiver et été (`null` si absente de la source). |
 
 Erreurs : 422 pour une date invalide ou hors des périodes couvertes, ou une ligne inconnue dans `/n1` ; 404 pour une ligne inconnue dans `/constraints` ; 503 si la base est absente ou vide.

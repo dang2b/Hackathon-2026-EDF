@@ -7,6 +7,7 @@ from src.exports.word import build_word_report
 from src.config import load_config, load_display, load_station_names, resolve
 from src.naming import apply_station_names
 from src.core.backup import assess_backup
+from src.core.dashboard import build_dashboard
 from src.core.n1 import added_line, analyze_n1, compare_risks
 from src.core.open_data import load_station_capacities
 from src.core.project import parse_virtual_stations
@@ -17,6 +18,7 @@ from src.core.sqlite_state import (
     get_network_state_from_db,
     get_network_topology_from_db,
     get_outage_events_from_db,
+    get_periods_from_db,
     parse_timestamp,
 )
 
@@ -99,6 +101,29 @@ def outage_events(period: str = Query(..., description="« historical » (2025) 
     if period not in EVENT_SOURCES:
         raise HTTPException(status_code=422, detail="Période inconnue : historical ou forecast")
     return {"period": period, "events": get_outage_events_from_db(EVENT_SOURCES[period], DB_PATH)}
+
+
+_dashboard_cache: dict[tuple, dict] = {}
+
+
+@app.get("/dashboard")
+def dashboard(period: str = Query(..., description="« historical » (2025) ou « forecast » (2027)")):
+    """Tableau de bord de la période : coupures, postes isolés, lignes critiques, déficits de reprise."""
+    if period not in EVENT_SOURCES:
+        raise HTTPException(status_code=422, detail="Période inconnue : historical ou forecast")
+    source = EVENT_SOURCES[period]
+    key = (period, DB_PATH.stat().st_mtime_ns) if DB_PATH.exists() else None
+    if key not in _dashboard_cache:
+        events = get_outage_events_from_db(source, DB_PATH)
+        topology = get_network_topology_from_db(DB_PATH)
+        first, last = get_periods_from_db(DB_PATH)[source]
+        winter_months = load_config().get("analysis", {}).get("winter_months", [1, 2, 3, 10, 11, 12])
+        _dashboard_cache.clear()
+        _dashboard_cache[key] = build_dashboard(
+            events, topology["stations"], topology["lines"], parse_timestamp(first), parse_timestamp(last),
+            get_antenna_stations_from_db(DB_PATH), winter_months,
+        )
+    return {"period": period, **_dashboard_cache[key]}
 
 
 @app.get("/antenna")

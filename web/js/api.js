@@ -55,6 +55,8 @@ window.HTB = window.HTB || {};
     transits: (t) => (base ? get(`/transits?t=${q(t)}`).then((r) => r.transits) : Promise.resolve(demoTransits(t))),
     /** Épisodes de coupure d'une période (« historical » ou « forecast ») : repères du curseur temporel. */
     events: (period) => (base ? get(`/events?period=${q(period)}`).then((r) => r.events) : Promise.resolve(E.events(period))),
+    /** Tableau de bord d'une période : coupures, postes isolés, lignes critiques, déficits de reprise. */
+    dashboard: (period) => (base ? get(`/dashboard?period=${q(period)}`) : Promise.resolve(E.dashboard(period))),
     /** À appeler une fois au démarrage, avant antenna(). */
     loadAntenna: async () => { if (base) antennaCache = await get("/antenna"); },
     /** Capacités d'accueil des postes sources (open data EDF Corse). Mode démo : aucune. */

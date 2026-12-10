@@ -1,8 +1,8 @@
 // La coque de l'interface EDF Horizon : chargement de la configuration et du réseau, navigation entre
-// les pages (#/reseau, #/comparer, #/programme, #/methode), mode clair ou sombre.
+// les pages (#/reseau, #/comparer, #/programme, #/tableau, #/methode), mode clair ou sombre.
 (async function (HTB) {
   const { api } = HTB;
-  const PAGES = { reseau: "Réseau à l'instant", comparer: "Comparer deux états", programme: "Programme de travaux", methode: "Méthode & paramétrage" };
+  const PAGES = { reseau: "Réseau à l'instant", comparer: "Comparer deux états", programme: "Programme de travaux", tableau: "Tableau de bord", methode: "Méthode & paramétrage" };
   const page = document.getElementById("page");
 
   // Mode clair ou sombre, retenu d'une visite à l'autre.
@@ -30,7 +30,7 @@
   for (const [k, v] of Object.entries(config.line_states)) document.documentElement.style.setProperty(`--etat-${k.replace(/_/g, "-")}`, v.color);
   document.documentElement.style.setProperty("--poste", config.stations.color);
   document.documentElement.style.setProperty("--alerte-n1", config.n1.isolated_station.color);
-  // Chaque poste est nommé d'après sa commune (les identifiants PosteNN restent visibles dans le détail).
+  // Nom officiel de chaque poste, sinon sa commune (les identifiants PosteNN restent visibles dans le détail).
   HTB.NetworkMap.nameByCommune(network, HTB.COMMUNES);
   // Seul le mode démo est signalé (données fictives) ; en mode API, aucune pastille.
   const pastille = document.getElementById("mode-label");
