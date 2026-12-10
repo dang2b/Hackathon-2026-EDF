@@ -1,0 +1,498 @@
+// Page « Réseau à l'instant » : la carte à la date et l'heure choisies, les contraintes (postes isolés,
+// lignes critiques N-1), le détail d'un ouvrage, la simulation (consignation virtuelle), la météo du
+// réseau, les exports et la frise de risque.
+window.HTB = window.HTB || {};
+window.HTB.pages = window.HTB.pages || {};
+(function (HTB) {
+  const { api, time, esc } = HTB;
+  const RISQUES = { orage: "orage", vent_fort: "rafales ≥ 70 km/h", chaleur: "chaleur ≥ 28 °C" };
+
+  HTB.pages.reseau = function (root, ctx) {
+    const { config, network } = ctx;
+    // Nom affiché d'un poste : nom réel s'il est configuré (config/noms_postes.csv), sinon identifiant.
+    const nom = (id) => network.stations.find((s) => s.id === id)?.name || id;
+    // Les textes des contraintes citent les identifiants (Poste16, Poste16-Poste25_B) : on affiche les noms.
+    const lisible = (text) => String(text)
+      .replace(/(Poste\d+)-(Poste\d+)(?:_([A-Z]))?/g, (m, a, b, c) => `${nom(a)} — ${nom(b)}${c ? ` (${c})` : ""}`)
+      .replace(/\bposte (Poste\d+)/gi, (m, a) => `poste ${nom(a)}`)
+      .replace(/Poste\d+/g, (a) => nom(a));
+    const S = {
+      layers: new Set(config.layers.filter((l) => l.visible).map((l) => l.id).concat("meteo")),
+      selection: null, simulation: false, virtual: [], tab: "selection", vue: "ouvertes", meteoOn: false,
+      state: null, n1: null, transits: {}, meteo: null,
+    };
+    const ic = HTB.icon;
+    const DECOUPAGES = [["aucun", "Aucun"], ["communes", "Communes"], ["epci", "EPCI"]];
+    // La carte occupe toute la page ; la barre d'outils, les panneaux et la ligne du temps flottent dessus.
+    root.innerHTML = `
+      <div class="rs-page rs-scene" id="scene">
+        <section class="rs-carte rs-carte-fond" aria-label="Carte du réseau">
+          <div class="rs-zone" id="carte"></div>
+          <div class="rs-simulation" id="bandeau" hidden></div>
+          <div class="rs-couches-menu">
+            <button type="button" class="rs-bouton" id="couches" aria-expanded="false">${ic("layers", 16)}<span>Couches</span><em class="compte" id="nb-couches"></em></button>
+            <div class="rs-menu rs-menu-couches" id="menu-couches" hidden></div>
+          </div>
+          <div class="rs-legende-flottante" id="legende"><button type="button" class="rs-bouton" aria-expanded="false" aria-controls="legende-contenu" title="Afficher ou masquer la légende des couleurs">${ic("info", 16)}<span>Légende</span>${ic("chevron-up", 14, "chev")}</button></div>
+        </section>
+        <div class="rs-surcouche">
+          <div class="rs-outils-barre card" id="outils">
+            <div class="grp grp-temps"><span class="etq">Date et heure de l'état affiché</span><div id="temps"></div></div>
+            <div class="grp grp-recherche"><span class="etq">Recherche</span>
+              <div class="rs-recherche-carte" id="recherche">
+                ${ic("search", 16)}
+                <input type="search" id="recherche-texte" placeholder="Commune, EPCI, poste…" aria-label="Rechercher une commune, un EPCI ou un poste" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="recherche-liste">
+                <ul class="rs-recherche-liste" id="recherche-liste" role="listbox" hidden></ul>
+              </div>
+            </div>
+            <div class="grp"><span class="etq">Analyse</span>
+              <div class="rs-ligne-boutons">
+                <button type="button" class="rs-interrupteur etsi" id="simulation" aria-pressed="false" title="Ouvrir virtuellement des lignes en cliquant dessus, pour voir leurs impacts"><i></i> Simulation</button>
+                <button type="button" class="rs-bouton" id="ouvrir-meteo" aria-pressed="false" title="Météo du réseau : capacité dynamique et risques">${ic("cloud", 16)}<span>Météo</span></button>
+              </div></div>
+            <div class="grp grp-fin"><span class="etq">Comparer, exporter</span>
+              <div class="rs-ligne-boutons">
+                <button type="button" class="rs-bouton" id="comparer" title="Comparer cet état avec un autre instant">${ic("swap", 16)}<span>Comparer</span></button>
+                <div class="rs-exporter">
+                  <button type="button" class="rs-bouton" id="exporter" aria-expanded="false">${ic("download", 16)}<span>Exporter</span></button>
+                  <div class="rs-menu" id="menu-export" role="menu" hidden>
+                    <button role="menuitem" data-f="word"><b>Word</b><span>Document du jour : schéma, contraintes, sous-schémas</span></button>
+                    <button role="menuitem" data-f="pdf"><b>PDF</b><span>Schéma vectoriel, prêt à imprimer</span></button>
+                    <button role="menuitem" data-f="svg"><b>SVG</b><span>Schéma vectoriel modifiable</span></button>
+                    <button role="menuitem" data-f="png"><b>PNG</b><span>Image haute définition</span></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <aside class="rs-gauche" id="gauche">
+            <section class="card rs-etat">
+              <div class="rs-etat-tete"><span class="etq">État du réseau</span><span class="rs-etat-regime" id="regime"></span>
+                <button type="button" class="rs-replier" id="replier" aria-expanded="true" title="Replier ou déplier le panneau" aria-label="Replier ou déplier le panneau">${ic("chevron-up", 16)}</button></div>
+              <h2 id="instant"></h2>
+              <div class="rs-tuiles" id="kpis"></div>
+            </section>
+            <section class="card rs-liste-contraintes">
+              <div class="rs-impacts-onglets" role="tablist">
+                <button type="button" role="tab" data-vue="ouvertes">Lignes ouvertes <em class="compte" id="nb-ouvertes"></em></button>
+                <button type="button" role="tab" data-vue="n1">Risques N-1 <em class="compte" id="nb"></em></button>
+              </div>
+              <div id="contraintes"></div>
+            </section>
+          </aside>
+          <aside class="rs-panneau" id="droite" hidden>
+            <div class="rs-onglets" role="tablist">
+              <button role="tab" data-tab="selection">Sélection</button>
+              <button role="tab" data-tab="meteo">Météo <em class="actif" id="meteo-actif" hidden>●</em></button>
+              <button type="button" class="rs-fermer-panneau" id="fermer-droite" title="Fermer le panneau" aria-label="Fermer le panneau">${ic("x", 18)}</button>
+            </div>
+            <div class="rs-onglet" id="onglet"></div>
+          </aside>
+          <section class="card rs-frise-carte" id="bas" hidden><div class="rs-frise" id="frise"></div></section>
+        </div>
+      </div>`;
+    const $ = (s) => root.querySelector(s);
+
+    const map = new HTB.NetworkMap($("#carte"), { config, network, contour: HTB.CONTOUR, onSelect: choisir, onArea: (info) => { S.selection = { type: "area", ...info }; S.tab = "selection"; menuCouches(); draw(); }, onFullscreen: () => carteSeule() });
+
+    // Mise en page flottante : la place prise par les panneaux est donnée à la carte (cadrage, zooms) et aux
+    // éléments posés dessus (couches, zoom, légende, échelle), par des variables CSS.
+    const scene = $("#scene");
+    function placer() {
+      if (!scene.isConnected) return;
+      const R = scene.getBoundingClientRect(), box = (id) => { const e = $(id); return e && !e.hidden && e.offsetParent ? e.getBoundingClientRect() : null; };
+      const seule = scene.classList.contains("carte-seule"), etroit = R.width < 900;
+      const o = box("#outils"), g = box("#gauche"), d = box("#droite"), b = box("#bas");
+      const pad = {
+        top: !seule && o ? o.bottom - R.top + 8 : 12,
+        left: !seule && !etroit && g && !$("#gauche").classList.contains("replie") ? g.right - R.left + 8 : 12,
+        right: !seule && !etroit && d ? R.right - d.left + 8 : 12,
+        bottom: !seule && b ? R.bottom - b.top + 8 : 12,
+      };
+      for (const [k, v] of Object.entries(pad)) scene.style.setProperty(`--m-${k}`, `${Math.round(v)}px`);
+      map.setPadding(pad);
+    }
+    function carteSeule(force) {
+      const on = force ?? !scene.classList.contains("carte-seule");
+      scene.classList.toggle("carte-seule", on);
+      $("#carte .rs-zoom .plein")?.setAttribute("aria-pressed", String(on));
+      placer();
+    }
+    const ro = new ResizeObserver(placer);
+    ["#outils", "#gauche", "#droite", "#bas", "#scene"].forEach((id) => ro.observe($(id)));
+    $("#replier").onclick = () => {
+      const r = $("#gauche").classList.toggle("replie");
+      $("#replier").setAttribute("aria-expanded", String(!r));
+      $("#replier").innerHTML = ic(r ? "chevron-down" : "chevron-up", 16);
+      placer();
+    };
+    $("#fermer-droite").onclick = () => { if (S.selection?.type === "area") map.clearArea(); S.selection = null; S.tab = "selection"; draw(); };
+    $("#ouvrir-meteo").onclick = () => { if (S.tab === "meteo") { S.tab = "selection"; } else { S.meteoOn = true; S.tab = "meteo"; } draw(); };
+    const bar = HTB.timeBar($("#temps"), { t: ctx.t, keys: true, onChange: (t) => { ctx.t = t; refresh(); } });
+    const onZoomKey = (e) => {
+      if (e.target.closest?.("input,select,textarea") || !root.isConnected) return;
+      if (e.key === "+" || e.key === "=") map.zoom(1.4);
+      if (e.key === "-") map.zoom(1 / 1.4);
+      if (e.key === "0") map.fit();
+      if (e.key === "Escape") { S.selection = null; draw(); }
+      if (e.key === "f" || e.key === "F") carteSeule();
+    };
+    document.addEventListener("keydown", onZoomKey);
+
+    // Couches, légende, exports
+    // Couches : fond de carte, découpage administratif, éléments du réseau.
+    const B = HTB.NetworkMap.BASEMAPS;
+    const menuCouches = () => {
+      const all = [...config.layers, { id: "meteo", label: "Risques météo" }];
+      $("#menu-couches").innerHTML = `<p class="rs-menu-titre">Couches</p>
+        ${all.map((l) => `<label class="rs-bascule"><span>${esc(l.label)}</span><input type="checkbox" value="${l.id}" ${S.layers.has(l.id) ? "checked" : ""}><i aria-hidden="true"></i></label>`).join("")}
+        <p class="rs-menu-titre">Découpage administratif</p>
+        <div class="rs-fonds trois" role="group" aria-label="Découpage administratif">${DECOUPAGES.map(([id, l]) => `<button type="button" data-decoupage="${id}" aria-pressed="${map.decoupage === id}">${l}</button>`).join("")}</div>
+        <p class="rs-menu-titre">Fond de carte</p>
+        <div class="rs-fonds" role="group" aria-label="Fond de carte">${Object.entries(B).map(([id, b]) => `<button type="button" data-fond="${id}" aria-pressed="${map.basemap === id}" title="${esc(b.detail)}${b.url ? " (en ligne)" : ""}">${esc(b.label)}</button>`).join("")}</div>
+        <p class="rs-menu-note">« Plan » fonctionne sans internet ; les autres fonds se chargent en ligne.</p>`;
+      $("#nb-couches").textContent = all.filter((l) => S.layers.has(l.id)).length;
+    };
+    const setFond = (id) => { map.setBasemap(id); map.draw(); map.drawAreas(); menuCouches(); };
+    $("#menu-couches").onclick = (e) => {
+      const f = e.target.closest("[data-fond]")?.dataset.fond, d = e.target.closest("[data-decoupage]")?.dataset.decoupage;
+      if (f) setFond(f);
+      if (d) setDecoupage(d);
+    };
+    const setDecoupage = (v) => {
+      map.setDecoupage(v);
+      if (v === "aucun" && S.selection?.type === "area") { map.clearArea(); S.selection = null; }
+      menuCouches(); draw();
+    };
+    menuCouches();
+    $("#couches").onclick = () => { const m = $("#menu-couches"); m.hidden = !m.hidden; $("#couches").setAttribute("aria-expanded", String(!m.hidden)); };
+    $("#menu-couches").onchange = (e) => {
+      const t = e.target;
+      t.checked ? S.layers.add(t.value) : S.layers.delete(t.value);
+      menuCouches();
+      draw();
+      if (t.value === "risk_timeline") frise();
+    };
+
+    // Recherche d'une commune, d'un EPCI ou d'un poste : liste au fil de la frappe, ↑ ↓ Entrée, Échap.
+    const rIn = $("#recherche-texte"), rList = $("#recherche-liste");
+    let rHits = [], rIdx = -1;
+    const KIND = { commune: "Commune", epci: "EPCI", station: "Poste" };
+    const rRender = () => {
+      rList.hidden = !rHits.length && !rIn.value.trim();
+      rIn.setAttribute("aria-expanded", String(!rList.hidden));
+      rList.innerHTML = rHits.length ? rHits.map((h, i) => `<li role="option" data-i="${i}" aria-selected="${i === rIdx}"><span class="k ${h.kind}">${KIND[h.kind]}</span><b>${esc(h.nom)}</b><small>${esc(h.sub)}</small></li>`).join("")
+        : `<li class="vide">Aucun résultat pour « ${esc(rIn.value)} »</li>`;
+    };
+    const rChoose = (h) => {
+      if (!h) return;
+      rIn.value = h.nom; rHits = []; rList.hidden = true; rIn.setAttribute("aria-expanded", "false");
+      if (h.kind === "station") { map.showStation(h.code); choisir({ type: "station", id: h.code }); }
+      else { map.showArea(h.kind, h.code); menuCouches(); }
+    };
+    rIn.addEventListener("input", () => { rHits = map.search(rIn.value); rIdx = rHits.length ? 0 : -1; rRender(); });
+    rIn.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); rIdx = Math.min(rHits.length - 1, rIdx + 1); rRender(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); rIdx = Math.max(0, rIdx - 1); rRender(); }
+      else if (e.key === "Enter") { e.preventDefault(); rChoose(rHits[rIdx]); }
+      else if (e.key === "Escape") { rHits = []; rList.hidden = true; rIn.blur(); }
+    });
+    rList.addEventListener("mousedown", (e) => { const li = e.target.closest("li[data-i]"); if (li) { e.preventDefault(); rChoose(rHits[+li.dataset.i]); } });
+    rIn.addEventListener("blur", () => setTimeout(() => { rList.hidden = true; }, 120));
+    L.DomEvent.disableClickPropagation($("#recherche"));
+    L.DomEvent.disableScrollPropagation($("#recherche"));
+
+    // Légende repliée par défaut, en bas à gauche de la carte ; le choix de l'utilisateur est retenu.
+    const legende = (open) => {
+      const box = $("#legende"), btn = box.querySelector("button");
+      box.classList.toggle("ouverte", open);
+      btn.setAttribute("aria-expanded", String(open));
+      try { localStorage.setItem("htb-legende", open ? "ouverte" : "fermee"); } catch { /* stockage indisponible */ }
+      box.querySelector(".rs-legende")?.remove();
+      if (open) box.insertAdjacentHTML("beforeend", HTB.legendHtml(config, [`<span><svg width="20" height="20" viewBox="-10 -10 20 20"><circle r="8" fill="#FFF3C4" stroke="#E8A000" stroke-width="1.5"/><path d="M1.5,-5 L-3,1 L0,1 L-1.5,5 L3,-1 L0,-1 Z" fill="#B7791F"/></svg>Orage / vent fort (météo)</span>`]));
+      if (open) box.querySelector(".rs-legende").id = "legende-contenu";
+    };
+    $("#legende button").onclick = () => legende(!$("#legende").classList.contains("ouverte"));
+    let legendeOuverte = false;
+    try { legendeOuverte = localStorage.getItem("htb-legende") === "ouverte"; } catch { /* stockage indisponible */ }
+    legende(legendeOuverte);
+    $("#comparer").onclick = () => { location.hash = "#/comparer"; };
+    root.querySelectorAll(".rs-impacts-onglets button").forEach((b) => (b.onclick = () => { S.vue = b.dataset.vue; draw(); }));
+    $("#exporter").onclick = () => { $("#menu-export").hidden = !$("#menu-export").hidden; };
+    $("#menu-export").onclick = async (e) => {
+      const f = e.target.closest("button")?.dataset.f;
+      if (!f) return;
+      $("#menu-export").hidden = true;
+      $("#exporter span").textContent = `Export ${f.toUpperCase()}…`;
+      try {
+        if (f === "svg") HTB.exports.svg(map, ctx.t);
+        if (f === "png") await HTB.exports.png(map, ctx.t);
+        if (f === "pdf") HTB.exports.pdf(map, ctx.t);
+        if (f === "word") {
+          const open = S.state.lines.filter((l) => l.state !== "energized");
+          const pairs = await Promise.all(open.map(async (l) => [l.id, (await api.constraints(l.id)).constraints || []]));
+          await HTB.exports.word({ map, t: ctx.t, state: S.state, config, n1: S.n1, meteo: S.meteoOn ? S.meteo : null, constraintsByLine: Object.fromEntries(pairs), virtual: S.virtual });
+        }
+      } catch (err) { alert(`Export impossible : ${err.message}`); }
+      $("#exporter span").textContent = "Exporter";
+    };
+
+    // Simulation (consignation virtuelle)
+    $("#simulation").onclick = () => {
+      S.simulation = !S.simulation;
+      S.virtual = [];
+      $("#simulation").classList.toggle("on", S.simulation);
+      $("#simulation").setAttribute("aria-pressed", String(S.simulation));
+      refresh();
+    };
+    const basculer = (id) => { S.virtual = S.virtual.includes(id) ? S.virtual.filter((x) => x !== id) : [...S.virtual, id]; refresh(); };
+
+    // Onglets
+    root.querySelectorAll(".rs-onglets button[data-tab]").forEach((b) => (b.onclick = () => {
+      if (b.dataset.tab === "meteo") S.meteoOn = true;
+      S.tab = b.dataset.tab;
+      draw();
+    }));
+
+    function choisir(sel, depuisListe = false) {
+      if (S.selection?.type === "area" && sel?.type !== "area") map.clearArea();
+      if (!depuisListe && sel?.type === "line" && S.simulation && lineState(sel.id) !== "out_of_service") basculer(sel.id);
+      S.selection = sel;
+      if (sel) S.tab = "selection";
+      draw();
+    }
+    const lineState = (id) => (S.virtual.includes(id) ? "virtual_outage" : S.state?.lines.find((l) => (l.id || l.line_id) === id)?.state || "unknown");
+
+    // Numéro de la dernière demande : une réponse arrivée après une demande plus récente
+    // (autre date, ou simulation modifiée) est ignorée, pour ne jamais afficher un état périmé.
+    let refreshSeq = 0;
+    async function refresh() {
+      const seq = ++refreshSeq;
+      const t = ctx.t;
+      const [state, n1, transits] = await Promise.all([
+        api.state(t), api.n1(t, S.virtual), t < "2026" ? api.transits(t).catch(() => ({})) : Promise.resolve({}),
+      ]);
+      if (seq !== refreshSeq || t !== ctx.t) return;
+      Object.assign(S, { state, n1, transits, meteo: api.meteo(t) });
+      draw();
+      frise();
+    }
+
+    function draw() {
+      if (!S.state) return;
+      const meteoOn = S.meteoOn && S.meteo?.available;
+      map.update({ state: S.state, layers: S.layers, n1: S.n1, virtual: S.virtual, selection: S.selection, transits: S.transits, meteo: meteoOn ? S.meteo : null });
+      const open = S.state.lines.filter((l) => l.state === "out_of_service").length + S.virtual.length;
+      const degraded = S.state.lines.filter((l) => l.state === "degraded").length;
+      const iso = S.n1.isolated_stations.length, crit = S.n1.risks.length, nb = iso + crit;
+      const pl = (n, w) => `${w}${n > 1 ? "s" : ""}`;
+      const total = S.state.lines.length || network.lines.length;
+      $("#kpis").innerHTML = `<div class="tuile"><span>${pl(open, "Ligne")} ${pl(open, "coupée")}</span><b>${open}</b><small>sur ${total} lignes</small></div>
+        <div class="tuile"><span>État spécial</span><b>${degraded}</b><small>${pl(degraded, "ligne")} ${pl(degraded, "dégradée")}</small></div>
+        <div class="tuile ${iso ? "alerte" : ""}"><span>${pl(iso, "Poste")} ${pl(iso, "isolé")}</span><b>${iso}</b><small>hors réseau principal</small></div>
+        <div class="tuile ${crit ? "attention" : ""}"><span>${pl(crit, "Ligne")} ${pl(crit, "critique")}</span><b>${crit}</b><small>analyse N-1</small></div>`;
+      $("#instant").textContent = time.label(ctx.t);
+      $("#regime").textContent = S.state.source === "historical" ? "Historique" : "Prévisionnel";
+      $("#regime").className = `rs-etat-regime ${S.state.source === "historical" ? "hist" : "prev"}`;
+      $("#bandeau").hidden = !S.simulation;
+      $("#bandeau").innerHTML = `<b>Simulation</b>${S.virtual.length ? `${S.virtual.map((id) => esc(map.lineLabel(network.lines.find((l) => l.id === id) || { from: id, to: "" }))).join(", ")} ${pl(S.virtual.length, "ouverte")} <button id="tout">Tout refermer</button>` : "cliquez sur une ligne pour l'ouvrir"}`;
+      $("#tout")?.addEventListener("click", () => { S.virtual = []; refresh(); });
+      $("#nb").textContent = nb || "";
+      $("#nb").hidden = !nb;
+      $("#meteo-actif").hidden = !S.meteoOn;
+      root.querySelectorAll(".rs-onglets button[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === S.tab)));
+      const ouvert = !!S.selection || S.tab === "meteo";
+      if ($("#droite").hidden === ouvert) { $("#droite").hidden = !ouvert; placer(); }
+      $("#ouvrir-meteo").setAttribute("aria-pressed", String(S.tab === "meteo"));
+      $("#ouvrir-meteo").classList.toggle("on", S.meteoOn);
+      $("#nb-ouvertes").textContent = lignesOuvertes().length || "";
+      root.querySelectorAll(".rs-impacts-onglets button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.vue === S.vue)));
+      (S.vue === "n1" ? contraintes : ouvertes)($("#contraintes"));
+      ({ selection, meteo }[S.tab] || selection)($("#onglet"));
+    }
+
+    // Lignes qui ne sont pas « sous tension » à l'instant affiché (consignées, en état spécial, ouvertes en
+    // simulation), avec leurs contraintes : c'est l'impact demandé par l'énoncé, affiché sans avoir à cliquer.
+    const ctrCache = new Map();
+    const contraintesDe = (id) => { if (!ctrCache.has(id)) ctrCache.set(id, api.constraints(id).then((r) => r.constraints || [], () => [])); return ctrCache.get(id); };
+    function lignesOuvertes() {
+      const out = S.state.lines.filter((l) => l.state !== "energized").map((l) => ({ id: l.id || l.line_id, state: l.state, rec: l }));
+      for (const id of S.virtual) if (!out.some((o) => o.id === id)) out.push({ id, state: "virtual_outage", rec: {} }); else out.find((o) => o.id === id).state = "virtual_outage";
+      return out;
+    }
+    let ouvertesSeq = 0;
+    async function ouvertes(el) {
+      const seq = ++ouvertesSeq, list = lignesOuvertes();
+      if (!list.length) { el.innerHTML = `<div class="rs-vide ok">${ic("check", 26)}<b>Toutes les lignes sont sous tension</b><small>Aucune consignation ni état spécial à cet instant.</small></div>`; return; }
+      const trait = (st) => `<svg width="26" height="8" aria-hidden="true"><line x1="1" y1="4" x2="25" y2="4" stroke="${st.color}" stroke-width="3.5" ${st.dash ? `stroke-dasharray="${st.dash}"` : ""}/></svg>`;
+      const bloc = (o, ctr) => {
+        const l = network.lines.find((x) => x.id === o.id), st = config.line_states[o.state] || config.line_states.unknown;
+        const actif = S.selection?.type === "line" && S.selection.id === o.id;
+        return `<li class="rs-ouverte${actif ? " actif" : ""}" data-line="${esc(o.id)}" tabindex="0">
+          <div class="rs-ouverte-tete"><b>${esc(l ? map.lineLabel(l) : o.id)}</b><span class="rs-ouverte-etat">${trait(st)}${esc(st.label)}</span></div>
+          ${o.rec.start ? `<p class="rs-ouverte-periode">${esc(time.short(o.rec.start))} → ${o.rec.end ? esc(time.short(o.rec.end)) : "—"}${o.rec.record_id ? ` · ${esc(o.rec.record_id)}` : ""}</p>` : ""}
+          ${ctr == null ? `<p class="note">Chargement des contraintes…</p>` : ctr.length ? `<ol class="rs-ouverte-ctr">${ctr.map((c) => `<li>${esc(lisible(c.text))}</li>`).join("")}</ol>` : `<p class="note">Aucune contrainte enregistrée pour cette ligne.</p>`}</li>`;
+      };
+      const render = (ctrs) => {
+        el.innerHTML = `<ul class="rs-ouvertes">${list.map((o, i) => bloc(o, ctrs ? ctrs[i] : null)).join("")}</ul>`;
+        el.querySelectorAll(".rs-ouverte").forEach((li) => {
+          li.onclick = () => { map.focusLine(li.dataset.line); choisir({ type: "line", id: li.dataset.line }, true); };
+          li.onkeydown = (e) => { if (e.key === "Enter") li.click(); };
+        });
+      };
+      render(null);
+      const ctrs = await Promise.all(list.map((o) => contraintesDe(o.id)));
+      if (seq === ouvertesSeq && el.isConnected && S.vue === "ouvertes") render(ctrs);
+    }
+
+    function contraintes(el) {
+      const iso = S.n1.isolated_stations, risks = S.n1.risks;
+      if (!iso.length && !risks.length) { el.innerHTML = `<div class="rs-vide ok">${ic("check", 26)}<b>Aucune contrainte</b><small>Aucun poste isolé, aucune ligne critique.</small></div>`; return; }
+      el.innerHTML = `<ul class="rs-contraintes">
+        ${iso.map((s) => `<li class="poste_isole" data-station="${esc(s)}" tabindex="0">${ic("isolated", 17)}<span><b>${esc(nom(s))}</b><small>Poste isolé du réseau principal</small></span></li>`).join("")}
+        ${risks.map((r) => `<li class="charge_elevee" data-line="${esc(r.line_id)}" tabindex="0">${ic("warning", 17)}<span><b>${esc(map.lineLabel(network.lines.find((l) => l.id === r.line_id) || { from: r.line_id, to: "" }))}</b><small>Critique : sa perte isolerait ${r.isolated_stations.map(nom).map(esc).join(", ")}</small></span></li>`).join("")}</ul>`;
+      el.querySelectorAll("li").forEach((li) => (li.onkeydown = (e) => { if (e.key === "Enter") li.click(); }));
+      el.querySelectorAll("li").forEach((li) => (li.onclick = () => choisir(li.dataset.line ? { type: "line", id: li.dataset.line } : { type: "station", id: li.dataset.station })));
+    }
+
+    async function selection(el) {
+      const sel = S.selection;
+      if (!sel) { el.innerHTML = `<div class="rs-vide">Aucun ouvrage sélectionné</div>`; return; }
+      const ctxSub = { network, state: S.state, config, virtual: S.virtual, transits: S.transits };
+      if (sel.type === "area") { el.innerHTML = zoneHtml(sel); bindZone(el, sel); return; }
+      if (sel.type === "station") {
+        const ant = HTB.antennaInfo(sel.id, ctx.t);
+        const isolated = S.n1.isolated_stations.includes(sel.id);
+        el.innerHTML = `<div class="rs-detail"><span class="rs-kicker">Poste${nom(sel.id) !== sel.id ? ` · ${esc(sel.id)}` : ""}</span><h3>${esc(nom(sel.id))}</h3>
+          ${isolated ? `<span class="rs-badge" style="background:${config.n1.isolated_station.color}">Isolé — plus relié au réseau principal</span>` : ""}
+          ${(() => { const c = map.communeOf(sel.id); return c ? `<p class="rs-commune-poste">Commune : <button class="rs-lien" data-commune="${esc(c.code)}">${esc(c.nom)}</button>${map.areas ? ` · ${esc(map.areas.epciName.get(map.areas.byCode.get(c.code).properties.epci) || "")}` : ""}</p>` : ""; })()}
+          ${ant && ant.load != null ? `<dl><dt>Charge (semaine)</dt><dd>${ant.load.toLocaleString("fr-FR")} ${esc(config.units.power)}</dd><dt>Reprise N-2</dt><dd>${ant.limit ?? "—"} ${esc(config.units.power)} (${ant.season})</dd></dl>
+            ${ant.limit != null && ant.load > ant.limit ? `<p class="rs-alerte-texte">Déficit de reprise : ${(ant.load - ant.limit).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ${esc(config.units.power)}</p>` : ""}` : ""}
+          ${capaciteHtml(api.capacity(sel.id))}
+          ${HTB.substationSvg(sel.id, ctxSub)}</div>`;
+        el.querySelector("[data-commune]")?.addEventListener("click", (e) => map.showArea("commune", e.currentTarget.dataset.commune));
+        return;
+      }
+      const l = network.lines.find((x) => x.id === sel.id);
+      const rec = S.state.lines.find((x) => (x.id || x.line_id) === sel.id) || {};
+      const key = lineState(sel.id), st = config.line_states[key];
+      const risk = S.n1.risks.find((r) => r.line_id === sel.id);
+      const m = S.meteoOn && S.meteo?.available ? S.meteo.lines.find((x) => x.line_id === sel.id) : null;
+      const tr = S.transits[sel.id];
+      el.innerHTML = `<div class="rs-detail"><span class="rs-kicker">Ligne</span><h3>${esc(nom(l.from))} — ${esc(nom(l.to))}</h3>
+        <span class="rs-badge" style="background:${st.color}">${esc(st.label)}</span>
+        ${rec.start ? `<p><b>Période :</b> ${esc(time.label(rec.start))} → ${rec.end ? esc(time.label(rec.end)) : "—"}</p>` : ""}
+        ${rec.record_id ? `<p><b>Référence :</b> ${esc(rec.record_id)}</p>` : ""}
+        ${rec.note ? `<p><b>Annotation :</b> ${esc(rec.note)}</p>` : ""}
+        <dl><dt>Ligne</dt><dd>${esc(l.name || l.id)}</dd><dt>Circuit</dt><dd>${esc(l.circuit || "unique")}</dd>
+        <dt>Transit</dt><dd>${tr != null ? `${tr.toLocaleString("fr-FR")} ${esc(config.units.power)}${api.mode === "api" ? "" : " (moyenne)"}` : "—"}</dd></dl>
+        ${m ? `<p class="rs-meteo-ligne"><b>Météo</b> ${m.temperature} °C, vent ${m.wind} km/h (rafales ${m.gust})${m.storm ? ", orage" : ""} — capacité dynamique <b>×${m.factor.toLocaleString("fr-FR")}</b></p>` : ""}
+        ${risk ? `<p class="rs-alerte-texte"><b>Ligne critique (N-1)</b> : sa perte isolerait ${risk.isolated_stations.map(nom).map(esc).join(", ")}</p>` : ""}
+        ${key !== "out_of_service" ? `<button class="${S.virtual.includes(sel.id) ? "primaire" : "ghost"}" id="simuler">${S.virtual.includes(sel.id) ? "Refermer la ligne (simulation)" : "Simuler son ouverture"}</button>` : ""}
+        <h4 class="rs-sous">Contraintes</h4><div id="ctr" class="note">Chargement…</div>
+        <h4 class="rs-sous">Sous-schémas des postes</h4>
+        <div class="rs-unifilaire-cadre">${HTB.substationSvg(l.from, ctxSub)}</div>
+        <div class="rs-unifilaire-cadre">${HTB.substationSvg(l.to, ctxSub)}</div></div>`;
+      el.querySelector("#simuler")?.addEventListener("click", () => {
+        if (!S.simulation) { S.simulation = true; $("#simulation").classList.add("on"); $("#simulation").setAttribute("aria-pressed", "true"); }
+        basculer(sel.id);
+      });
+      // Zone prise avant l'attente : si une autre ligne est sélectionnée entre-temps, elle n'est plus
+      // dans la page et les contraintes de l'ancienne ligne ne s'affichent pas sous la nouvelle.
+      const box = el.querySelector("#ctr");
+      const r = await api.constraints(sel.id);
+      if (box?.isConnected) box.outerHTML = (r.constraints || []).length ? `<ol class="rs-liste-ctr">${r.constraints.map((c) => `<li>${esc(lisible(c.text))}</li>`).join("")}</ol>` : `<p class="note">Aucune contrainte enregistrée.</p>`;
+    }
+
+    // Capacité d'accueil du poste source (open data EDF Corse), si le poste y figure.
+    function capaciteHtml(c) {
+      if (!c) return "";
+      const mw = (v) => (v == null ? "—" : `${v.toLocaleString("fr-FR")} ${esc(config.units.power)}`);
+      return `<h4 class="rs-sous">Capacité d'accueil</h4>
+        <dl><dt>Injection sur le réseau HTB</dt><dd>${esc(c.injection_htb || "—")}</dd>
+        <dt>Capacité de transformation</dt><dd>${mw(c.capacite_transformation_mw)}</dd>
+        <dt>File d'attente HTA</dt><dd>${mw(c.file_attente_hta_mw)}</dd>
+        <dt>Réservée S3REnR</dt><dd>${mw(c.capacite_reservee_mw)}</dd></dl>
+        <p class="note">Open data EDF Corse, mise à jour du ${esc(c.date_mise_a_jour)} (Licence Ouverte 2.0)</p>`;
+    }
+
+    // Fiche d'une commune ou d'un EPCI : population, postes situés dans la zone et leur état, lignes concernées.
+    function zoneHtml(z) {
+      const iso = new Set(S.n1.isolated_stations);
+      const crit = new Set(S.n1.risks.map((r) => r.line_id));
+      const ids = new Set(z.stations);
+      const lignes = network.lines.filter((l) => ids.has(l.from) || ids.has(l.to));
+      const etat = (id) => (S.virtual.includes(id) ? "virtual_outage" : S.state.lines.find((x) => (x.id || x.line_id) === id)?.state || "unknown");
+      const nbIso = z.stations.filter((s) => iso.has(s)).length;
+      return `<div class="rs-detail"><span class="rs-kicker">${z.kind === "epci" ? "Intercommunalité (EPCI)" : `Commune · ${esc(z.code)}`}</span><h3>${esc(z.nom)}</h3>
+        ${nbIso ? `<span class="rs-badge" style="background:${config.n1.isolated_station.color}">${nbIso} poste${nbIso > 1 ? "s" : ""} isolé${nbIso > 1 ? "s" : ""} dans la zone</span>` : ""}
+        <dl>${z.epci ? `<dt>EPCI</dt><dd><button class="rs-lien" data-epci="${esc(z.epci.code)}">${esc(z.epci.nom)}</button></dd>` : `<dt>Communes</dt><dd>${z.communes}</dd>`}
+        <dt>Population</dt><dd>${z.population != null ? z.population.toLocaleString("fr-FR") + " hab." : "—"}</dd>
+        <dt>Postes HTB</dt><dd>${z.stations.length}</dd><dt>Lignes raccordées</dt><dd>${lignes.length}</dd></dl>
+        <h4 class="rs-sous">Postes de la zone</h4>
+        ${z.stations.length ? `<ul class="rs-zone-postes">${z.stations.map((s) => `<li><button data-station="${esc(s)}"><i class="${iso.has(s) ? "iso" : ""}"></i>${esc(nom(s))}<small>${iso.has(s) ? "isolé" : "alimenté"}</small></button></li>`).join("")}</ul>` : `<p class="note">Aucun poste HTB dans ${z.kind === "epci" ? "cet EPCI" : "cette commune"}.</p>`}
+        ${lignes.length ? `<h4 class="rs-sous">Lignes raccordées</h4><ul class="rs-zone-lignes">${lignes.map((l) => { const st = config.line_states[etat(l.id)] || config.line_states.unknown; return `<li><button data-line="${esc(l.id)}"><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" stroke="${st.color}" stroke-width="3" ${st.dash ? `stroke-dasharray="${st.dash}"` : ""}/></svg>${esc(nom(l.from))} — ${esc(nom(l.to))}<small>${esc(st.label)}${crit.has(l.id) ? " · critique N-1" : ""}</small></button></li>`; }).join("")}</ul>` : ""}
+        <p class="note">${esc(HTB.COMMUNES.source)}</p></div>`;
+    }
+    function bindZone(el, z) {
+      el.querySelector("[data-epci]")?.addEventListener("click", (e) => map.showArea("epci", e.currentTarget.dataset.epci));
+      el.querySelectorAll("[data-station]").forEach((b) => (b.onclick = () => { map.showStation(b.dataset.station); choisir({ type: "station", id: b.dataset.station }); }));
+      el.querySelectorAll("[data-line]").forEach((b) => (b.onclick = () => { map.focusLine(b.dataset.line); choisir({ type: "line", id: b.dataset.line }); }));
+    }
+
+    function meteo(el) {
+      const m = S.meteo;
+      if (!S.meteoOn) { el.innerHTML = `<div class="rs-vide">Météo du réseau désactivée <button class="rs-bouton" id="activer">Activer</button></div>`; el.querySelector("#activer").onclick = () => { S.meteoOn = true; draw(); }; return; }
+      if (!m?.available) { el.innerHTML = `<label class="rs-appliquer"><input type="checkbox" checked id="off"> Appliquer la météo à la carte</label><div class="rs-vide">${esc(m?.message || "Météo indisponible")}</div>`; el.querySelector("#off").onchange = () => { S.meteoOn = false; S.tab = "selection"; draw(); }; return; }
+      const avg = m.lines.reduce((s, x) => s + x.factor, 0) / m.lines.length;
+      const temp = m.lines.reduce((s, x) => s + (x.temperature ?? 0), 0) / m.lines.length;
+      const min = m.lines.reduce((a, x) => (x.factor < a.factor ? x : a));
+      const exposed = m.lines.filter((x) => x.risks.length);
+      const ecart = Math.round((avg - 1) * 100);
+      const jour = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: "UTC" });
+      el.innerHTML = `<label class="rs-appliquer"><input type="checkbox" checked id="off"> Appliquer la météo à la carte</label>
+        <div class="rs-meteo">
+          <div class="rs-meteo-chiffres"><div><b>${Math.round(temp)} °C</b><span>air moyen sur les lignes</span></div>
+          <div class="${ecart < 0 ? "alerte" : "bon"}"><b>${ecart >= 0 ? "+" : ""}${ecart} %</b><span>capacité dynamique moyenne</span></div></div>
+          <p class="rs-ligne-info"><span>Ligne la moins favorisée</span><b>${esc(min.line_id.replace(/Poste/g, "P"))} · ×${min.factor.toLocaleString("fr-FR")}</b></p>
+          ${exposed.length ? `<ul class="rs-contraintes">${exposed.map((x) => `<li class="meteo" data-line="${esc(x.line_id)}"><i>${x.risks.includes("orage") ? "⚡" : "≋"}</i>${esc(x.line_id)} — ${x.risks.map((r) => RISQUES[r]).join(", ")}</li>`).join("")}</ul>` : `<div class="rs-vide ok">✓ Aucune ligne exposée</div>`}
+          <p class="rs-sous">Jours suivants</p>
+          <div class="rs-meteo-jours">${m.next.map((d) => `<div title="${d.storm} ligne(s) sous orage, ${d.wind} en rafales"><span class="j">${jour(d.day)}</span><span class="r ${d.storm ? "orage" : d.wind ? "vent" : ""}">${d.storm ? "⚡ " + d.storm : d.wind ? "≋ " + d.wind : "—"}</span><span class="f">×${d.factor.toLocaleString("fr-FR")}</span></div>`).join("")}</div>
+          <p class="rs-src">${esc(m.source)}</p></div>`;
+      el.querySelector("#off").onchange = () => { S.meteoOn = false; S.tab = "selection"; draw(); };
+      el.querySelectorAll("li[data-line]").forEach((li) => (li.onclick = () => choisir({ type: "line", id: li.dataset.line })));
+    }
+
+    // Frise de risque : une barre par jour (lignes ouvertes), rouge si un poste est isolé ; conflits en violet.
+    let friseCache = {};
+    function frise() {
+      // Couche « Frise de risque » (config/config.yaml, display.layers) : masquée, rien à calculer.
+      const bas = $("#bas"), on = S.layers.has("risk_timeline");
+      if (bas.hidden === on) { bas.hidden = !on; placer(); }
+      if (!on) return;
+      const period = ctx.t < "2026" ? "historical" : "forecast";
+      const pts = (friseCache[period] ||= api.frise(period));
+      const conflits = period === "forecast" ? api.conflicts() : [];
+      const [a, b] = api.periods()[period], ms0 = time.toMs(a), ms1 = time.toMs(b), Wd = 1000, H = 54;
+      const x = (t) => ((time.toMs(t) - ms0) / (ms1 - ms0)) * Wd;
+      const max = Math.max(4, ...pts.map((p) => p.open)), bw = Wd / pts.length;
+      $("#frise").innerHTML = `<div class="rs-frise-tete"><b>Frise de risque</b><span>lignes ouvertes par jour · <i class="k-r"></i> jour avec poste isolé${conflits.length ? ` · <i class="k-c"></i> conflit de travaux` : ""}</span><span class="rs-frise-info" id="frise-info"></span></div>
+        <svg viewBox="0 0 ${Wd} ${H}" preserveAspectRatio="none">
+          <rect x="0" y="0" width="${Wd}" height="${H}" fill="${period === "historical" ? "#F3F5FA" : "#FFF6F1"}"/>
+          ${conflits.map((c) => `<rect x="${x(c.start)}" y="0" width="${Math.max(2, x(c.end) - x(c.start))}" height="${H}" fill="#7A4FC8" opacity=".16"/>`).join("")}
+          ${pts.map((p, i) => { const h = (p.open / max) * (H - 14); return `<rect x="${i * bw}" y="${H - 4 - h}" width="${Math.max(1, bw - 0.6)}" height="${h}" fill="${p.isolated ? "#D92D20" : "#9DB6E4"}"/>`; }).join("")}
+          <line x1="${x(ctx.t)}" x2="${x(ctx.t)}" y1="0" y2="${H}" stroke="#FE5815" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <div class="rs-frise-axe"><span>${esc(time.short(a))}</span><span class="bascule" style="left:50%">${period === "historical" ? "historique 2025" : "prévisionnel 2027"}</span><span>${esc(time.short(b))}</span></div>`;
+      const svg = $("#frise svg");
+      const at = (e) => { const r = svg.getBoundingClientRect(); return Math.min(pts.length - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * pts.length))); };
+      svg.onclick = (e) => { const p = pts[at(e)]; ctx.t = p.t; bar.set(p.t); refresh(); };
+      svg.onmousemove = (e) => { const p = pts[at(e)]; $("#frise-info").textContent = `${time.short(p.t).replace(/ \d+h$/, "")} — ${p.open} ouverte(s)${p.isolated ? `, ${p.isolated} poste(s) isolé(s)` : ""}`; };
+      svg.onmouseleave = () => { $("#frise-info").textContent = ""; };
+    }
+
+    refresh();
+    placer();
+    return () => { bar.destroy(); ro.disconnect(); document.removeEventListener("keydown", onZoomKey); };
+  };
+})(window.HTB);

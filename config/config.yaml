@@ -1,0 +1,131 @@
+# Paramétrage du prototype. Chemins relatifs à la racine du dépôt.
+
+paths:
+  # Classeur de référence fourni (jamais committé).
+  raw_workbook: data/raw/reseau_et_contraintes_reference.xlsx
+  # Jeu de démonstration anonymisé (committé).
+  demo_dir: data/demo
+  # Base SQLite créée par create_db.py et remplie par import_data.py (non committée).
+  database: data/htb.db
+  # Noms réels des postes (autorisés par EDF), affichés à la place des identifiants PosteNN.
+  # Un poste absent du fichier garde son identifiant. Modifiable sans toucher au code.
+  station_names: config/noms_postes.csv
+  # Open data EDF Corse (copie locale, rafraîchie par scripts/fetch_open_data.py) :
+  # capacités d'accueil des postes sources, Licence Ouverte 2.0.
+  open_data_capacities: data/open_data/capacites_accueil_corse.csv
+
+# --- Analyse ----------------------------------------------------------------
+analysis:
+  # Mois (1 à 12) où s'applique la limite de reprise N-2 d'hiver ; les autres, celle d'été.
+  # Même règle que l'interface (web/js/substation.js).
+  winter_months: [1, 2, 3, 10, 11, 12]
+
+demo:
+  # Graine du générateur : rend le jeu de démo reproductible.
+  seed: 42
+  # Un poste dont le nom ne suit pas ce motif est considéré comme non anonymisé
+  # et renommé par make_demo.py.
+  station_pattern: "^Poste\\d+$"
+  # Préfixe des noms donnés aux postes renommés.
+  station_prefix: Poste
+  # Noms du classeur qui désignent un poste déjà présent sous son identifiant : ils
+  # sont remplacés par cet identifiant au lieu de créer un nouveau poste.
+  # « LORETO » (ligne LORETO-Poste34, sans coordonnées) est le poste Loreto, Poste24.
+  station_aliases:
+    LORETO: Poste24
+  # Nombre de décimales gardées pour les puissances et consommations.
+  decimals: 2
+
+# --- Affichage ---------------------------------------------------------------
+# Lu par l'interface (via l'API). Modifier une couleur ou un libellé ne demande
+# aucun changement de code. Couleurs : palette Okabe-Ito, lisible par les
+# daltoniens ; chaque état a aussi son propre trait (dash) pour ne pas reposer
+# sur la seule couleur.
+
+display:
+  # Couleurs de la charte EDF : bleu moyen #1057C8 (sous tension), orange #FE5815 (consignée), bleu foncé
+  # #001A70 (postes). Chaque état a aussi son type de trait (plein, tirets, pointillés) : jamais la couleur seule.
+  # États d'une ligne. Les clés sont celles renvoyées par l'API (champ "state").
+  line_states:
+    energized:
+      label: Sous tension
+      color: "#1057C8"
+      dash: ""            # trait plein
+    out_of_service:
+      label: Consignée pour travaux
+      color: "#FE5815"
+      dash: "8 4"
+    degraded:
+      label: État spécial (dégradé)
+      color: "#E0A000"
+      dash: "2 3"
+    virtual_outage:
+      label: Consignation simulée
+      color: "#8A4FC8"
+      dash: "8 4"
+    # Ligne ajoutée virtuellement (renforcement simulé, /n1?added_lines=).
+    virtual_addition:
+      label: Ligne ajoutée (simulation)
+      color: "#00965E"
+      dash: "10 3 2 3"
+    unknown:
+      label: État inconnu
+      color: "#999999"
+      dash: "1 4"
+
+  # Épaisseur des lignes, en pixels.
+  line_width: 3
+
+  # Postes électriques.
+  stations:
+    color: "#001A70"
+    radius: 5             # rayon du cercle, en pixels
+    label_size: 11        # taille du nom, en pixels
+
+  # Alertes de l'analyse N-1.
+  n1:
+    critical_line:
+      label: Ligne critique (sa perte isolerait des postes)
+      color: "#D92D20"
+    isolated_station:
+      label: Poste isolé
+      color: "#D92D20"
+
+  # Comparaison de deux instants (champ "change" de /diff).
+  diff:
+    changed:
+      label: État modifié
+      color: "#56B4E9"
+    added:
+      label: Ligne ajoutée
+      color: "#009E73"
+    removed:
+      label: Ligne retirée
+      color: "#999999"
+
+  # Couches activables, dans l'ordre d'affichage du panneau.
+  # visible : état au chargement de la page.
+  layers:
+    - id: lines
+      label: Lignes
+      visible: true
+    - id: stations
+      label: Postes
+      visible: true
+    - id: station_names
+      label: Noms des postes
+      visible: true
+    - id: n1_alerts
+      label: Alertes N-1
+      visible: true
+    - id: transits
+      label: Transits (2025)
+      visible: false
+    # Frise de risque sous la carte : lignes ouvertes par jour, jours avec poste isolé, conflits.
+    - id: risk_timeline
+      label: Frise de risque
+      visible: false
+
+  # Unités affichées à côté des valeurs.
+  units:
+    power: MW

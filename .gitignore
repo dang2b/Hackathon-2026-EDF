@@ -24,4 +24,10 @@ Thumbs.db
 
 # Documents et données fournis par EDF : jamais committés
 docs/OneDrive_*/
+docs/2026_hackathon*/
+docs/images_reseau/
 *.xlsx
+*.xls
+*.docx
+*.doc
+~$*
