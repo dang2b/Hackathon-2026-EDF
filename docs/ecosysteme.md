@@ -16,7 +16,8 @@ Briques utilisées, versions, et formats d'entrée et de sortie. Les versions Py
 | python-docx | 1.2.0 | Génération du document Word de la journée. |
 | pytest | 9.2.0 | Tests automatisés. |
 | httpx | 0.29.0 | Client HTTP des tests de l'API. |
-| HTML, CSS, JavaScript | sans bibliothèque | Interface (`web/`) : schéma en SVG dessiné directement, sans outil de construction ni dépendance externe. `web/vendor/` reste vide. |
+| HTML, CSS, JavaScript | sans bibliothèque | Interface (`web/`) : schéma en SVG dessiné directement, sans outil de construction ni dépendance externe. |
+| Polices Inter et Barlow Semi Condensed | licence OFL | Copiées dans `web/vendor/fonts/`, aucune police chargée depuis Internet. |
 
 Aucune brique n'appelle de service externe : tout fonctionne hors ligne.
 
@@ -37,8 +38,14 @@ Aucune brique n'appelle de service externe : tout fonctionne hors ligne.
 | JSON | API FastAPI | Topologie, état à t, différence, contraintes, risques N-1. |
 | SVG | Interface web | Schéma affiché, avec les couches visibles. |
 | Word `.doc` (MHTML) | Interface web, mode démo sans API | Document de la journée composé dans le navigateur, ouvert par Word. |
+| PDF, PNG | Interface web | Schéma affiché, prêt à imprimer ou en image. |
 | Word `.docx` | `src/exports/` | Document de la journée : schéma, lignes ouvertes, alertes, contraintes. |
 
 ## Open data
 
-Le portail open data Corsica n'est pas utilisé à ce stade. Si des données en sont tirées, la source et la licence seront indiquées dans le README.
+Le portail open data Corsica n'est pas utilisé. Deux sources ouvertes sont embarquées dans l'interface, sans appel réseau, et citées dans le README :
+
+| Source | Licence | Fichier | Usage |
+|---|---|---|---|
+| Open-Meteo, archive historique 2025 | CC BY 4.0 | `web/js/demo-meteo.js` | Météo au milieu de chaque ligne, capacité dynamique. |
+| IGN, contour des départements 2A et 2B (france-geojson) | Licence ouverte | `web/js/corse-contour.js` | Fond de carte du schéma. |

@@ -123,12 +123,16 @@ window.HTB.pages = window.HTB.pages || {};
     }
     const lineState = (id) => (S.virtual.includes(id) ? "virtual_outage" : S.state?.lines.find((l) => (l.id || l.line_id) === id)?.state || "unknown");
 
+    // Numéro de la dernière demande : une réponse arrivée après une demande plus récente
+    // (autre date, ou simulation modifiée) est ignorée, pour ne jamais afficher un état périmé.
+    let refreshSeq = 0;
     async function refresh() {
+      const seq = ++refreshSeq;
       const t = ctx.t;
       const [state, n1, transits] = await Promise.all([
         api.state(t), api.n1(t, S.virtual), t < "2026" ? api.transits(t).catch(() => ({})) : Promise.resolve({}),
       ]);
-      if (t !== ctx.t) return;
+      if (seq !== refreshSeq || t !== ctx.t) return;
       Object.assign(S, { state, n1, transits, meteo: api.meteo(t) });
       draw();
       frise();
@@ -200,9 +204,11 @@ window.HTB.pages = window.HTB.pages || {};
         if (!S.simulation) { S.simulation = true; $("#simulation").classList.add("on"); $("#simulation").setAttribute("aria-pressed", "true"); }
         basculer(sel.id);
       });
-      const r = await api.constraints(sel.id);
+      // Zone prise avant l'attente : si une autre ligne est sélectionnée entre-temps, elle n'est plus
+      // dans la page et les contraintes de l'ancienne ligne ne s'affichent pas sous la nouvelle.
       const box = el.querySelector("#ctr");
-      if (box) box.outerHTML = (r.constraints || []).length ? `<ol class="rs-liste-ctr">${r.constraints.map((c) => `<li>${esc(c.text)}</li>`).join("")}</ol>` : `<p class="note">Aucune contrainte enregistrée.</p>`;
+      const r = await api.constraints(sel.id);
+      if (box?.isConnected) box.outerHTML = (r.constraints || []).length ? `<ol class="rs-liste-ctr">${r.constraints.map((c) => `<li>${esc(c.text)}</li>`).join("")}</ol>` : `<p class="note">Aucune contrainte enregistrée.</p>`;
     }
 
     function meteo(el) {

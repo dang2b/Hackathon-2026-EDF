@@ -54,3 +54,22 @@ def test_donnees_de_demo_conformes_au_jeu_anonymise():
 def test_copie_de_la_configuration_d_affichage_a_jour():
     config = yaml.safe_load((ROOT / "config" / "config.yaml").read_text(encoding="utf-8"))
     assert demo_payload("DEMO_CONFIG") == config["display"], "relancer la génération de web/js/demo-data.js"
+
+
+
+def test_les_reponses_perimees_sont_ignorees():
+    """Une réponse de l'API arrivée après une demande plus récente ne doit pas être affichée.
+
+    Sans cette garde, changer vite de date (ou de simulation) pouvait afficher l'état
+    d'une autre date que celle choisie, et les contraintes d'une ligne sous une autre.
+    """
+    for page in ("reseau", "comparer"):
+        code = (WEB / "js" / "pages" / f"{page}.js").read_text(encoding="utf-8")
+        body = re.search(r"async function refresh\(\) \{(.*?)\n    \}", code, re.S)
+        assert body, f"refresh introuvable dans {page}.js"
+        assert "const seq = ++refreshSeq" in body.group(1), f"{page}.js ne numérote pas ses demandes"
+        assert re.search(r"if \(seq !== refreshSeq[^)]*\) return", body.group(1)), f"{page}.js n'ignore pas les réponses périmées"
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    assert reseau.index('const box = el.querySelector("#ctr")') < reseau.index("await api.constraints(sel.id)"), \
+        "la zone des contraintes doit être prise avant l'attente"
+    assert "box?.isConnected" in reseau

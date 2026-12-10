@@ -16,42 +16,40 @@ python -m uvicorn src.api.app:app                               # terminal 1
 python -m http.server 5500 --bind 127.0.0.1 -d web              # terminal 2
 ```
 
-Puis ouvrir `http://127.0.0.1:5500/?api=http://127.0.0.1:8000`. Le badge en haut à droite doit afficher « Mode API ».
+Puis ouvrir `http://127.0.0.1:5500/?api=http://127.0.0.1:8000`. En bas du menu de gauche, le voyant doit afficher « Mode API ».
 
-**Plan B, sans serveur** : ouvrir `web/index.html` par double-clic (« Mode démo »). Mêmes résultats aux étapes 1 à 3. À l'étape 4, le mode démo montre en plus une ligne à l'état spécial (`Poste16-Poste25_B`, dégradé le 5 mars) : 5 changements au lieu de 4. L'export Word est alors composé par le navigateur.
-
-**Attention :** après avoir cliqué sur « Historique 2025 » ou « Prévisionnel 2027 », attendre que la carte se mette à jour avant de saisir la date. Sinon, l'interface peut afficher les lignes de l'ancienne date sous la nouvelle (défaut connu, à corriger). Vérifier que le compteur « lignes ouvertes » et la liste correspondent bien aux valeurs ci-dessous.
+**Plan B, sans serveur** : ouvrir `web/index.html` par double-clic (« Mode démo · données fictives »). Mêmes résultats aux étapes 1 à 3. À l'étape 4, le mode démo montre en plus une ligne à l'état spécial (`Poste16-Poste25_B`, dégradé le 5 mars) : 5 changements au lieu de 4. L'export Word est alors composé par le navigateur.
 
 ## Étape 1 : une date historique (≈ 35 s)
 
-- **Date : 9 janvier 2025, 10h00**, mode historique : cliquer « Historique 2025 », attendre, puis saisir la date.
+- **Date : 9 janvier 2025, 10h00**, page « Réseau à l'instant » : saisir la date dans la barre du temps. L'étiquette passe à « Historique ».
 - Lignes ouvertes attendues : `Poste16-Poste26`, `Poste16-Poste40`, `Poste21-Poste25_B`.
 - À montrer :
-  - les trois lignes colorées « consignée », le reste « sous tension », avec la légende ;
-  - couches : masquer puis réafficher les noms des postes ;
-  - clic sur `Poste16-Poste40` : popup avec ses 3 contraintes (fictives), dont « Production locale à limiter à 39 MW côté Poste40 ».
+  - les trois lignes colorées « consignée » (compteur « 3 coupées »), le reste « sous tension », avec la « Légende » ;
+  - « Couches » : masquer puis réafficher les noms des postes ;
+  - clic sur `Poste16-Poste40` : onglet « Sélection » avec ses 3 contraintes (fictives), dont « Production locale à limiter à 39 MW côté Poste40 ».
 - Message : « on voit en un coup d'œil ce qui est ouvert, et pourquoi c'est sensible ».
 
 ## Étape 2 : bascule vers le prévisionnel (≈ 30 s)
 
-- **Date : 8 mars 2027, 10h00**, mode prévisionnel : cliquer « Prévisionnel 2027 », attendre, puis saisir la date.
+- **Date : 8 mars 2027, 10h00** : saisir la date (ou cliquer « Prévisionnel 2027 »). L'étiquette passe à « Prévisionnel ».
 - Lignes ouvertes attendues : `Poste17-Poste20`, `Poste34-Poste37`, `Poste44-Poste28`.
 - Message : « le même outil sert à revoir le passé et à préparer les travaux ».
 
 ## Étape 3 : risques N-1 et consignation virtuelle (≈ 60 s), le cœur du défi
 
-Toujours le 8 mars 2027, 10h00. Ouvrir l'onglet « Risques N-1 » du panneau de droite.
+Toujours le 8 mars 2027, 10h00. Onglet « Contraintes » du panneau de droite : les postes isolés en rouge, les lignes critiques en jaune. Compteurs : « 3 postes isolés », « 11 contraintes ».
 
 - **Postes déjà sans alimentation** à cause des travaux prévus : `Poste28` (seule ligne : `Poste44-Poste28`), `Poste34` et `Poste46` (coupés par `Poste34-Poste37`). Ils doivent apparaître en alerte.
 - **Risques N-1** : la perte d'une seconde ligne couperait d'autres postes. La plus critique : `Poste21-Poste44`, dont la perte isolerait 6 postes (`Poste15`, `Poste17`, `Poste19`, `Poste23`, `Poste37`, `Poste44`).
-- **Consignation virtuelle** : activer l'interrupteur « Consignation virtuelle », cliquer sur `Poste21-Poste44`, et voir ces 6 postes passer en alerte. « Tout annuler » remet le réseau dans son état prévu.
+- **Consignation virtuelle** : activer l'interrupteur « Simulation », cliquer sur `Poste21-Poste44`, et voir ces 6 postes passer en alerte. « Tout refermer » remet le réseau dans son état prévu.
 - Message : « avant de valider une fenêtre de travaux, on sait quels postes on met en danger ».
 
 Ces résultats supposent qu'un poste est « alimenté » s'il reste relié au plus grand ensemble connexe du réseau, comme le calcule `src/core/n1.py` (route `/n1`).
 
 ## Étape 4 : comparaison de deux états (≈ 30 s)
 
-- Onglet « Comparaison » : **A = 5 mars 2027, 10h00** ; **B = 8 mars 2027, 10h00**. Le résumé doit afficher « 4 lignes changent d'état ».
+- Page « Comparer deux états » : **A = 5 mars 2027, 10h00** ; **B = 8 mars 2027, 10h00**. La synthèse doit afficher « Lignes qui changent : 4 » et « Postes isolés : 1 → 3 ».
 - Changements attendus :
   - remises sous tension : `Poste16-Poste25_A`, `Poste27-Poste30` ;
   - nouvelles consignations : `Poste17-Poste20`, `Poste34-Poste37` ;
@@ -60,7 +58,7 @@ Ces résultats supposent qu'un poste est « alimenté » s'il reste relié au pl
 
 ## Étape 5 : exports (≈ 15 s)
 
-- Revenir sur « Réseau à l'instant », 8 mars 2027 : boutons « Export SVG » et « Export Word » (schéma, lignes ouvertes, alertes N-1, contraintes).
+- Revenir sur « Réseau à l'instant », 8 mars 2027 : menu « Exporter » → Word (schéma, contraintes, sous-schémas), puis SVG. PDF et PNG sont aussi proposés.
 - Message : « le résultat part directement dans un compte rendu ».
 
 ## Vérifications avant la présentation
