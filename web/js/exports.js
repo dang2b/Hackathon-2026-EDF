@@ -45,7 +45,7 @@ window.HTB = window.HTB || {};
       if (!w) throw new Error("fenêtre d'impression bloquée par le navigateur");
       w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Réseau HTB Corse — ${esc(HTB.time.label(t))}</title>
         <style>@page{size:A4 portrait;margin:12mm} body{font-family:Arial,sans-serif;color:#0B1533;margin:0} h1{font-size:16pt;color:#001A70;margin:0 0 2mm} p{margin:0 0 4mm;color:#4A5578;font-size:10pt} svg{width:100%;height:auto;max-height:245mm}</style></head>
-        <body><h1>Réseau HTB Corse</h1><p>${esc(HTB.time.label(t))} · données de démonstration anonymisées</p>${map.exportSvg("Réseau HTB Corse").replace(/^<\?xml[^>]*>\s*/, "")}</body></html>`);
+        <body><h1>Réseau HTB Corse</h1><p>${esc(HTB.time.label(t))} · données de démonstration (contraintes fictives)</p>${map.exportSvg("Réseau HTB Corse").replace(/^<\?xml[^>]*>\s*/, "")}</body></html>`);
       w.document.close();
       w.focus();
       setTimeout(() => w.print(), 300);
@@ -72,7 +72,7 @@ table{border-collapse:collapse;width:100%} th{background:#001A70;color:#fff;text
 <h2>Lignes ouvertes et contraintes</h2>${open.length ? `<table><tr><th>Ligne</th><th>État</th><th>Référence</th><th>Contraintes</th></tr>${rows}</table>` : "<p>Toutes les lignes sont sous tension.</p>"}
 <h2>Risques N-1</h2>${risks ? `<table><tr><th>Si cette ligne tombe</th><th>Postes isolés</th></tr>${risks}</table>` : "<p>Aucune ligne dont la perte isolerait un poste.</p>"}
 ${meteo?.available ? `<h2>Météo du réseau</h2>${exposed ? `<table><tr><th>Ligne</th><th>Risque</th><th>Air</th><th>Rafales</th></tr>${exposed}</table>` : "<p>Aucune ligne exposée.</p>"}` : ""}
-<p style="color:#7C86A6;font-size:8.5pt">Données de démonstration anonymisées.</p></body></html>`;
+<p style="color:#7C86A6;font-size:8.5pt">Données de démonstration (contraintes fictives). Prototype pédagogique.</p></body></html>`;
       const b = "----=_HTB_" + Date.now();
       const mhtml = `MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="${b}"; type="text/html"\r\n\r\n--${b}\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Transfer-Encoding: 8bit\r\nContent-Location: file:///C:/document.htm\r\n\r\n${html}\r\n\r\n--${b}\r\nContent-Type: image/png\r\nContent-Transfer-Encoding: base64\r\nContent-Location: file:///C:/schema.png\r\n\r\n${png.replace(/.{76}/g, "$&\r\n")}\r\n\r\n--${b}--\r\n`;
       download(new Blob([mhtml], { type: "application/msword" }), `reseau-htb-${stamp(t)}.doc`);

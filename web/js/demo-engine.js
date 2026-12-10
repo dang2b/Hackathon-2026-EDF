@@ -11,13 +11,17 @@ window.HTB = window.HTB || {};
     return t < "2026" ? D.history : D.works;
   }
 
-  function active(record, ms) {
-    return toMs(record.start) <= ms && (record.end === null || ms < toMs(record.end));
+  // Historique : « end » est la première heure de retour en service (exclue). Programme de travaux (fichier
+  // d'export) : « end » est la dernière heure consignée (incluse), comme dans lignes_dispo_prev et l'API.
+  function active(record, ms, endIncluded = false) {
+    if (toMs(record.start) > ms) return false;
+    if (record.end === null) return true;
+    return endIncluded ? ms <= toMs(record.end) : ms < toMs(record.end);
   }
 
   function lineState(lineId, t) {
     const ms = toMs(t);
-    const hits = recordsFor(t).filter((r) => r.line_id === lineId && active(r, ms));
+    const hits = recordsFor(t).filter((r) => r.line_id === lineId && active(r, ms, t >= "2026"));
     if (!hits.length) return { state: "energized", source: t < "2026" ? "historical" : "forecast", record_id: null };
     hits.sort((a, b) => PRIORITY[b.state] - PRIORITY[a.state]);
     return { state: hits[0].state, source: t < "2026" ? "historical" : "forecast", record_id: hits[0].id, start: hits[0].start, end: hits[0].end, note: hits[0].note || null };
