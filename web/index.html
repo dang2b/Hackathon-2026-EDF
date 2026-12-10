@@ -3,106 +3,57 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Réseau HTB Corse — visualisation dynamique et temporelle</title>
+  <meta name="theme-color" content="#001A70">
+  <title>EDF Horizon · Réseau HTB Corse</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#0072B2"/><path d="M17.5 5 9 18h6l-1.5 9L23 13h-6z" fill="#fff"/></svg>
-      <div><b>Réseau HTB Corse</b><span>Visualisation dynamique et temporelle</span></div>
-    </div>
-    <nav class="tabs" role="tablist">
-      <button role="tab" data-view="network" aria-selected="true">Réseau à l'instant</button>
-      <button role="tab" data-view="compare" aria-selected="false">Comparaison</button>
-    </nav>
-    <span class="mode" id="mode"></span>
-  </header>
-
-  <main>
-    <!-- Vue 1 : le réseau à un instant -->
-    <section id="view-network" class="view">
-      <div class="toolbar">
-        <div class="seg" role="radiogroup" aria-label="Source des données" id="source">
-          <button role="radio" data-source="historical" aria-checked="true">Historique 2025</button>
-          <button role="radio" data-source="forecast" aria-checked="false">Prévisionnel 2027</button>
-        </div>
-        <div class="nav" aria-label="Date et heure">
-          <button data-step="-24" title="Jour précédent (Maj + ←)">«</button>
-          <button data-step="-1" title="Heure précédente (←)">‹</button>
-          <input type="datetime-local" id="instant" step="3600" aria-label="Date et heure">
-          <button data-step="1" title="Heure suivante (→)">›</button>
-          <button data-step="24" title="Jour suivant (Maj + →)">»</button>
-        </div>
-        <button class="play" id="play" title="Animation temporelle (espace)" aria-pressed="false">▶</button>
-        <select id="speed" aria-label="Pas de l'animation"><option value="1">1 h</option><option value="6">6 h</option><option value="24" selected>1 jour</option></select>
-        <span class="when" id="when"></span>
-        <span class="spacer"></span>
-        <button class="switch" id="virtual" aria-pressed="false" title="Cliquer sur des lignes pour les consigner virtuellement"><i></i>Consignation virtuelle</button>
-        <div class="export">
-          <button id="export-svg">Export SVG</button>
-          <button id="export-word" class="primary">Export Word</button>
+  <div class="shell">
+    <aside class="side">
+      <div class="brand">
+        <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true"><circle cx="20" cy="20" r="7" fill="#FE5815"/><g stroke="#FE5815" stroke-width="3.2" stroke-linecap="round"><line x1="31" y1="20" x2="37" y2="20"/><line x1="27.8" y1="27.8" x2="32" y2="32"/><line x1="20" y1="31" x2="20" y2="37"/><line x1="12.2" y1="27.8" x2="8" y2="32"/><line x1="9" y1="20" x2="3" y2="20"/><line x1="12.2" y1="12.2" x2="8" y2="8"/><line x1="20" y1="9" x2="20" y2="3"/><line x1="27.8" y1="12.2" x2="32" y2="8"/></g></svg>
+        <div><b>EDF Horizon</b><span>Réseau HTB Corse</span></div>
+      </div>
+      <nav id="nav">
+        <a href="#/reseau" data-page="reseau"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l5-9 4 5 3-6 4 10M4 20h16M9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM16 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>Réseau à l'instant</a>
+        <a href="#/comparer" data-page="comparer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v18M16 3v18M3 8h5M16 16h5M3 16h5M16 8h5"/></svg>Comparer deux états</a>
+        <a href="#/programme" data-page="programme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14l2 2 4-4"/></svg>Programme de travaux</a>
+        <a href="#/methode" data-page="methode"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM20 17v4H6.5"/></svg>Méthode &amp; paramétrage</a>
+      </nav>
+      <div class="side-foot">
+        <span class="live"><i></i> <span id="mode-label">Prototype du défi EDF</span></span>
+        <small>Visualisation dynamique et temporelle</small>
+        <small>Réseau de démonstration anonymisé</small>
+        <small>Météo 2025 : Open-Meteo (CC BY 4.0)</small>
+      </div>
+    </aside>
+    <main class="main">
+      <div class="topbar">
+        <span class="crumb">EDF Horizon <i>/</i> <b id="crumb"></b></span>
+        <div class="topbar-droite">
+          <span class="badge" id="badge">Données de démonstration anonymisées</span>
+          <button class="rs-theme" id="theme" type="button"></button>
         </div>
       </div>
-
-      <div class="workspace">
-        <div class="map-card">
-          <div id="map" class="map"></div>
-          <div class="chips" id="kpis"></div>
-          <div class="virtual-banner" id="virtual-banner" hidden></div>
-          <div class="layers">
-            <button id="layers-btn" aria-expanded="false">Couches ▾</button>
-            <div class="menu" id="layers-menu" hidden></div>
-          </div>
-          <div class="legend" id="legend"></div>
-          <div class="popup" id="popup" hidden></div>
-        </div>
-        <aside class="panel">
-          <div class="ptabs" role="tablist">
-            <button role="tab" data-ptab="open" aria-selected="true">Lignes ouvertes <em id="count-open"></em></button>
-            <button role="tab" data-ptab="detail" aria-selected="false">Sélection</button>
-            <button role="tab" data-ptab="n1" aria-selected="false">Risques N-1 <em id="count-n1"></em></button>
-          </div>
-          <div class="pbody" id="panel"></div>
-        </aside>
-      </div>
-    </section>
-
-    <!-- Vue 2 : comparaison de deux instants -->
-    <section id="view-compare" class="view" hidden>
-      <div class="toolbar">
-        <span class="tag a">A</span>
-        <input type="datetime-local" id="t1" step="3600" aria-label="Instant A">
-        <button id="swap" title="Inverser A et B">⇄</button>
-        <span class="tag b">B</span>
-        <input type="datetime-local" id="t2" step="3600" aria-label="Instant B">
-        <div class="seg" id="shortcuts" aria-label="B par rapport à A">
-          <button data-h="24">B = A + 1 j</button><button data-h="168">+ 1 sem.</button><button data-h="720">+ 1 mois</button>
-        </div>
-        <span class="spacer"></span>
-        <span class="summary" id="diff-summary"></span>
-      </div>
-      <div class="workspace">
-        <div class="map-card">
-          <div id="map-compare" class="map"></div>
-          <div class="legend" id="legend-diff"></div>
-        </div>
-        <aside class="panel">
-          <div class="ptitle">Lignes dont l'état change</div>
-          <div class="pbody" id="diff-list"></div>
-        </aside>
-      </div>
-    </section>
-  </main>
+      <div class="content content-large" id="page"></div>
+    </main>
+  </div>
 
   <script src="js/time.js"></script>
   <script src="js/demo-data.js"></script>
+  <script src="js/demo-meteo.js"></script>
+  <script src="js/corse-contour.js"></script>
   <script src="js/demo-engine.js"></script>
   <script src="js/api.js"></script>
   <script src="js/map.js"></script>
   <script src="js/substation.js"></script>
   <script src="js/exports.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/pages/reseau.js"></script>
+  <script src="js/pages/comparer.js"></script>
+  <script src="js/pages/programme.js"></script>
+  <script src="js/pages/methode.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

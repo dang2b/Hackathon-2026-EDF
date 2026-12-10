@@ -143,28 +143,35 @@ L'interface est dans `web/` : HTML, CSS et JavaScript sans outil de construction
 
 ### Ce que fait l'interface
 
-| Écran | Fonctions |
-|---|---|
-| **Réseau à l'instant** | Schéma SVG du réseau (postes placés par leurs coordonnées), lignes colorées selon l'état (couleurs, libellés et traits lus dans `config/config.yaml`, section `display`) ; sélecteur date et heure utilisable au clavier ; bascule historique 2025 / prévisionnel 2027 ; couches activables (lignes, postes, noms, alertes N-1, transits) ; zoom (boutons, molette, glisser) ; légende |
-| Popups | Clic sur une ligne ouverte : état, période, contraintes, sous-schémas des deux postes (départs ouverts ou fermés) |
-| Consignation virtuelle et N-1 | Clic sur des lignes pour les consigner virtuellement ; postes isolés et lignes critiques (dont la perte isolerait des postes) signalés sur le schéma et listés |
-| **Comparaison** | Deux instants A et B : lignes qui changent d'état mises en évidence sur le schéma et listées ; survol ou clic pour les repérer |
-| Exports | Schéma en SVG ; document Word de la journée (schéma, lignes ouvertes et contraintes, risques N-1) |
-| Animation | Lecture qui fait défiler le réseau par pas de 1 h, 6 h ou 1 jour |
+L'interface reprend la charte **EDF Horizon** : barre latérale à quatre pages, thème clair ou sombre (bouton en haut à droite, mémorisé), carte grande et lisible dont les éléments gardent leur taille quel que soit le zoom.
 
-Raccourcis : ← → une heure, Maj + ← → un jour, espace pour l'animation, + − 0 pour le zoom, Échap ferme une popup.
+| Page | Fonctions |
+|---|---|
+| **Réseau à l'instant** | Barre du temps (Historique 2025 / Prévisionnel 2027, ‹ › une heure, « » un jour, saisie directe, lecture ▶, bascule d'année) ; carte SVG du réseau sur le contour de la Corse, lignes colorées selon l'état (`config/config.yaml`, section `display`) ; chiffres clés (coupées, dégradées, contraintes, postes isolés) ; couches (lignes, postes, noms, alertes N-1, transits, risques météo) ; zoom (+ − ⤢, molette, glisser) ; légende ; panneau **Contraintes / Sélection / Météo** ; détail d'une ligne (état, période, transit, risque N-1, « Simuler son ouverture ») ou d'un poste (sous-schéma unifilaire, reprise des postes en antenne) ; **frise de risque** (une barre par jour, rouge si un poste est isolé, violet si conflit de travaux ; clic pour y aller) |
+| Simulation | Interrupteur : chaque clic sur une ligne l'ouvre virtuellement ; postes isolés et lignes critiques recalculés, bandeau pour tout refermer |
+| Météo du réseau | Météo 2025 embarquée (Open-Meteo, CC BY 4.0) au milieu de chaque ligne : capacité dynamique (×0,7 à ×1,5 selon l'air et le vent), risques orage, rafales, chaleur, tendance des jours suivants |
+| **Comparer deux états** | Instants A et B (⇄, +1 j / +1 sem. / +1 mois) ; synthèse (lignes qui changent, coupées, contraintes, postes isolés de A à B) ; vue **Différence** (une carte colorée par évolution) ou **Côte à côte** (deux cartes au zoom lié) ; tableau des changements et contraintes apparues / levées |
+| **Programme de travaux** | Synthèse du prévisionnel 2027 (chantiers, période, lignes, durée cumulée, conflits) ; **planning** de Gantt ou **liste** triable ; **conflits** (deux chantiers simultanés qui isolent ensemble un poste) ; import d'un programme (CSV ou JSON) contrôlé ligne par ligne |
+| **Méthode & paramétrage** | Origine des données, calcul des impacts, paramétrage par `config/config.yaml`, limites |
+| Exports | Menu Exporter : Word (document du jour), PDF (impression), SVG et PNG du schéma entier |
+
+Raccourcis : ← → une heure, Maj + ← → un jour, espace pour la lecture, + − 0 pour le zoom.
 
 ### Fichiers
 
 | Fichier | Rôle |
 |---|---|
-| `web/index.html`, `web/css/app.css` | Page et style |
-| `web/js/app.js` | Écrans, panneaux, popups, animation |
-| `web/js/map.js` | Schéma SVG, couches, zoom, export SVG |
+| `web/index.html`, `web/css/app.css` | Coque (barre latérale, en-tête) et style, thèmes clair et sombre |
+| `web/vendor/fonts/` | Polices Inter et Barlow Semi Condensed (licence OFL), servies localement |
+| `web/js/app.js` | Thème, chargement, routeur des pages |
+| `web/js/pages/` | Les quatre pages : `reseau.js`, `comparer.js`, `programme.js`, `methode.js` |
+| `web/js/ui.js` | Barre du temps, légende, menus |
+| `web/js/map.js` | Carte SVG, couches, zoom, cartes liées, export SVG |
 | `web/js/substation.js` | Sous-schémas des postes, capacité de reprise des postes en antenne |
-| `web/js/exports.js` | Exports SVG et Word |
+| `web/js/exports.js` | Exports Word, PDF, SVG et PNG |
 | `web/js/api.js` | Accès aux données : mode démo ou mode API |
-| `web/js/demo-engine.js`, `web/js/demo-data.js` | Réponses du mode démo, au format du contrat de l'API |
+| `web/js/demo-engine.js`, `web/js/demo-data.js` | Réponses du mode démo au format du contrat de l'API ; frise, conflits, import et météo |
+| `web/js/demo-meteo.js`, `web/js/corse-contour.js` | Météo 2025 des lignes (Open-Meteo) et contour de la Corse (Licence ouverte) |
 | `web/js/time.js` | Dates et heures |
 
 `tests/web/test_interface.py` vérifie que les fichiers chargés existent, qu'aucune ressource ne vient d'internet, que les données de démo correspondent au jeu anonymisé et que la copie de la configuration d'affichage est à jour.

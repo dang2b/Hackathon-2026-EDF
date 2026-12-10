@@ -39,5 +39,13 @@ window.HTB = window.HTB || {};
     /** À appeler une fois au démarrage, avant antenna(). */
     loadAntenna: async () => { if (base) antennaCache = await get("/antenna"); },
     antenna: (id) => (base ? (antennaCache && antennaCache[id]) || null : E.antenna(id)),
+    // Calculs de l'interface, sur les données de démonstration (pas encore de route d'API) :
+    // frise de risque, conflits du programme, import d'un programme, météo embarquée.
+    frise: (period) => E.frise(period),
+    conflicts: () => E.conflicts(),
+    works: () => E.works(),
+    importWorks: (text, name) => E.importWorks(text, name),
+    meteo: (t) => E.meteo(t),
+    periods: () => E.periods(),
   };
 })(window.HTB);
