@@ -17,40 +17,51 @@ window.HTB.pages = window.HTB.pages || {};
       state: null, n1: null, transits: {}, meteo: null,
     };
     const ic = HTB.icon;
-    const FONDS = [["hors-ligne", "Hors ligne"], ["osm", "Plan"], ["ign", "IGN"], ["satellite", "Satellite"]];
     const DECOUPAGES = [["aucun", "Aucun"], ["communes", "Communes"], ["epci", "EPCI"]];
+    // La carte occupe toute la page ; la barre d'outils, les panneaux et la ligne du temps flottent dessus.
     root.innerHTML = `
-      <div class="rs-page rs-page-carte">
-        <div class="rs-outils-barre card">
-          <div class="grp grp-recherche"><span class="etq">Recherche</span>
-            <div class="rs-recherche-carte" id="recherche">
-              ${ic("search", 16)}
-              <input type="search" id="recherche-texte" placeholder="Commune, EPCI, code INSEE, poste…" aria-label="Rechercher une commune, un EPCI ou un poste" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="recherche-liste">
-              <ul class="rs-recherche-liste" id="recherche-liste" role="listbox" hidden></ul>
-            </div>
+      <div class="rs-page rs-scene" id="scene">
+        <section class="rs-carte rs-carte-fond" aria-label="Carte du réseau">
+          <div class="rs-zone" id="carte"></div>
+          <div class="rs-simulation" id="bandeau" hidden></div>
+          <div class="rs-couches-menu">
+            <button type="button" class="rs-bouton" id="couches" aria-expanded="false">${ic("layers", 16)}<span>Couches</span><em class="compte" id="nb-couches"></em></button>
+            <div class="rs-menu rs-menu-couches" id="menu-couches" hidden></div>
           </div>
-          <div class="grp"><span class="etq">Découpage</span>
-            <div class="rs-segment" id="seg-decoupage" role="group" aria-label="Découpage administratif">${DECOUPAGES.map(([id, l]) => `<button type="button" data-v="${id}">${l}</button>`).join("")}</div></div>
-          <div class="grp"><span class="etq">Fond de carte</span>
-            <div class="rs-segment" id="seg-fond" role="group" aria-label="Fond de carte">${FONDS.map(([id, l]) => `<button type="button" data-v="${id}" title="${esc(HTB.NetworkMap.BASEMAPS[id].label)} — ${esc(HTB.NetworkMap.BASEMAPS[id].detail)}">${l}</button>`).join("")}</div></div>
-          <div class="grp"><span class="etq">Analyse</span>
-            <button type="button" class="rs-interrupteur etsi" id="simulation" aria-pressed="false" title="Cliquer sur des lignes pour les consigner virtuellement"><i></i> Simulation</button></div>
-          <div class="grp grp-fin"><span class="etq">&nbsp;</span>
-            <div class="rs-exporter">
-              <button type="button" class="rs-bouton" id="exporter" aria-expanded="false">${ic("download", 16)}<span>Exporter</span></button>
-              <div class="rs-menu" id="menu-export" role="menu" hidden>
-                <button role="menuitem" data-f="word"><b>Word</b><span>Document du jour : schéma, contraintes, sous-schémas</span></button>
-                <button role="menuitem" data-f="pdf"><b>PDF</b><span>Schéma vectoriel, prêt à imprimer</span></button>
-                <button role="menuitem" data-f="svg"><b>SVG</b><span>Schéma vectoriel modifiable</span></button>
-                <button role="menuitem" data-f="png"><b>PNG</b><span>Image haute définition</span></button>
+          <div class="rs-legende-flottante" id="legende"><button type="button" class="rs-bouton" aria-expanded="false">Légende ▴</button></div>
+        </section>
+        <div class="rs-surcouche">
+          <div class="rs-outils-barre card" id="outils">
+            <div class="grp grp-recherche"><span class="etq">Recherche</span>
+              <div class="rs-recherche-carte" id="recherche">
+                ${ic("search", 16)}
+                <input type="search" id="recherche-texte" placeholder="Commune, EPCI, code INSEE, poste…" aria-label="Rechercher une commune, un EPCI ou un poste" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="recherche-liste">
+                <ul class="rs-recherche-liste" id="recherche-liste" role="listbox" hidden></ul>
+              </div>
+            </div>
+            <div class="grp"><span class="etq">Découpage</span>
+              <div class="rs-segment" id="seg-decoupage" role="group" aria-label="Découpage administratif">${DECOUPAGES.map(([id, l]) => `<button type="button" data-v="${id}">${l}</button>`).join("")}</div></div>
+            <div class="grp"><span class="etq">Analyse</span>
+              <div class="rs-ligne-boutons">
+                <button type="button" class="rs-interrupteur etsi" id="simulation" aria-pressed="false" title="Cliquer sur des lignes pour les consigner virtuellement"><i></i> Simulation</button>
+                <button type="button" class="rs-bouton" id="ouvrir-meteo" aria-pressed="false" title="Météo du réseau : capacité dynamique et risques">${ic("cloud", 16)}<span>Météo</span></button>
+              </div></div>
+            <div class="grp grp-fin"><span class="etq">&nbsp;</span>
+              <div class="rs-exporter">
+                <button type="button" class="rs-bouton" id="exporter" aria-expanded="false">${ic("download", 16)}<span>Exporter</span></button>
+                <div class="rs-menu" id="menu-export" role="menu" hidden>
+                  <button role="menuitem" data-f="word"><b>Word</b><span>Document du jour : schéma, contraintes, sous-schémas</span></button>
+                  <button role="menuitem" data-f="pdf"><b>PDF</b><span>Schéma vectoriel, prêt à imprimer</span></button>
+                  <button role="menuitem" data-f="svg"><b>SVG</b><span>Schéma vectoriel modifiable</span></button>
+                  <button role="menuitem" data-f="png"><b>PNG</b><span>Image haute définition</span></button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-        <div class="rs-trois">
-          <aside class="rs-gauche">
+          <aside class="rs-gauche" id="gauche">
             <section class="card rs-etat">
-              <div class="rs-etat-tete"><span class="etq">État du réseau</span><span class="rs-etat-regime" id="regime"></span></div>
+              <div class="rs-etat-tete"><span class="etq">État du réseau</span><span class="rs-etat-regime" id="regime"></span>
+                <button type="button" class="rs-replier" id="replier" aria-expanded="true" title="Replier ou déplier le panneau" aria-label="Replier ou déplier le panneau">${ic("chevron-up", 16)}</button></div>
               <h2 id="instant"></h2>
               <div class="rs-tuiles" id="kpis"></div>
             </section>
@@ -59,29 +70,54 @@ window.HTB.pages = window.HTB.pages || {};
               <div id="contraintes"></div>
             </section>
           </aside>
-          <section class="rs-carte">
-            <div class="rs-zone" id="carte"></div>
-            <div class="rs-titre-carte rs-titre-reseau"><b>État des lignes et des postes</b><span id="source"></span></div>
-            <div class="rs-simulation" id="bandeau" hidden></div>
-            <div class="rs-couches-menu">
-              <button type="button" class="rs-bouton" id="couches" aria-expanded="false">${ic("layers", 16)}<span>Couches</span><em class="compte" id="nb-couches"></em></button>
-              <div class="rs-menu rs-menu-couches" id="menu-couches" hidden></div>
-            </div>
-            <div class="rs-legende-flottante" id="legende"><button type="button" class="rs-bouton" aria-expanded="false">Légende ▴</button></div>
-          </section>
-          <aside class="rs-panneau">
+          <aside class="rs-panneau" id="droite" hidden>
             <div class="rs-onglets" role="tablist">
               <button role="tab" data-tab="selection">Sélection</button>
               <button role="tab" data-tab="meteo">Météo <em class="actif" id="meteo-actif" hidden>●</em></button>
+              <button type="button" class="rs-fermer-panneau" id="fermer-droite" title="Fermer le panneau" aria-label="Fermer le panneau">${ic("x", 18)}</button>
             </div>
             <div class="rs-onglet" id="onglet"></div>
           </aside>
+          <section class="card rs-frise-carte" id="bas"><div class="rs-temps-ligne"><span class="etq">Instant</span><div id="temps"></div></div><div class="rs-frise" id="frise"></div></section>
         </div>
-        <section class="card rs-frise-carte"><div class="rs-temps-ligne"><span class="etq">Instant</span><div id="temps"></div></div><div class="rs-frise" id="frise"></div></section>
       </div>`;
     const $ = (s) => root.querySelector(s);
 
-    const map = new HTB.NetworkMap($("#carte"), { config, network, contour: HTB.CONTOUR, onSelect: choisir, onArea: (info) => { S.selection = { type: "area", ...info }; S.tab = "selection"; menuCouches(); draw(); } });
+    const map = new HTB.NetworkMap($("#carte"), { config, network, contour: HTB.CONTOUR, onSelect: choisir, onArea: (info) => { S.selection = { type: "area", ...info }; S.tab = "selection"; menuCouches(); draw(); }, onFullscreen: () => carteSeule() });
+
+    // Mise en page flottante : la place prise par les panneaux est donnée à la carte (cadrage, zooms) et aux
+    // éléments posés dessus (couches, zoom, légende, échelle), par des variables CSS.
+    const scene = $("#scene");
+    function placer() {
+      if (!scene.isConnected) return;
+      const R = scene.getBoundingClientRect(), box = (id) => { const e = $(id); return e && !e.hidden && e.offsetParent ? e.getBoundingClientRect() : null; };
+      const seule = scene.classList.contains("carte-seule"), etroit = R.width < 900;
+      const o = box("#outils"), g = box("#gauche"), d = box("#droite"), b = box("#bas");
+      const pad = {
+        top: !seule && o ? o.bottom - R.top + 8 : 12,
+        left: !seule && !etroit && g && !$("#gauche").classList.contains("replie") ? g.right - R.left + 8 : 12,
+        right: !seule && !etroit && d ? R.right - d.left + 8 : 12,
+        bottom: !seule && b ? R.bottom - b.top + 8 : 12,
+      };
+      for (const [k, v] of Object.entries(pad)) scene.style.setProperty(`--m-${k}`, `${Math.round(v)}px`);
+      map.setPadding(pad);
+    }
+    function carteSeule(force) {
+      const on = force ?? !scene.classList.contains("carte-seule");
+      scene.classList.toggle("carte-seule", on);
+      $("#carte .rs-zoom .plein")?.setAttribute("aria-pressed", String(on));
+      placer();
+    }
+    const ro = new ResizeObserver(placer);
+    ["#outils", "#gauche", "#droite", "#bas", "#scene"].forEach((id) => ro.observe($(id)));
+    $("#replier").onclick = () => {
+      const r = $("#gauche").classList.toggle("replie");
+      $("#replier").setAttribute("aria-expanded", String(!r));
+      $("#replier").innerHTML = ic(r ? "chevron-down" : "chevron-up", 16);
+      placer();
+    };
+    $("#fermer-droite").onclick = () => { if (S.selection?.type === "area") map.clearArea(); S.selection = null; S.tab = "selection"; draw(); };
+    $("#ouvrir-meteo").onclick = () => { if (S.tab === "meteo") { S.tab = "selection"; } else { S.meteoOn = true; S.tab = "meteo"; } draw(); };
     const bar = HTB.timeBar($("#temps"), { t: ctx.t, keys: true, onChange: (t) => { ctx.t = t; refresh(); } });
     const onZoomKey = (e) => {
       if (e.target.closest?.("input,select,textarea") || !root.isConnected) return;
@@ -89,6 +125,7 @@ window.HTB.pages = window.HTB.pages || {};
       if (e.key === "-") map.zoom(1 / 1.4);
       if (e.key === "0") map.fit();
       if (e.key === "Escape") { S.selection = null; draw(); }
+      if (e.key === "f" || e.key === "F") carteSeule();
     };
     document.addEventListener("keydown", onZoomKey);
 
@@ -97,14 +134,16 @@ window.HTB.pages = window.HTB.pages || {};
     const B = HTB.NetworkMap.BASEMAPS;
     const menuCouches = () => {
       const all = [...config.layers, { id: "meteo", label: "Risques météo" }];
-      $("#menu-couches").innerHTML = `<p class="rs-menu-titre">Éléments du réseau</p>
-        ${all.map((l) => `<label><input type="checkbox" value="${l.id}" ${S.layers.has(l.id) ? "checked" : ""}><span>${esc(l.label)}</span></label>`).join("")}`;
+      $("#menu-couches").innerHTML = `<p class="rs-menu-titre">Couches</p>
+        ${all.map((l) => `<label class="rs-bascule"><span>${esc(l.label)}</span><input type="checkbox" value="${l.id}" ${S.layers.has(l.id) ? "checked" : ""}><i aria-hidden="true"></i></label>`).join("")}
+        <p class="rs-menu-titre">Fond de carte</p>
+        <div class="rs-fonds" role="group" aria-label="Fond de carte">${Object.entries(B).map(([id, b]) => `<button type="button" data-fond="${id}" aria-pressed="${map.basemap === id}" title="${esc(b.detail)}${b.url ? " (en ligne)" : ""}">${esc(b.label)}</button>`).join("")}</div>
+        <p class="rs-menu-note">« Plan » fonctionne sans internet ; les autres fonds se chargent en ligne.</p>`;
       $("#nb-couches").textContent = all.filter((l) => S.layers.has(l.id)).length;
-      root.querySelectorAll("#seg-fond button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === map.basemap)));
       root.querySelectorAll("#seg-decoupage button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === map.decoupage)));
     };
     const setFond = (id) => { map.setBasemap(id); map.draw(); map.drawAreas(); menuCouches(); };
-    $("#seg-fond").onclick = (e) => { const v = e.target.closest("button")?.dataset.v; if (v) setFond(v); };
+    $("#menu-couches").onclick = (e) => { const f = e.target.closest("[data-fond]")?.dataset.fond; if (f) setFond(f); };
     $("#seg-decoupage").onclick = (e) => {
       const v = e.target.closest("button")?.dataset.v;
       if (!v) return;
@@ -117,7 +156,7 @@ window.HTB.pages = window.HTB.pages || {};
     $("#menu-couches").onchange = (e) => {
       const t = e.target;
       t.checked ? S.layers.add(t.value) : S.layers.delete(t.value);
-      $("#nb-couches").textContent = S.layers.size;
+      menuCouches();
       draw();
     };
 
@@ -186,7 +225,7 @@ window.HTB.pages = window.HTB.pages || {};
     const basculer = (id) => { S.virtual = S.virtual.includes(id) ? S.virtual.filter((x) => x !== id) : [...S.virtual, id]; refresh(); };
 
     // Onglets
-    root.querySelectorAll(".rs-onglets button").forEach((b) => (b.onclick = () => {
+    root.querySelectorAll(".rs-onglets button[data-tab]").forEach((b) => (b.onclick = () => {
       if (b.dataset.tab === "meteo") S.meteoOn = true;
       S.tab = b.dataset.tab;
       draw();
@@ -233,13 +272,16 @@ window.HTB.pages = window.HTB.pages || {};
       $("#regime").textContent = S.state.source === "historical" ? "Historique" : "Prévisionnel";
       $("#regime").className = `rs-etat-regime ${S.state.source === "historical" ? "hist" : "prev"}`;
       $("#bandeau").hidden = !S.simulation;
-      $("#bandeau").innerHTML = `<b>Simulation</b>${S.virtual.length ? `${S.virtual.map(esc).join(", ")} ${pl(S.virtual.length, "ouverte")} <button id="tout">Tout refermer</button>` : "cliquez sur une ligne pour l'ouvrir"}`;
+      $("#bandeau").innerHTML = `<b>Simulation</b>${S.virtual.length ? `${S.virtual.map((id) => esc(map.lineLabel(network.lines.find((l) => l.id === id) || { from: id, to: "" }))).join(", ")} ${pl(S.virtual.length, "ouverte")} <button id="tout">Tout refermer</button>` : "cliquez sur une ligne pour l'ouvrir"}`;
       $("#tout")?.addEventListener("click", () => { S.virtual = []; refresh(); });
-      $("#source").textContent = `${time.short(ctx.t)} · ${S.state.source === "historical" ? "historique" : "prévisionnel"}${api.mode === "api" ? " · API" : " · démo"}${meteoOn ? " · météo appliquée" : ""}`;
       $("#nb").textContent = nb || "";
       $("#nb").hidden = !nb;
       $("#meteo-actif").hidden = !S.meteoOn;
-      root.querySelectorAll(".rs-onglets button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === S.tab)));
+      root.querySelectorAll(".rs-onglets button[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === S.tab)));
+      const ouvert = !!S.selection || S.tab === "meteo";
+      if ($("#droite").hidden === ouvert) { $("#droite").hidden = !ouvert; placer(); }
+      $("#ouvrir-meteo").setAttribute("aria-pressed", String(S.tab === "meteo"));
+      $("#ouvrir-meteo").classList.toggle("on", S.meteoOn);
       contraintes($("#contraintes"));
       ({ selection, meteo }[S.tab] || selection)($("#onglet"));
     }
@@ -249,7 +291,7 @@ window.HTB.pages = window.HTB.pages || {};
       if (!iso.length && !risks.length) { el.innerHTML = `<div class="rs-vide ok">${ic("check", 26)}<b>Aucune contrainte</b><small>Aucun poste isolé, aucune ligne critique.</small></div>`; return; }
       el.innerHTML = `<ul class="rs-contraintes">
         ${iso.map((s) => `<li class="poste_isole" data-station="${esc(s)}" tabindex="0">${ic("isolated", 17)}<span><b>${esc(nom(s))}</b><small>Poste isolé du réseau principal</small></span></li>`).join("")}
-        ${risks.map((r) => `<li class="charge_elevee" data-line="${esc(r.line_id)}" tabindex="0">${ic("warning", 17)}<span><b>${esc(r.line_id)}</b><small>Critique : sa perte isolerait ${r.isolated_stations.map(nom).map(esc).join(", ")}</small></span></li>`).join("")}</ul>`;
+        ${risks.map((r) => `<li class="charge_elevee" data-line="${esc(r.line_id)}" tabindex="0">${ic("warning", 17)}<span><b>${esc(map.lineLabel(network.lines.find((l) => l.id === r.line_id) || { from: r.line_id, to: "" }))}</b><small>Critique : sa perte isolerait ${r.isolated_stations.map(nom).map(esc).join(", ")}</small></span></li>`).join("")}</ul>`;
       el.querySelectorAll("li").forEach((li) => (li.onkeydown = (e) => { if (e.key === "Enter") li.click(); }));
       el.querySelectorAll("li").forEach((li) => (li.onclick = () => choisir(li.dataset.line ? { type: "line", id: li.dataset.line } : { type: "station", id: li.dataset.station })));
     }
@@ -384,6 +426,7 @@ window.HTB.pages = window.HTB.pages || {};
     }
 
     refresh();
-    return () => { bar.destroy(); document.removeEventListener("keydown", onZoomKey); };
+    placer();
+    return () => { bar.destroy(); ro.disconnect(); document.removeEventListener("keydown", onZoomKey); };
   };
 })(window.HTB);

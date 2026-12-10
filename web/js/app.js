@@ -25,6 +25,12 @@
     page.innerHTML = `<div class="card rs-erreur"><h3>L'API ne répond pas</h3><p>${HTB.esc(err.message)}</p><p class="note">Lancer l'API (<code>python -m uvicorn src.api.app:app</code>) ou ouvrir la page sans <code>?api=</code> pour le mode démo.</p></div>`;
     return;
   }
+  // Couleurs des états de la configuration, disponibles pour la feuille de style (planning, puces).
+  for (const [k, v] of Object.entries(config.line_states)) document.documentElement.style.setProperty(`--etat-${k.replace(/_/g, "-")}`, v.color);
+  document.documentElement.style.setProperty("--poste", config.stations.color);
+  document.documentElement.style.setProperty("--alerte-n1", config.n1.isolated_station.color);
+  // Chaque poste est nommé d'après sa commune (les identifiants PosteNN restent visibles dans le détail).
+  HTB.NetworkMap.nameByCommune(network, HTB.COMMUNES);
   document.getElementById("mode-label").textContent = api.mode === "api" ? "Mode API" : "Mode démo · données fictives";
   const ctx = { config, network, t: "2025-03-11T10:00:00" };
 

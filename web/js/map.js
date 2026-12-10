@@ -11,11 +11,15 @@ window.HTB = window.HTB || {};
   // Fonds de carte. « hors-ligne » ne charge rien d'internet (règle du projet) ; les autres sont des
   // services publics sans clé, utilisables seulement avec une connexion.
   const IGN = (layer, format) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&STYLE=normal&TILEMATRIXSET=PM&FORMAT=${format}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`;
+  const OSM = "https://tile.openstreetmap.org/{z}/{x}/{y}.png", OSM_ATTR = "© les contributeurs d'OpenStreetMap";
   const BASEMAPS = {
-    "hors-ligne": { label: "Fond hors ligne", detail: "Contour de la Corse, sans internet" },
-    osm: { label: "Plan OpenStreetMap", detail: "Routes, villes, relief léger", url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", maxNativeZoom: 19, attribution: "© les contributeurs d'OpenStreetMap" },
+    "hors-ligne": { label: "Plan", detail: "Plan épuré, sans internet" },
+    osm: { label: "OSM", detail: "Plan OpenStreetMap : routes, villes", url: OSM, maxNativeZoom: 19, attribution: OSM_ATTR },
+    clair: { label: "Plan clair", detail: "Plan OpenStreetMap en gris clair", url: OSM, maxNativeZoom: 19, cls: "rs-tuiles-claires", attribution: OSM_ATTR },
+    sombre: { label: "Sombre", detail: "Plan OpenStreetMap assombri", url: OSM, maxNativeZoom: 19, cls: "rs-tuiles-sombres", dark: true, attribution: OSM_ATTR },
+    relief: { label: "Relief", detail: "Carte topographique OpenTopoMap", url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", maxNativeZoom: 17, attribution: "© OpenStreetMap, SRTM · style © OpenTopoMap (CC-BY-SA)" },
     ign: { label: "Plan IGN", detail: "Cartographie officielle", url: IGN("GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2", "image/png"), maxNativeZoom: 19, attribution: "© IGN Géoplateforme" },
-    satellite: { label: "Satellite (photographies aériennes)", detail: "Orthophotos IGN", url: IGN("ORTHOIMAGERY.ORTHOPHOTOS", "image/jpeg"), maxNativeZoom: 19, attribution: "© IGN Géoplateforme, orthophotos" },
+    satellite: { label: "Satellite", detail: "Photographies aériennes IGN", url: IGN("ORTHOIMAGERY.ORTHOPHOTOS", "image/jpeg"), maxNativeZoom: 19, dark: true, attribution: "© IGN Géoplateforme, orthophotos" },
   };
 
   /** Point dans un polygone GeoJSON (Polygon ou MultiPolygon), par lancer de rayon. */
@@ -36,7 +40,8 @@ window.HTB = window.HTB || {};
   }
 
   class NetworkMap {
-    constructor(container, { config, network, contour, onSelect, onArea }) {
+    constructor(container, { config, network, contour, onSelect, onArea, onFullscreen }) {
+      this.onFullscreen = onFullscreen;
       this.el = container;
       this.config = config;
       this.network = network;
@@ -47,6 +52,7 @@ window.HTB = window.HTB || {};
       this.linked = [];
       this.basemap = "hors-ligne";
       this.decoupage = "aucun";
+      this.pad = { top: 40, left: 40, right: 40, bottom: 40 };   // place prise par les panneaux flottants
       this.focusArea = null;
       this.rank = this.ranks();
       this.stationLL = new Map(network.stations.map((s) => [s.id, L.latLng(s.latitude, s.longitude)]));
@@ -69,14 +75,16 @@ window.HTB = window.HTB || {};
       this.tiles = null;
       this.setBasemap("hors-ligne");
 
+      this.places = L.layerGroup().addTo(m);
       this.areaLayer = L.layerGroup().addTo(m);
       this.areaLabels = L.layerGroup().addTo(m);
       this.net = L.layerGroup().addTo(m);
 
       container.insertAdjacentHTML("beforeend", `<div class="rs-zoom" role="group" aria-label="Zoom de la carte">
-          <button type="button" data-z="in" title="Zoomer (+)" aria-label="Zoomer">+</button><span></span>
-          <button type="button" data-z="out" title="Dézoomer (−)" aria-label="Dézoomer">−</button>
-          <button type="button" data-z="fit" class="ajuster" title="Voir tout le réseau (0)" aria-label="Voir tout le réseau">⤢</button></div>
+          <button type="button" data-z="in" title="Zoomer (+)" aria-label="Zoomer">${HTB.icon ? HTB.icon("plus", 18) : "+"}</button><span></span>
+          <button type="button" data-z="out" title="Dézoomer (−)" aria-label="Dézoomer">${HTB.icon ? HTB.icon("minus", 18) : "−"}</button>
+          <button type="button" data-z="fit" class="ajuster" title="Voir tout le réseau (0)" aria-label="Voir tout le réseau">${HTB.icon ? HTB.icon("target", 18) : "⤢"}</button>
+          <button type="button" data-z="plein" class="plein" title="Carte seule : masquer ou afficher les panneaux (F)" aria-label="Carte seule" aria-pressed="false">${HTB.icon ? HTB.icon("fit", 18) : "⛶"}</button></div>
         <div class="rs-tuiles-ko" hidden>Fond en ligne inaccessible (pas de connexion ?) : le fond hors ligne reste disponible.</div>`);
       const zoomBox = container.querySelector(".rs-zoom");
       L.DomEvent.disableClickPropagation(zoomBox);
@@ -86,11 +94,12 @@ window.HTB = window.HTB || {};
         if (z === "in") m.zoomIn();
         if (z === "out") m.zoomOut();
         if (z === "fit") this.fit();
+        if (z === "plein") this.onFullscreen?.();
       });
       L.control.scale({ position: "bottomright", imperial: false, maxWidth: 120 }).addTo(m);
 
-      m.on("zoomend", () => { this.draw(); this.drawAreaLabels(); this.updateZoomLabel(); });
-      m.on("moveend", () => this.drawAreaLabels());
+      m.on("zoomend", () => { this.draw(); this.drawAreaLabels(); this.drawPlaces(); this.updateZoomLabel(); });
+      m.on("moveend", () => { this.drawAreaLabels(); this.drawPlaces(); });
       m.on("move", () => { if (!this._syncing) this.linked.forEach((o) => o.follow(m.getCenter(), m.getZoom())); });
       m.on("click", () => this.onSelect?.(null));
       this.fit(false);
@@ -113,7 +122,7 @@ window.HTB = window.HTB || {};
       const items = [
         ...data.communes.features.map((f) => ({ kind: "commune", code: f.properties.code, nom: f.properties.nom, sub: `${f.properties.code} · ${epciName.get(f.properties.epci) || ""}`, key: norm(f.properties.nom + " " + f.properties.code) })),
         ...data.epcis.features.map((f) => ({ kind: "epci", code: f.properties.code, nom: f.properties.nom, sub: `Intercommunalité · ${f.properties.communes} communes`, key: norm(f.properties.nom) })),
-        ...this.network.stations.map((s) => ({ kind: "station", code: s.id, nom: s.name, sub: s.name !== s.id ? `Poste · ${s.id}` : "Poste", key: norm(s.name + " " + s.id) })),
+        ...this.network.stations.map((s) => ({ kind: "station", code: s.id, nom: s.name, sub: `Poste · ${s.official ? s.official + " · " : ""}${s.id}`, key: norm(`${s.name} ${s.official || ""} ${s.id}`) })),
       ];
       return { data, norm, epciName, stationCommune, items, byCode: new Map([...data.communes.features, ...data.epcis.features].map((f) => [f.properties.code, f])) };
     }
@@ -139,6 +148,11 @@ window.HTB = window.HTB || {};
       return { kind, code, nom: p.nom, population: p.population, epci: kind === "commune" ? { code: p.epci, nom: A.epciName.get(p.epci) } : null, communes: communes.length, stations };
     }
 
+    /** Libellé d'une ligne : « Poste A — Poste B » avec les noms affichés, et le circuit s'il y en a plusieurs. */
+    lineLabel(l) {
+      const n = (id) => this.network.stations.find((s) => s.id === id)?.name || id;
+      return `${n(l.from)} — ${n(l.to)}${l.circuit ? ` (${l.circuit})` : ""}`;
+    }
     /** Commune d'un poste (code et nom), ou null. */
     communeOf(stationId) {
       const code = this.areas?.stationCommune.get(stationId);
@@ -158,19 +172,21 @@ window.HTB = window.HTB || {};
       this.map.options.zoomDelta = b.url ? 1 : 0.5;
       if (b.url && this.map._loaded && !Number.isInteger(this.map.getZoom())) this.map.setZoom(Math.floor(this.map.getZoom()), { animate: false });
       if (b.url) {
-        this.tiles = L.tileLayer(b.url, { maxZoom: 18, maxNativeZoom: b.maxNativeZoom, attribution: b.attribution, crossOrigin: true });
+        this.tiles = L.tileLayer(b.url, { maxZoom: 18, maxNativeZoom: b.maxNativeZoom, attribution: b.attribution, crossOrigin: true, className: b.cls || "" });
         let failed = 0;
         this.tiles.on("tileerror", () => { if (++failed === 3) this.el.querySelector(".rs-tuiles-ko")?.removeAttribute("hidden"); });
         this.tiles.on("tileload", () => { failed = 0; this.el.querySelector(".rs-tuiles-ko")?.setAttribute("hidden", ""); });
         this.tiles.addTo(this.map);
         this.map.removeLayer(this.land);
       } else this.land.addTo(this.map);
+      if (this.places) this.drawPlaces();
     }
 
     /** Découpage affiché : "aucun", "communes" ou "epci". */
     setDecoupage(mode) {
       this.decoupage = mode;
       this.drawAreas();
+      this.drawPlaces();
     }
 
     drawAreas() {
@@ -180,7 +196,7 @@ window.HTB = window.HTB || {};
       const iso = new Set((this.opts.n1?.isolated_stations || []).map((s) => this.areas.stationCommune.get(s)).filter(Boolean));
       const isoEpci = new Set([...iso].map((c) => this.areas.byCode.get(c)?.properties.epci));
       const touched = (p) => (this.decoupage === "epci" ? isoEpci.has(p.code) : iso.has(p.code));
-      const sat = this.basemap === "satellite";
+      const sat = !!BASEMAPS[this.basemap].dark;
       const base = (p) => ({
         pane: "decoupage", renderer: this.R.decoupage,
         className: `rs-zone-l ${this.decoupage}${touched(p) ? " touchee" : ""}${this.focusArea === p.code ? " focus" : ""}${sat ? " sur-satellite" : ""}`,
@@ -216,7 +232,34 @@ window.HTB = window.HTB || {};
         const p = this.map.latLngToLayerPoint([lat, lon]);
         if (postes.some((q) => Math.abs(q.x - p.x) < 70 && Math.abs(q.y - p.y) < 16)) continue;
         L.marker([lat, lon], { pane: "zones-noms", interactive: false, keyboard: false,
-          icon: L.divIcon({ className: `rs-zone-nom ${this.decoupage}${this.basemap === "satellite" ? " sur-satellite" : ""}`, html: `<span>${esc(f.properties.nom.replace(/^(CC|CA) (de la |de l'|du |des |de )?/, ""))}</span>`, iconSize: null }) }).addTo(this.areaLabels);
+          icon: L.divIcon({ className: `rs-zone-nom ${this.decoupage}${BASEMAPS[this.basemap].dark ? " sur-satellite" : ""}`, html: `<span>${esc(f.properties.nom.replace(/^(CC|CA) (de la |de l'|du |des |de )?/, ""))}</span>`, iconSize: null }) }).addTo(this.areaLabels);
+      }
+    }
+
+    /**
+     * Noms des villes sur le plan hors ligne, à la manière d'un plan grand public : les communes les plus
+     * peuplées d'abord, davantage en zoomant. Une commune qui porte déjà un poste (donc son nom) est omise,
+     * comme un nom trop proche d'un poste ou d'un autre nom.
+     */
+    drawPlaces() {
+      this.places.clearLayers();
+      if (!this.areas || this.basemap !== "hors-ligne" || this.decoupage === "communes") return;
+      const z = this.map.getZoom(), view = this.map.getBounds().pad(0.05);
+      const seuil = z < 8.75 ? 2800 : z < 9.75 ? 1400 : z < 10.75 ? 600 : z < 11.75 ? 200 : 0;
+      const pris = new Set(this.network.stations.map((s) => s.commune).filter(Boolean));
+      const boxes = this.network.stations.map((s) => { const p = this.map.latLngToLayerPoint(this.stationLL.get(s.id)); return [p.x - 60, p.y - 14, p.x + 60, p.y + 14]; });
+      const list = this.areas.data.communes.features.filter((f) => (f.properties.population || 0) >= seuil && !pris.has(f.properties.nom))
+        .sort((a, b) => (b.properties.population || 0) - (a.properties.population || 0));
+      for (const f of list) {
+        const [lon, lat] = f.properties.label;
+        if (!view.contains([lat, lon])) continue;
+        const p = this.map.latLngToLayerPoint([lat, lon]), w = f.properties.nom.length * 3.4 + 6;
+        const box = [p.x - w, p.y - 9, p.x + w, p.y + 9];
+        if (boxes.some((o) => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1])) continue;
+        boxes.push(box);
+        const grande = (f.properties.population || 0) >= 9000;
+        L.marker([lat, lon], { pane: "zones-noms", interactive: false, keyboard: false,
+          icon: L.divIcon({ className: `rs-ville${grande ? " grande" : ""}`, html: `<span>${esc(f.properties.nom)}</span>`, iconSize: null }) }).addTo(this.places);
       }
     }
 
@@ -227,8 +270,9 @@ window.HTB = window.HTB || {};
       if (this.decoupage === "aucun" || (kind === "epci") !== (this.decoupage === "epci")) this.decoupage = kind === "epci" ? "epci" : "communes";
       this.focusArea = code;
       this.drawAreas();
+      this.drawPlaces();
       const [x0, y0, x1, y1] = f.properties.bbox;
-      if (fly) this.map.flyToBounds([[y0, x0], [y1, x1]], { padding: [60, 60], maxZoom: 13, duration: 0.6 });
+      if (fly) this.map.flyToBounds([[y0, x0], [y1, x1]], { ...this.padding(30), maxZoom: 13, duration: 0.6 });
       this.onArea?.(this.areaInfo(kind, code));
     }
     clearArea() { this.focusArea = null; this.drawAreas(); }
@@ -257,16 +301,29 @@ window.HTB = window.HTB || {};
       if (n1Changed && this.decoupage !== "aucun") this.drawAreas();
     }
     bounds() { return L.latLngBounds([...this.stationLL.values()]); }
+    /** Place occupée par les panneaux posés sur la carte : la vue utile est ce qui reste. */
+    setPadding(pad) {
+      const changed = ["top", "left", "right", "bottom"].some((k) => Math.abs((pad[k] ?? this.pad[k]) - this.pad[k]) > 4);
+      this.pad = { ...this.pad, ...pad };
+      if (changed && !this._moved) this.fit(false);
+    }
+    padding(extra = 0) {
+      const s = this.map.getSize(), p = this.pad;
+      // Si les panneaux ne laissent presque rien (petite fenêtre), on ignore leurs marges latérales.
+      const side = s.x - p.left - p.right > 260 ? [p.left, p.right] : [24, 24];
+      const vert = s.y - p.top - p.bottom > 200 ? [p.top, p.bottom] : [24, 24];
+      return { paddingTopLeft: [side[0] + extra, vert[0] + extra], paddingBottomRight: [side[1] + extra, vert[1] + extra] };
+    }
     fit(animate = true) {
       this._fitting = true;
-      this.map.fitBounds(this.bounds(), { paddingTopLeft: [40, 56], paddingBottomRight: [70, 40], animate });
+      this.map.fitBounds(this.bounds(), { ...this.padding(24), animate });
       this._moved = false;
       setTimeout(() => { this._fitting = false; }, animate ? 400 : 0);
     }
     zoom(f) { if (f > 1) this.map.zoomIn(); else this.map.zoomOut(); }
     focusLine(id) {
       const l = this.network.lines.find((x) => x.id === id);
-      if (l) this.map.flyToBounds(L.latLngBounds([this.stationLL.get(l.from), this.stationLL.get(l.to)]), { padding: [120, 120], maxZoom: 12, duration: 0.6 });
+      if (l) this.map.flyToBounds(L.latLngBounds([this.stationLL.get(l.from), this.stationLL.get(l.to)]), { ...this.padding(80), maxZoom: 12, duration: 0.6 });
     }
     updateZoomLabel() { const s = this.el.querySelector(".rs-zoom span"); if (s) s.textContent = `z ${this.map.getZoom().toLocaleString("fr-FR")}`; }
 
@@ -281,7 +338,7 @@ window.HTB = window.HTB || {};
       const isolated = new Set(o.n1?.isolated_stations || []);
       const virt = new Set(o.virtual || []);
       const meteo = new Map((o.meteo?.lines || []).map((x) => [x.line_id, x]));
-      const k = o.compact ? 0.92 : 1, sat = this.basemap === "satellite";
+      const k = o.compact ? 0.92 : 1, sat = !!BASEMAPS[this.basemap].dark;
       const P = (ll) => m.latLngToLayerPoint(ll), LL = (p) => m.layerPointToLatLng(p);
       const R = this.R, tags = [];
 
@@ -306,7 +363,7 @@ window.HTB = window.HTB || {};
         if (sat) L.polyline(pts, { ...base, renderer: R.reseau, pane: "reseau", color: "#0B1533", opacity: 0.55 * dim, weight: ep + 3 }).addTo(this.net);
         L.polyline(pts, { ...base, renderer: R.reseau, pane: "reseau", className: "rs-trait", color, weight: ep, opacity: dim, dashArray: dash, lineCap: dash ? "butt" : "round" }).addTo(this.net);
         const hit = L.polyline(pts, { renderer: R.reseau, pane: "reseau", color: "#000", opacity: 0, weight: T.hit, interactive: true, className: "rs-touche" }).addTo(this.net);
-        hit.bindTooltip(`<b>${esc(l.name || l.id)}</b><br>${esc(st.label)}`, { sticky: true, className: "rs-bulle", direction: "top", offset: [0, -8] });
+        hit.bindTooltip(`<b>${esc(this.lineLabel(l))}</b><br>${esc(st.label)}`, { sticky: true, className: "rs-bulle", direction: "top", offset: [0, -8] });
         hit.on("click", (e) => { L.DomEvent.stopPropagation(e); this.onSelect?.({ type: "line", id: l.id }); });
         const mid = L.point((p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
         const tr = o.transits?.[l.id];
@@ -333,7 +390,7 @@ window.HTB = window.HTB || {};
         if (show("stations")) {
           const c = L.circleMarker(ll, { renderer: R.postes, pane: "postes", className: "rs-pastille-l", radius: r, color: "#FFFFFF", weight: 2, fillColor: cfg.stations.color, fillOpacity: 1 }).addTo(this.net);
           const com = this.communeOf(st.id);
-          c.bindTooltip(`<b>${esc(st.name)}</b>${com && com.nom !== st.name ? `<br>${esc(com.nom)}` : ""}${isolated.has(st.id) ? "<br><em>isolé</em>" : ""}`, { className: "rs-bulle", direction: "top", offset: [0, -10] });
+          c.bindTooltip(`<b>${esc(st.name)}</b><br>${esc(st.official && !st.name.includes(st.official) ? `${st.official} · ${st.id}` : st.id)}${isolated.has(st.id) ? "<br><em>isolé</em>" : ""}`, { className: "rs-bulle", direction: "top", offset: [0, -10] });
           c.on("click", (e) => { L.DomEvent.stopPropagation(e); this.onSelect?.({ type: "station", id: st.id }); });
         }
         const lab = places.get(st.id);
@@ -398,6 +455,29 @@ window.HTB = window.HTB || {};
     return `<svg width="22" height="22" viewBox="-11 -11 22 22"><circle r="10" fill="${storm ? "#FFF3C4" : wind ? "#E3F2FD" : "#FFE3D6"}" stroke="${storm ? "#E8A000" : wind ? "#2B7BD8" : "#FE5815"}" stroke-width="1.6"/>${body}</svg>`;
   }
 
+  /**
+   * Nomme chaque poste d'après la commune où il se trouve (coordonnées du poste, contours embarqués).
+   * Plusieurs postes dans la même commune : « Commune · nom officiel » si ce nom est connu
+   * (config/noms_postes.csv, mode API), sinon « Commune 1 », « Commune 2 ». L'identifiant et le nom
+   * d'origine restent dans `id` et `official` ; la commune dans `commune`.
+   */
+  NetworkMap.nameByCommune = function (network, data) {
+    if (!data) return;
+    const groups = new Map();
+    for (const st of network.stations) {
+      if (st.official !== undefined || st.latitude == null) continue;
+      const f = data.communes.features.find((c) => { const b = c.properties.bbox; return st.longitude >= b[0] && st.longitude <= b[2] && st.latitude >= b[1] && st.latitude <= b[3] && inPolygon([st.longitude, st.latitude], c.geometry); });
+      st.official = st.name && st.name !== st.id ? st.name : null;
+      st.commune = f ? f.properties.nom : null;
+      if (f) groups.set(st.commune, [...(groups.get(st.commune) || []), st]);
+    }
+    for (const [commune, list] of groups) {
+      if (list.length === 1) { list[0].name = commune; continue; }
+      let n = 0;
+      list.sort((a, b) => a.id.localeCompare(b.id, "fr", { numeric: true }));
+      for (const st of list) st.name = st.official && st.official !== commune ? `${commune} · ${st.official}` : st.official === commune && list.filter((x) => x.official === commune).length === 1 ? commune : `${commune} ${++n}`;
+    }
+  };
   NetworkMap.BASEMAPS = BASEMAPS;
   HTB.NetworkMap = NetworkMap;
   HTB.esc = esc;
