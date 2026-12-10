@@ -44,13 +44,16 @@ def analyze_n1(
     open_line_ids: Iterable[str] | None = None,
     out_of_service_line_ids: Iterable[str] | None = None,
     added_lines: Iterable[Mapping] | None = None,
+    added_stations: Iterable[str] | None = None,
 ) -> dict:
     """Analyse topologique N-1 : postes isolés et risques par perte d'une seconde ligne.
 
     added_lines : lignes ajoutées virtuellement (renforcement simulé), {"line_id", "station_a", "station_b"} ;
     elles comptent comme disponibles, et leur propre perte est analysée comme celle des autres.
+    added_stations : identifiants de postes ajoutés virtuellement (projet), raccordés par added_lines.
     """
     station_ids = {station["id"] if "id" in station else station["name"] for station in stations}
+    station_ids |= set(added_stations or [])
     open_ids = set(open_line_ids or [])
     out_ids = set(out_of_service_line_ids or [])
 
@@ -127,4 +130,6 @@ def compare_risks(before: Mapping, after: Mapping) -> dict:
         "reconnected_stations": sorted(set(before["isolated_stations"]) - set(after["isolated_stations"])),
         "removed_risks": removed,
         "reduced_risks": reduced,
+        "risks_before": len(before["risks"]),
+        "risks_after": len(after["risks"]),
     }

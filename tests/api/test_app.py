@@ -222,3 +222,37 @@ def test_word_export_describes_the_reinforcement():
     text = "\n".join(p.text for p in Document(BytesIO(response.content)).paragraphs)
     assert "Sagone – Calvi (+Poste34-Poste15)" in text
     assert "Risque supprimé : la perte de Castirla – Corscia (Poste17-Poste19)" in text
+
+
+def test_n1_with_virtual_station_raccordee_en_boucle():
+    import json
+    stations = json.dumps([{"id": "V1", "name": "Galeria", "lat": 42.33, "lon": 8.60}])
+    params = {"t": "2027-06-19T10:00:00", "line_ids": "Poste24-Poste34",
+              "added_lines": "V1-Poste34,V1-Poste15", "added_stations": stations}
+    payload = client.get("/n1", params=params).json()
+    assert payload["virtual_stations"][0]["id"] == "V1"
+    assert "V1" not in payload["isolated_stations"]
+    assert payload["reinforcement"]["risks_before"] == 7
+    assert payload["reinforcement"]["risks_after"] < 7
+
+
+def test_n1_rejects_invalid_project():
+    import json
+    t = "2027-06-19T10:00:00"
+    assert client.get("/n1", params={"t": t, "added_lines": "V1-Poste34"}).status_code == 422
+    far = json.dumps([{"id": "V1", "name": "Paris", "lat": 48.8, "lon": 2.3}])
+    assert client.get("/n1", params={"t": t, "added_stations": far}).status_code == 422
+    assert client.get("/n1", params={"t": t, "added_stations": "{"}).status_code == 422
+
+
+def test_word_export_shows_virtual_station():
+    import json
+    from io import BytesIO
+    from docx import Document
+    stations = json.dumps([{"id": "V1", "name": "Galeria", "lat": 42.33, "lon": 8.60}])
+    params = {"t": "2027-06-19T10:00:00", "added_lines": "V1-Poste34", "added_stations": stations}
+    response = client.get("/export/word", params=params)
+    assert response.status_code == 200
+    assert "simulation" in response.headers["content-disposition"]
+    text = "\n".join(p.text for p in Document(BytesIO(response.content)).paragraphs)
+    assert "Galeria (projet)" in text
