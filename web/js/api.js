@@ -62,8 +62,7 @@ window.HTB = window.HTB || {};
     capacity: (id) => capacityCache[id] || null,
     antenna: (id) => (base ? (antennaCache && antennaCache[id]) || null : E.antenna(id)),
     // Calculs de l'interface, sur les données de démonstration (pas encore de route d'API) :
-    // frise de risque, conflits du programme, import d'un programme, météo embarquée.
-    frise: (period) => E.frise(period),
+    // conflits du programme, import d'un programme, météo embarquée.
     conflicts: () => E.conflicts(),
     works: () => E.works(),
     importWorks: (text, name) => E.importWorks(text, name),

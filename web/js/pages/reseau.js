@@ -1,6 +1,6 @@
 // Page « Réseau à l'instant » : la carte à la date et l'heure choisies, les contraintes (postes isolés,
 // lignes critiques N-1), le détail d'un ouvrage, la simulation (consignation virtuelle), la météo du
-// réseau, les exports et la frise de risque.
+// réseau et les exports.
 window.HTB = window.HTB || {};
 window.HTB.pages = window.HTB.pages || {};
 (function (HTB) {
@@ -38,7 +38,6 @@ window.HTB.pages = window.HTB.pages || {};
         </section>
         <div class="rs-surcouche">
           <div class="rs-outils-barre card" id="outils">
-            <div class="grp grp-temps"><span class="etq">Date et heure de l'état affiché</span><div id="temps"></div></div>
             <div class="grp grp-recherche"><span class="etq">Recherche</span>
               <div class="rs-recherche-carte" id="recherche">
                 ${ic("search", 16)}
@@ -89,8 +88,10 @@ window.HTB.pages = window.HTB.pages || {};
             </div>
             <div class="rs-onglet" id="onglet"></div>
           </aside>
-          <section class="card rs-curseur-carte" id="curseur-carte" aria-label="Curseur temporel et repères des coupures"><div id="curseur"></div></section>
-          <section class="card rs-frise-carte" id="bas" hidden><div class="rs-frise" id="frise"></div></section>
+          <section class="card rs-curseur-carte" id="curseur-carte" aria-label="Date, heure et curseur temporel">
+            <div class="grp grp-temps"><span class="etq">Date et heure de l'état affiché</span><div id="temps"></div></div>
+            <div id="curseur"></div>
+          </section>
         </div>
       </div>`;
     const $ = (s) => root.querySelector(s);
@@ -104,8 +105,7 @@ window.HTB.pages = window.HTB.pages || {};
       if (!scene.isConnected) return;
       const R = scene.getBoundingClientRect(), box = (id) => { const e = $(id); return e && !e.hidden && e.offsetParent ? e.getBoundingClientRect() : null; };
       const seule = scene.classList.contains("carte-seule"), etroit = R.width < 900;
-      const o = box("#outils"), g = box("#gauche"), d = box("#droite"), c = box("#curseur-carte"), f = box("#bas");
-      const b = c || f ? { top: Math.min(c?.top ?? Infinity, f?.top ?? Infinity) } : null;
+      const o = box("#outils"), g = box("#gauche"), d = box("#droite"), b = box("#curseur-carte");
       const pad = {
         top: !seule && o ? o.bottom - R.top + 8 : 12,
         left: !seule && !etroit && g && !$("#gauche").classList.contains("replie") ? g.right - R.left + 8 : 12,
@@ -122,7 +122,7 @@ window.HTB.pages = window.HTB.pages || {};
       placer();
     }
     const ro = new ResizeObserver(placer);
-    ["#outils", "#gauche", "#droite", "#curseur-carte", "#bas", "#scene"].forEach((id) => ro.observe($(id)));
+    ["#outils", "#gauche", "#droite", "#curseur-carte", "#scene"].forEach((id) => ro.observe($(id)));
     $("#replier").onclick = () => {
       const r = $("#gauche").classList.toggle("replie");
       $("#replier").setAttribute("aria-expanded", String(!r));
@@ -181,7 +181,6 @@ window.HTB.pages = window.HTB.pages || {};
       t.checked ? S.layers.add(t.value) : S.layers.delete(t.value);
       menuCouches();
       draw();
-      if (t.value === "risk_timeline") frise();
     };
 
     // Recherche d'une commune, d'un EPCI ou d'un poste : liste au fil de la frappe, ↑ ↓ Entrée, Échap.
@@ -341,7 +340,6 @@ window.HTB.pages = window.HTB.pages || {};
       if (seq !== refreshSeq || t !== ctx.t) return;
       Object.assign(S, { state, n1, transits, erreurProjet, meteo: api.meteo(t) });
       draw();
-      frise();
     }
 
     function draw() {
@@ -676,34 +674,6 @@ window.HTB.pages = window.HTB.pages || {};
       el.querySelector("#sur-carte").onchange = (e) => { S.meteoOn = e.target.checked; draw(); };
       el.querySelector("#prochain")?.addEventListener("click", () => { ctx.t = `${suivant.day}T12:00:00`; bar.set(ctx.t); refresh(); });
       el.querySelectorAll("li[data-line]").forEach((li) => { li.onclick = () => { map.focusLine(li.dataset.line); choisir({ type: "line", id: li.dataset.line }, true); }; li.onkeydown = (e) => { if (e.key === "Enter") li.click(); }; });
-    }
-
-    // Frise de risque : une barre par jour (lignes ouvertes), rouge si un poste est isolé ; conflits en violet.
-    let friseCache = {};
-    function frise() {
-      // Couche « Frise de risque » (config/config.yaml, display.layers) : masquée, rien à calculer.
-      const bas = $("#bas"), on = S.layers.has("risk_timeline");
-      if (bas.hidden === on) { bas.hidden = !on; placer(); }
-      if (!on) return;
-      const period = ctx.t < "2026" ? "historical" : "forecast";
-      const pts = (friseCache[period] ||= api.frise(period));
-      const conflits = period === "forecast" ? api.conflicts() : [];
-      const [a, b] = api.periods()[period], ms0 = time.toMs(a), ms1 = time.toMs(b), Wd = 1000, H = 54;
-      const x = (t) => ((time.toMs(t) - ms0) / (ms1 - ms0)) * Wd;
-      const max = Math.max(4, ...pts.map((p) => p.open)), bw = Wd / pts.length;
-      $("#frise").innerHTML = `<div class="rs-frise-tete"><b>Frise de risque</b><span>lignes ouvertes par jour · <i class="k-r"></i> jour avec poste isolé${conflits.length ? ` · <i class="k-c"></i> conflit de travaux` : ""}</span><span class="rs-frise-info" id="frise-info"></span></div>
-        <svg viewBox="0 0 ${Wd} ${H}" preserveAspectRatio="none">
-          <rect x="0" y="0" width="${Wd}" height="${H}" fill="${period === "historical" ? "#F3F5FA" : "#FFF6F1"}"/>
-          ${conflits.map((c) => `<rect x="${x(c.start)}" y="0" width="${Math.max(2, x(c.end) - x(c.start))}" height="${H}" fill="#7A4FC8" opacity=".16"/>`).join("")}
-          ${pts.map((p, i) => { const h = (p.open / max) * (H - 14); return `<rect x="${i * bw}" y="${H - 4 - h}" width="${Math.max(1, bw - 0.6)}" height="${h}" fill="${p.isolated ? "#D92D20" : "#9DB6E4"}"/>`; }).join("")}
-          <line x1="${x(ctx.t)}" x2="${x(ctx.t)}" y1="0" y2="${H}" stroke="#FE5815" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
-        </svg>
-        <div class="rs-frise-axe"><span>${esc(time.short(a))}</span><span class="bascule" style="left:50%">${period === "historical" ? "historique 2025" : "prévisionnel 2027"}</span><span>${esc(time.short(b))}</span></div>`;
-      const svg = $("#frise svg");
-      const at = (e) => { const r = svg.getBoundingClientRect(); return Math.min(pts.length - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * pts.length))); };
-      svg.onclick = (e) => { const p = pts[at(e)]; ctx.t = p.t; bar.set(p.t); refresh(); };
-      svg.onmousemove = (e) => { const p = pts[at(e)]; $("#frise-info").textContent = `${time.short(p.t).replace(/ \d+h$/, "")} — ${p.open} ouverte(s)${p.isolated ? `, ${p.isolated} poste(s) isolé(s)` : ""}`; };
-      svg.onmouseleave = () => { $("#frise-info").textContent = ""; };
     }
 
     refresh();
