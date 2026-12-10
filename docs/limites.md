@@ -10,6 +10,10 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 - **Pas horaire.** L'état est connu heure par heure.
 - **Fuseau horaire non confirmé.** Le jeu contient l'heure `2025-03-30 02:00`, qui n'existe pas en heure de Paris. Les horodatages sont traités tels quels, sans conversion.
 - **Pas de transformateurs, disjoncteurs ni jeux de barres.** Le classeur ne les décrit pas. Les sous-schémas des postes et la couche transformateurs restent donc simplifiés.
+- **Coordonnées réelles.** Les noms des postes sont anonymisés, mais leurs coordonnées sont celles du classeur EDF : un poste reste repérable sur une carte. Les brouiller reste à décider.
+- **Poste sans coordonnées.** Un poste cité par une ligne n'a pas de coordonnées dans le classeur. Le jeu de démo lui en invente, près de son voisin ; avec le classeur réel, il est importé sans position.
+- **Capacité de reprise manquante.** `Poste29` n'a pas de limite de reprise N-2 (valeur vide dans la source, `NULL` en base).
+- **Contraintes inventées.** Les textes de contraintes du classeur sont des textes de remplissage ; le jeu de démo les remplace par des textes générés, marqués « contrainte fictive ».
 - **Unités supposées.** Les transits et les consommations sont supposés en MW, en attente de confirmation par EDF.
 - **Open data.** Les données du portail open data Corsica ne sont pas utilisées.
 

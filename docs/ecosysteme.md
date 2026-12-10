@@ -32,7 +32,8 @@ Aucune brique n'appelle de service externe : tout fonctionne hors ligne.
 
 | Format | Produit par | Contenu |
 |---|---|---|
-| SQLite `.db` | `scripts/create_db.py`, `scripts/import_data.py` | Base du réseau, schéma dans `src/db/schema.sql`. |
+| CSV (UTF-8, séparateur virgule) | `scripts/make_demo.py` | Jeu de démo anonymisé `data/demo/`, à partir du classeur réel. |
+| SQLite `.db` | `scripts/create_db.py`, `scripts/import_data.py` | Base du réseau, schéma dans `src/db/schema.sql`. Données horaires au format long : environ 1,3 million de rangées. |
 | JSON | API FastAPI | Topologie, état à t, différence, contraintes, risques N-1. |
 | SVG | Interface web | Schéma affiché, avec les couches visibles. |
 | Word `.docx` | `src/exports/` | Document de la journée : schéma, lignes ouvertes, alertes, contraintes. |
