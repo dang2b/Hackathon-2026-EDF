@@ -14,6 +14,7 @@ Briques utilisées, versions, et formats d'entrée et de sortie. Les versions Py
 | FastAPI | 0.166.0 | API JSON entre le calcul et l'interface. |
 | Uvicorn | 0.56.0 | Serveur HTTP local de l'API. |
 | python-docx | 1.2.0 | Génération du document Word de la journée. |
+| Pillow | 13.0.0 | Dessin du schéma du réseau (PNG) inséré dans le document Word : proportions géographiques, noms des postes, légende. Police Inter embarquée (`web/vendor/fonts/`). |
 | pytest | 9.2.0 | Tests automatisés. |
 | httpx | 0.29.0 | Client HTTP des tests de l'API. |
 | HTML, CSS, JavaScript | sans bibliothèque | Interface (`web/`) : schéma en SVG dessiné directement, sans outil de construction ni dépendance externe. |

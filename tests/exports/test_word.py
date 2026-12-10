@@ -36,3 +36,47 @@ def test_word_report_shows_real_station_names_with_identifier():
     text = "\n".join(p.text for p in Document(build_word_report("2025-03-11T10:00:00", network, [])).paragraphs)
     assert "Ville A (A)" in text
     assert "\nB\n" in f"\n{text}\n"
+
+
+def _corsica_like_network():
+    # Deux postes alignés nord-sud et deux est-ouest, à la latitude de la Corse.
+    stations = [
+        {"id": "N", "name": "Nord", "latitude": 43.0, "longitude": 9.0},
+        {"id": "S", "name": "Sud", "latitude": 41.4, "longitude": 9.0},
+        {"id": "O", "name": "Ouest", "latitude": 42.2, "longitude": 8.6},
+        {"id": "E", "name": "Est", "latitude": 42.2, "longitude": 9.5},
+    ]
+    lines = [
+        {"line_id": "N-S", "from": "N", "to": "S", "state": "energized"},
+        {"line_id": "O-E", "from": "O", "to": "E", "state": "out_of_service"},
+    ]
+    return {"stations": stations, "lines": lines}
+
+
+def test_network_image_keeps_geographic_proportions():
+    from PIL import Image
+
+    from src.exports.word import build_network_png
+
+    with Image.open(build_network_png(_corsica_like_network())) as image:
+        # 1,6° de latitude contre 0,9° de longitude (×cos 42°) : l'île est plus haute que large.
+        assert image.height > image.width
+
+
+def test_network_image_uses_configured_colors():
+    from PIL import Image
+
+    from src.exports.word import build_network_png
+
+    styles = {"out_of_service": {"color": "#FF00FF", "label": "Coupée"}}
+    with Image.open(build_network_png(_corsica_like_network(), styles)) as image:
+        colors = {color for _, color in image.convert("RGB").getcolors(maxcolors=1_000_000)}
+    assert (255, 0, 255) in colors
+
+
+def test_network_image_fits_on_a_page():
+    from docx.shared import Inches
+
+    document = Document(build_word_report("2025-03-11T10:00:00", _corsica_like_network(), []))
+    picture = document.inline_shapes[0]
+    assert picture.width <= Inches(6.3) and picture.height <= Inches(8.31)
