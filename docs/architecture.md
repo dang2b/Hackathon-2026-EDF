@@ -68,7 +68,7 @@ Défini dans [`src/db/schema.sql`](../src/db/schema.sql). Les horodatages sont s
 
 ## Paramétrage
 
-`config/config.yaml` contient les chemins (classeur réel, jeu de démo, base) et les paramètres d'anonymisation. Les couleurs d'état, les couches et les seuils y seront ajoutés : on change le comportement sans toucher au code.
+`config/config.yaml` contient les chemins (classeur réel, jeu de démo, base, noms des postes, open data), les paramètres du jeu de démo et l'affichage (couleurs, libellés et traits des états, couches, unités), servi par `GET /config`. `config/noms_postes.csv` donne le nom affiché de chaque poste. On change le comportement sans toucher au code.
 
 ## Qualité
 

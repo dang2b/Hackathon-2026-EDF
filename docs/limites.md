@@ -2,6 +2,8 @@
 
 Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à compléter jusqu'au gel de 12h le jour 2.
 
+**Prototype pédagogique** (notice EDF) : il ne doit pas guider des manœuvres réelles.
+
 ## Données
 
 - **Noms des postes.** Les identifiants restent `PosteNN` ; les noms réels, autorisés par EDF, sont affichés à partir de `config/noms_postes.csv`. 34 postes portent le **nom officiel de leur poste source**, tiré de l'open data EDF Corse (jeu « Capacités d'accueil du réseau - Corse ») : la correspondance avec les identifiants suit l'ordre alphabétique des noms et la commune où se trouve chaque poste, à faire confirmer par EDF. Poste44 et Poste45, absents de l'open data, gardent un nom de commune ou de site. Le poste « LORETO » du classeur, sans coordonnées, est rattaché à `Poste24` (Loreto) par `demo.station_aliases` dans `config/config.yaml` : la ligne `LORETO-Poste34` devient `Poste24-Poste34`. Rattachement à faire confirmer par EDF. Le mode démo sans API affiche toujours les identifiants. Les textes de contraintes sont fictifs.
@@ -9,9 +11,9 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 - **Périodes couvertes.** Historique et transits : année 2025. Prévisionnel : année 2027. Le mode (historique ou prévisionnel) est choisi d'après la période qui contient la date. Une date hors de ces périodes, par exemple en 2026, est refusée : l'API renvoie une erreur 422 qui indique les périodes couvertes.
 - **Pas horaire.** L'état est connu heure par heure.
 - **Fuseau horaire non confirmé.** Le jeu contient l'heure `2025-03-30 02:00`, qui n'existe pas en heure de Paris. Les horodatages sont traités tels quels, sans conversion.
-- **Pas de transformateurs, disjoncteurs ni jeux de barres.** Le classeur ne les décrit pas. Les sous-schémas des postes et la couche transformateurs restent donc simplifiés.
-- **Coordonnées réelles.** Les noms des postes sont anonymisés, mais leurs coordonnées sont celles du classeur EDF : un poste reste repérable sur une carte. Décision d'équipe : elles sont conservées telles quelles, car EDF les fournit dans un jeu de référence déjà anonymisé.
-- **Poste sans coordonnées.** Un poste cité par une ligne n'a pas de coordonnées dans le classeur. Le jeu de démo lui en invente, près de son voisin ; avec le classeur réel, il est importé sans position.
+- **Pas de transformateurs, disjoncteurs ni jeux de barres.** Le classeur ne les décrit pas. Les sous-schémas des postes et la couche transformateurs restent donc simplifiés, et seules les lignes peuvent être consignées virtuellement (la notice EDF cite aussi les disjoncteurs et les jeux de barres 90 kV).
+- **Coordonnées réelles.** Les coordonnées des postes sont celles du classeur EDF. Décision d'équipe : elles sont conservées telles quelles, car EDF les fournit dans un jeu de référence déjà anonymisé.
+- **Poste sans coordonnées.** Le classeur cite « LORETO » sans coordonnées : `make_demo.py` le rattache à `Poste24` (`demo.station_aliases`). Un autre poste inconnu recevrait un nouvel identifiant et des coordonnées inventées près de son voisin ; importé directement depuis le classeur réel, il reste sans position.
 - **Capacité de reprise manquante.** `Poste29` n'a pas de limite de reprise N-2 (valeur vide dans la source, `NULL` en base).
 - **Contraintes inventées.** Les textes de contraintes du classeur sont des textes de remplissage ; le jeu de démo les remplace par des textes générés, marqués « contrainte fictive ».
 - **Unités supposées.** Les transits et les consommations sont supposés en MW, en attente de confirmation par EDF.

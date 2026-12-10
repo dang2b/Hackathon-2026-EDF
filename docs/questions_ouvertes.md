@@ -22,6 +22,8 @@ Questions à poser aux organisateurs ou à trancher dans l'équipe. Mettre à jo
 | 6 | Que représente un « état spécial » (dégradé, annotation) dans les données ? | La disponibilité ne vaut que 0 ou 1. | Logique, Interface | |
 | 7 | L'historique couvre 2025 et le prévisionnel 2027 : faut-il gérer 2026 ? | Une date de 2026 n'a aucune donnée. | Logique | Choix de l'équipe : la date est refusée (erreur 422 avec les périodes couvertes). |
 | 8 | Quelle machine sert à la présentation (OS, Python, Docker, sortie vidéo) ? | Il faut y tester la démo avant 15h30. | Pitch | |
+| 9 | Le poste « LORETO » du classeur (ligne `LORETO-Poste34`, sans coordonnées) est-il bien Loreto, `Poste24` ? | Sinon un poste en antenne fictif crée de fausses alertes N-1. | Données | Rattaché à `Poste24` (`demo.station_aliases`). L'exemple de la notice (Loretto/Sagone puis Castirla/Corscia) est retrouvé par le calcul. À confirmer par EDF. |
+| 10 | La correspondance `PosteNN` → nom officiel (ordre alphabétique et commune) est-elle juste ? | Les noms affichés en dépendent. | Données | 34 postes rapprochés de l'open data EDF Corse. À confirmer par EDF. |
 
 ## À trancher dans l'équipe
 

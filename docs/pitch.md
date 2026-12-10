@@ -8,7 +8,7 @@ Présentation de 5 minutes, jour 2 à 15h30. La démo en direct prend plus de la
 | 2 | Notre réponse | 0:15 | Une phrase : « l'état du réseau HTB à n'importe quelle date, passé ou prévu, et les postes en danger ». Les actions : voir, basculer, simuler, comparer, exporter. | Le produit en une phrase. |
 | 3 | Démo en direct | 2:50 | Parcours de `docs/scenario_demo.md` : 9 janvier 2025 (historique), 8 mars 2027 (prévisionnel), alertes N-1 et consignation virtuelle, comparaison 5 mars / 8 mars 2027, exports. Vidéo de secours prête. | Ça marche, sur un cas concret. |
 | 4 | Comment c'est construit | 0:25 | Schéma de `docs/architecture.md` : import → SQLite → calcul pur Python → API → interface. Paramétrage par `config/config.yaml`, sans toucher au code. | C'est maintenable et adaptable par EDF. |
-| 5 | Qualité et sécurité | 0:30 | Données réelles jamais dans le dépôt, jeu de démo anonymisé et vérifié par des tests, 100 % hors ligne, API locale, requêtes SQL paramétrées, testé sur macOS, Linux et Windows. | On peut faire confiance au prototype. |
+| 5 | Qualité et sécurité | 0:30 | Données réelles hors du dépôt (seuls les noms des postes, autorisés par EDF), jeu de démo vérifié par des tests, 100 % hors ligne, API locale, requêtes SQL paramétrées, testé sur macOS, Linux et Windows. | On peut faire confiance au prototype. |
 | 6 | Limites et suite | 0:30 | 2 ou 3 limites honnêtes (`docs/limites.md`, notamment l'analyse N-1 topologique) et la suite : N-1 électrique (reports de charge), alerte automatique quand un poste isolé dépasse sa limite de reprise, branchement sur les sources réelles. Déjà faits en bonus, à citer si le temps le permet : animation temporelle, couche des transits, charge des postes en antenne. | On sait où on en est, et où aller. |
 
 Total : 5:00. Si la démo déborde, couper dans la diapositive 4.
@@ -20,7 +20,7 @@ Rang 1 = le plus important (cahier des charges). Donner le plus de temps et de p
 ## Règles pour les slides
 
 - Une idée par diapositive, peu de texte : le détail se dit à l'oral.
-- Captures d'écran du prototype sur le jeu de démo uniquement (noms `PosteNN`).
+- Captures d'écran du prototype sur le jeu de démo, en mode API (noms réels des postes, autorisés par EDF).
 
 ## Préparation
 

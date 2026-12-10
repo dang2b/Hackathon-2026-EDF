@@ -6,7 +6,7 @@ Briques utilisées, versions, et formats d'entrée et de sortie. Les versions Py
 
 | Brique | Version | Rôle |
 |---|---|---|
-| Python | 3.11 minimum | Langage de l'import, du calcul, de l'API et des exports. Testé sous 3.15. |
+| Python | 3.11 minimum | Langage de l'import, du calcul, de l'API et des exports. Testé sous 3.13 (Linux) et 3.15 (macOS). |
 | pandas | 3.1.2 | Lecture du classeur Excel et des CSV, mise en forme des données à l'import. |
 | openpyxl | 3.1.5 | Lecture des fichiers `.xlsx` par pandas. |
 | PyYAML | 6.0.4 | Lecture de `config/config.yaml`. |
@@ -27,8 +27,9 @@ Aucune brique n'appelle de service externe : tout fonctionne hors ligne.
 | Format | Fichier | Contenu |
 |---|---|---|
 | Excel `.xlsx` | `data/raw/reseau_et_contraintes_reference.xlsx` (local, jamais committé) | Classeur de référence EDF, 8 feuilles. Décrit dans `AGENTS.md`, section 4. |
+| CSV (UTF-8, séparateur virgule) | `config/noms_postes.csv` | Nom affiché de chaque poste (`poste,nom,poste_source`). |
 | CSV (UTF-8, séparateur virgule) | `data/demo/*.csv` | Jeu de démo anonymisé : un fichier par feuille, même structure que le classeur. |
-| YAML | `config/config.yaml` | Chemins, paramètres d'anonymisation, puis couleurs, couches et seuils. |
+| YAML | `config/config.yaml` | Chemins, paramètres du jeu de démo, affichage (couleurs, libellés, couches, unités). |
 
 ## Formats de sortie
 
