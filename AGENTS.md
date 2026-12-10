@@ -19,7 +19,7 @@ Contexte : hackathon EDF, une journée et demie. Présentation de 5 minutes le j
 
 ## 2. Contraintes non négociables
 
-- **Données anonymisées uniquement dans le dépôt.** Noms de lignes et de postes fictifs, contraintes inventées. Aucune donnée réelle n'est committée, même temporairement.
+- **Données réelles hors du dépôt, sauf les noms de postes autorisés.** Contraintes inventées. Le classeur, les documents EDF et toute autre donnée réelle ne sont jamais committés, même temporairement. Exception autorisée par EDF (10/12/2026) : les noms réels des postes, dans `config/noms_postes.csv`. Les identifiants `PosteNN` restent les clés du code et de la base.
 - **Paramétrage sans modification du code.** Les couches, les seuils, les couleurs d'état et les chemins de données passent par un fichier de configuration.
 - **Fonctionnement hors ligne.** Pas d'appel réseau au lancement ni pendant la démo. Les bibliothèques JavaScript sont vendues dans le dépôt.
 - **Exécution sur machines personnelles, Linux, Windows et macOS.** Le code doit tourner sur les trois sans adaptation. Versions Python figées dans `requirements.txt`.
@@ -75,7 +75,8 @@ EDF fournit un classeur Excel de référence (`reseau_et_contraintes_reference.x
 | `contrainte_postes_antenne` | consommation hebdomadaire de 28 postes et limites de reprise N-2 hiver et été ; noms des postes sur la 4e ligne |
 
 Points d'attention :
-- Un poste porte encore un nom réel et n'a pas de coordonnées. `scripts/make_demo.py` le renomme et lui invente des coordonnées.
+- Un poste porte encore un nom réel et n'a pas de coordonnées. `scripts/make_demo.py` lui donne l'identifiant `Poste46` et lui invente des coordonnées ; son nom réel est affiché via `config/noms_postes.csv`.
+- Noms réels des postes : autorisés par EDF (10/12/2026). `config/noms_postes.csv` (colonnes `poste,nom`) associe chaque identifiant `PosteNN` à son nom affiché ; un poste absent garde son identifiant. Le classeur ne donne pas cette correspondance : elle est à remplir à partir des informations d'EDF, jamais devinée.
 - Le classeur ne décrit ni transformateurs, ni disjoncteurs, ni jeux de barres.
 - Les coordonnées des postes sont réelles. Décision d'équipe : elles ne sont pas brouillées (jeu de référence fourni par EDF déjà anonymisé).
 
@@ -219,6 +220,7 @@ Une fonctionnalité est terminée quand :
 - Couche transits : possible, à partir de `lignes_puissance_histo` (2025 seulement).
 - Classement du jury : rang 1 = le plus important (« de 1 (le plus important) à 10 », selon le cahier des charges).
 - Coordonnées des postes : conservées telles quelles, sans bruit aléatoire.
+- Noms réels des postes : autorisés par EDF (10/12/2026), affichés depuis `config/noms_postes.csv` ; identifiants `PosteNN` inchangés.
 - Nom des branches : `feat/<nom>`.
 - Vue : les coordonnées étant fournies, une carte géographique est possible, sans tuiles de fond (hors ligne).
 

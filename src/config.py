@@ -1,5 +1,6 @@
 """Lecture du fichier de configuration (config/config.yaml)."""
 
+import csv
 import re
 from pathlib import Path
 
@@ -51,3 +52,28 @@ def load_display(path: Path = DEFAULT_CONFIG) -> dict:
     display = load_config(path)["display"]
     validate_display(display)
     return display
+
+
+def load_station_names(path: Path | None = None) -> dict[str, str]:
+    """Noms réels des postes : {identifiant PosteNN: nom affiché}.
+
+    Fichier CSV à deux colonnes (poste, nom), chemin lu dans paths.station_names.
+    Fichier absent ou nom vide : le poste garde son identifiant.
+    """
+    if path is None:
+        relative = load_config()["paths"].get("station_names")
+        if not relative:
+            return {}
+        path = resolve(relative)
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8", newline="") as handle:
+        rows = csv.DictReader(handle)
+        if rows.fieldnames is None or not {"poste", "nom"} <= set(rows.fieldnames):
+            raise ValueError(f"Configuration invalide : {path} doit avoir les colonnes poste,nom")
+        names = {}
+        for row in rows:
+            station, name = (row["poste"] or "").strip(), (row["nom"] or "").strip()
+            if station and name:
+                names[station] = name
+    return names

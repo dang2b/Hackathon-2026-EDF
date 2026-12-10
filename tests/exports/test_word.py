@@ -19,3 +19,13 @@ def test_word_report_contains_network_and_constraints():
     assert "Schéma de fonctionnement HTB" in text
     assert "Maintenir une capacité de secours." in text
     assert "Poste" not in text or "Aucun poste" not in text
+
+
+def test_word_report_shows_real_station_names_with_identifier():
+    network = {
+        "lines": [{"line_id": "A-B", "state": "energized", "from": "A", "to": "B"}],
+        "stations": [{"id": "A", "name": "Ville A"}, {"id": "B", "name": "B"}],
+    }
+    text = "\n".join(p.text for p in Document(build_word_report("2025-03-11T10:00:00", network, [])).paragraphs)
+    assert "Ville A (A)" in text
+    assert "\nB\n" in f"\n{text}\n"

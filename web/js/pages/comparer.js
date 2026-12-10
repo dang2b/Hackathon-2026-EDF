@@ -15,6 +15,7 @@ window.HTB.pages = window.HTB.pages || {};
 
   HTB.pages.comparer = function (root, ctx) {
     const { config, network } = ctx;
+    const nom = (id) => network.stations.find((s) => s.id === id)?.name || id;
     const C = { a: ctx.t, b: clampB(time.addHours(ctx.t, 168)), mode: "difference" };
     function clampB(t) { const p = api.periods()[ctx.t < "2026" ? "historical" : "forecast"]; return time.clamp(t, p[0], p[1]); }
     root.innerHTML = `
@@ -68,7 +69,7 @@ window.HTB.pages = window.HTB.pages || {};
       const keys = (n) => new Set([...n.isolated_stations.map((s) => "P:" + s), ...n.risks.map((r) => "L:" + r.line_id)]);
       const ka = keys(na), kb = keys(nb);
       const apparues = [...kb].filter((k) => !ka.has(k)), levees = [...ka].filter((k) => !kb.has(k));
-      const libelle = (k, n) => (k.startsWith("P:") ? `Poste ${k.slice(2)} isolé` : `${k.slice(2)} critique : sa perte isolerait ${n.risks.find((r) => r.line_id === k.slice(2))?.isolated_stations.join(", ")}`);
+      const libelle = (k, n) => (k.startsWith("P:") ? `${nom(k.slice(2))} isolé` : `${k.slice(2)} critique : sa perte isolerait ${n.risks.find((r) => r.line_id === k.slice(2))?.isolated_stations.map(nom).join(", ")}`);
 
       $("#synthese").innerHTML = `
         <div><span>Lignes qui changent</span><b>${changes.length}</b></div>

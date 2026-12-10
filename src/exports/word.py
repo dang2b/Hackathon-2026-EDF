@@ -9,7 +9,7 @@ def build_word_report(
     network: Mapping,
     constraints: Iterable[Mapping],
 ) -> BytesIO:
-    """Génère un rapport Word anonymisé du réseau à un instant donné."""
+    """Génère un rapport Word du réseau à un instant donné (noms réels des postes s'ils sont configurés)."""
     document = Document()
     document.add_heading("Schéma de fonctionnement HTB", level=1)
     document.add_paragraph(f"Instant étudié : {timestamp}")
@@ -47,9 +47,11 @@ def build_word_report(
         for station in (line.get("from"), line.get("to"))
         if station
     })
+    names = {station["id"]: station.get("name", station["id"]) for station in network.get("stations", [])}
     if station_ids:
         for station_id in station_ids:
-            document.add_paragraph(station_id)
+            name = names.get(station_id, station_id)
+            document.add_paragraph(station_id if name == station_id else f"{name} ({station_id})")
     else:
         document.add_paragraph("Aucun poste disponible.")
 

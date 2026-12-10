@@ -152,3 +152,15 @@ def test_antenna_endpoint():
     response = client.get("/antenna")
     assert response.status_code == 200
     assert len(response.json()["Poste10"]["weekly_load"]) == 52
+
+
+def test_network_and_state_show_configured_station_names():
+    from src.config import load_station_names
+
+    names = load_station_names()
+    station, name = next(iter(names.items()))
+    for payload in (client.get("/network").json(), client.get("/state?t=2025-03-11T10:00:00").json()):
+        entry = next(s for s in payload["stations"] if s["id"] == station)
+        assert entry["name"] == name
+    lines = client.get("/network").json()["lines"]
+    assert any(station in (line["from"], line["to"]) for line in lines)  # les identifiants ne changent pas

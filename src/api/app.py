@@ -4,7 +4,8 @@ from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 
 from src.core.diff import diff_states
 from src.exports.word import build_word_report
-from src.config import load_config, load_display, resolve
+from src.config import load_config, load_display, load_station_names, resolve
+from src.naming import apply_station_names
 from src.core.n1 import analyze_n1
 from src.core.sqlite_measures import get_antenna_stations_from_db, get_transits_from_db
 from src.core.sqlite_state import (
@@ -36,7 +37,7 @@ def database_not_ready(request, error: DatabaseNotReady):
 
 
 def network_state(timestamp: str):
-    return get_network_state_from_db(timestamp, DB_PATH)
+    return apply_station_names(get_network_state_from_db(timestamp, DB_PATH), load_station_names())
 
 
 @app.get("/", include_in_schema=False)
@@ -73,7 +74,7 @@ def constraints(line_id: str):
 
 @app.get("/network")
 def network():
-    return get_network_topology_from_db(DB_PATH)
+    return apply_station_names(get_network_topology_from_db(DB_PATH), load_station_names())
 
 
 @app.get("/transits")

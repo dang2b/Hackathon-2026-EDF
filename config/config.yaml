@@ -7,6 +7,9 @@ paths:
   demo_dir: data/demo
   # Base SQLite créée par create_db.py et remplie par import_data.py (non committée).
   database: data/htb.db
+  # Noms réels des postes (autorisés par EDF), affichés à la place des identifiants PosteNN.
+  # Un poste absent du fichier garde son identifiant. Modifiable sans toucher au code.
+  station_names: config/noms_postes.csv
 
 demo:
   # Graine du générateur : rend le jeu de démo reproductible.
