@@ -1,0 +1,42 @@
+# Écosystème technique
+
+Briques utilisées, versions, et formats d'entrée et de sortie. Les versions Python sont figées dans [`requirements.txt`](../requirements.txt).
+
+## Briques
+
+| Brique | Version | Rôle |
+|---|---|---|
+| Python | 3.11 minimum | Langage de l'import, du calcul, de l'API et des exports. Testé sous 3.15. |
+| pandas | 3.1.2 | Lecture du classeur Excel et des CSV, mise en forme des données à l'import. |
+| openpyxl | 3.1.5 | Lecture des fichiers `.xlsx` par pandas. |
+| PyYAML | 6.0.4 | Lecture de `config/config.yaml`. |
+| SQLite | inclus dans Python | Base locale, sans serveur (`data/htb.db`). |
+| FastAPI | 0.166.0 | API JSON entre le calcul et l'interface. |
+| Uvicorn | 0.56.0 | Serveur HTTP local de l'API. |
+| python-docx | 1.2.0 | Génération du document Word de la journée. |
+| pytest | 9.2.0 | Tests automatisés. |
+| httpx | 0.29.0 | Client HTTP des tests de l'API. |
+| Bibliothèque JavaScript (SVG ou Leaflet) | à compléter | Affichage du schéma, copiée dans `web/vendor/`. |
+
+Aucune brique n'appelle de service externe : tout fonctionne hors ligne.
+
+## Formats d'entrée
+
+| Format | Fichier | Contenu |
+|---|---|---|
+| Excel `.xlsx` | `data/raw/reseau_et_contraintes_reference.xlsx` (local, jamais committé) | Classeur de référence EDF, 8 feuilles. Décrit dans `AGENTS.md`, section 4. |
+| CSV (UTF-8, séparateur virgule) | `data/demo/*.csv` | Jeu de démo anonymisé : un fichier par feuille, même structure que le classeur. |
+| YAML | `config/config.yaml` | Chemins, paramètres d'anonymisation, puis couleurs, couches et seuils. |
+
+## Formats de sortie
+
+| Format | Produit par | Contenu |
+|---|---|---|
+| SQLite `.db` | `scripts/create_db.py`, `scripts/import_data.py` | Base du réseau, schéma dans `src/db/schema.sql`. |
+| JSON | API FastAPI | Topologie, état à t, différence, contraintes, risques N-1. |
+| SVG | Interface web | Schéma affiché, avec les couches visibles. |
+| Word `.docx` | `src/exports/` | Document de la journée : schéma, lignes ouvertes, alertes, contraintes. |
+
+## Open data
+
+Le portail open data Corsica n'est pas utilisé à ce stade. Si des données en sont tirées, la source et la licence seront indiquées dans le README.
