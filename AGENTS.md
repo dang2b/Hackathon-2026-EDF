@@ -10,7 +10,10 @@ Prototype d'application web qui affiche l'état du réseau Très Haute Tension (
 - basculer entre situations historiques (base de données) et prévisionnelles (fichier d'export des travaux) ;
 - comparer deux états du réseau ;
 - afficher les contraintes d'une ligne ouverte (popups et sous-schémas des postes) ;
+- consigner virtuellement une ligne et détecter les risques N-1 : les postes qui perdraient leur alimentation si un second ouvrage tombait ;
 - exporter le schéma en SVG et générer un document Word de la journée.
+
+La notice détaillée d'EDF fait du **risque N-1** le cœur du défi : consigner une ligne, simuler la perte d'un second ouvrage, signaler les postes qui perdraient leur alimentation.
 
 Contexte : hackathon EDF, une journée et demie. Présentation de 5 minutes le jour 2 à 15h30. Le livrable est un dépôt Git, une démo locale et des slides.
 
@@ -34,12 +37,14 @@ Contexte : hackathon EDF, une journée et demie. Présentation de 5 minutes le j
 6. Popups des contraintes pour une ligne ouverte, avec sous-schémas des postes.
 7. Export du schéma en SVG, et document Word de la journée.
 8. Paramétrage par fichier de configuration.
+9. Consignation virtuelle d'une ou plusieurs lignes, et détection des risques N-1 : postes qui perdraient leur alimentation après la perte d'un second ouvrage, avec alertes sur le schéma.
 
 **Bonus, seulement après le périmètre indispensable validé**
 - Animation temporelle (curseur qui fait défiler les travaux jour par jour).
 - Détail d'une ligne au clic, au-delà des popups des lignes ouvertes.
 - Contexte météo à la date choisie (en cache, sans appel réseau pendant la démo).
-- Couche transits, si les données existent.
+- Couche transits (feuille `lignes_puissance_histo`, année 2025).
+- Capacités de reprise : comparer la consommation d'un poste isolé, pour la semaine de la date choisie, à sa limite de reprise N-2 (hiver ou été), et signaler le déficit.
 
 **Exigences transverses (notées par le jury, à couvrir dans le périmètre indispensable)**
 - **Sécurité** : aucune donnée réelle ni identifiant en dur dans le code. L'API écoute sur `127.0.0.1` par défaut. Dates et identifiants de lignes validés côté serveur. Requêtes SQL paramétrées, jamais construites par concaténation.
@@ -54,16 +59,39 @@ Contexte : hackathon EDF, une journée et demie. Présentation de 5 minutes le j
 **Hors périmètre**
 - Authentification, modèle prédictif, application mobile.
 
-## 4. Architecture
+## 4. Données
+
+EDF fournit un classeur Excel de référence (`reseau_et_contraintes_reference.xlsx`), à placer dans `data/raw/`. Il contient huit feuilles :
+
+| Feuille | Contenu |
+|---|---|
+| `postes` | 36 postes, avec latitude et longitude |
+| `lignes` | 48 lignes nommées `PosteA-PosteB`, suffixe `_A`/`_B` pour les circuits distincts |
+| `lignes_dispo_histo` | disponibilité horaire 2025 (1 sous tension, 0 indisponible), une colonne par ligne |
+| `lignes_dispo_prev` | disponibilité horaire prévisionnelle 2027, même format |
+| `evenements_prev` | 66 travaux prévus en 2027 (ligne, début, fin, durée) |
+| `lignes_puissance_histo` | transits horaires 2025, une colonne par ligne |
+| `contraintes_texte` | 1 à 4 contraintes textuelles par ligne (textes de remplissage) |
+| `contrainte_postes_antenne` | consommation hebdomadaire de 28 postes et limites de reprise N-2 hiver et été ; noms des postes sur la 4e ligne |
+
+Points d'attention :
+- Un poste porte encore un nom réel et n'a pas de coordonnées. `scripts/make_demo.py` le renomme et lui invente des coordonnées.
+- Le classeur ne décrit ni transformateurs, ni disjoncteurs, ni jeux de barres.
+- Les coordonnées des postes sont réelles. Les anonymiser (bruit aléatoire) reste à décider avec l'équipe.
+
+Le classeur et les documents EDF restent hors du dépôt. Seul le jeu anonymisé de `data/demo/` (un CSV par feuille, même structure) est versionné.
+
+## 5. Architecture
 
 Flux de données :
 
-1. Import (Python, pandas) : base d'historique et fichier d'export des travaux.
-2. Stockage (SQLite) : historique par ligne, postes, contraintes.
+1. Import (Python, pandas) : classeur de référence ou jeu de démo, lus par `scripts/import_data.py`.
+2. Stockage (SQLite, schéma dans `src/db/schema.sql`) : postes, lignes, disponibilité horaire (historique et prévisionnelle), transits, travaux, contraintes, consommation et limites de reprise des postes.
 3. Calcul (module logique, sans dépendance à l'interface) :
    - état d'une ligne à l'instant t ;
    - différence entre deux instants ;
-   - contraintes des lignes ouvertes.
+   - contraintes des lignes ouvertes ;
+   - analyse N-1 sur le graphe du réseau : postes encore alimentés après une ou deux pertes d'ouvrage.
 4. API (FastAPI) : expose les calculs en JSON.
 5. Interface web : schéma du réseau en SVG, couches, popups, sélecteur date et heure, vue de comparaison.
 6. Exports : SVG (depuis le schéma affiché) et document Word (python-docx).
@@ -81,11 +109,14 @@ data/
   demo/            # jeu de démonstration anonymisé, versionné
   raw/             # données réelles, JAMAIS committées (ignoré par .gitignore)
 scripts/
+  check_install.py # vérification de l'installation
   create_db.py     # création de la base
   import_data.py   # import historique + fichier d'export
   make_demo.py     # génération du jeu anonymisé
 src/
-  core/            # calcul d'état, diff, contraintes (pur Python)
+  config.py        # lecture de config/config.yaml
+  db/              # schéma SQLite et connexion
+  core/            # calcul d'état, diff, contraintes, N-1 (pur Python)
   api/             # FastAPI
   exports/         # SVG et Word
 web/
@@ -96,9 +127,12 @@ tests/
 docs/
   architecture.md  # schéma d'architecture
   limites.md       # liste claire des limites du prototype
+  scenarios.md     # scénarios d'usage
+  ecosysteme.md    # briques, versions, formats
+  repartition.md   # répartition des tâches entre les 4 rôles
 ```
 
-## 5. Plan d'attaque
+## 6. Plan d'attaque
 
 Chaque phase a un critère de sortie. On ne passe à la suivante que si le critère est atteint, sinon on réduit le périmètre.
 
@@ -109,10 +143,11 @@ Chaque phase a un critère de sortie. On ne passe à la suivante que si le crit�
 
 **Phase 1 : données et calcul (10h – 18h jour 1)**
 - Schéma de la base, création via `scripts/create_db.py`.
-- Import via `scripts/import_data.py`. Un adaptateur isole le format du fichier d'export, car il est encore inconnu.
+- Jeu de démo anonymisé via `scripts/make_demo.py`.
+- Import via `scripts/import_data.py`, qui lit le classeur ou le jeu de démo (même structure). Un adaptateur isole le format source, pour absorber un futur changement de format.
 - Fonction « état de chaque ligne à t » dans `src/core`, avec tests.
-- Jeu synthétique au même format si les données réelles n'arrivent pas.
-- Sortie : état à t calculé et testé sur le jeu de démo.
+- Analyse N-1 sur le graphe des lignes disponibles, avec tests.
+- Sortie : état à t et postes à risque N-1 calculés et testés sur le jeu de démo.
 
 **Phase 2 : interface de base (14h – 19h jour 1)**
 - API : route « état du réseau à t ».
@@ -123,9 +158,10 @@ Chaque phase a un critère de sortie. On ne passe à la suivante que si le crit�
 - Couches activables, bascule historique/prévisionnel.
 - Comparaison de deux états.
 - Popups et sous-schémas des lignes ouvertes.
+- Consignation virtuelle et alertes N-1 sur le schéma.
 - Export SVG, puis export Word.
 - Scripts de paramétrage et d'import documentés.
-- Sortie : les 8 points du périmètre indispensable fonctionnent sur le jeu de démo.
+- Sortie : les 9 points du périmètre indispensable fonctionnent sur le jeu de démo.
 
 **Phase 4 : gel et finitions (12h – 14h30 jour 2)**
 - Gel des fonctionnalités à 12h. Seules les corrections sont acceptées après.
@@ -139,9 +175,11 @@ Chaque phase a un critère de sortie. On ne passe à la suivante que si le crit�
 - Test de la démo sur la machine de présentation.
 - Sortie : démo et slides prêtes, vidéo de secours accessible.
 
-## 6. Conventions de travail
+## 7. Conventions de travail
 
-- Une branche principale. Commits petits, messages en français, à l'impératif (« Ajoute le calcul de l'état à t »).
+- Gitflow : chaque tâche sur une branche `feat/<nom>` créée depuis `dev`, mergée dans `dev`. `dev` est mergée dans `main` aux jalons stables (point d'étape de 18h, gel de 12h). Pas de commit direct sur `main`.
+- Avant de créer une branche ou de committer : `git pull` sur `dev`, pour récupérer le dernier `.gitignore`.
+- Commits petits, messages en français, à l'impératif (« Ajoute le calcul de l'état à t »).
 - Avant chaque commit : tests passent, pas de donnée réelle dans le diff, pas de dépendance réseau ajoutée.
 - Toute nouvelle dépendance Python est ajoutée à `requirements.txt` avec sa version figée.
 - Toute bibliothèque JavaScript est copiée dans `web/vendor/`, jamais chargée depuis un CDN.
@@ -149,14 +187,14 @@ Chaque phase a un critère de sortie. On ne passe à la suivante que si le crit�
 - Pas de logique métier dans l'interface ni dans l'API : elles appellent `src/core`.
 - Paramètres (couleurs d'état, couches, chemins, seuils) lus depuis `config/`, jamais en dur.
 
-## 7. Tests
+## 8. Tests
 
 - `tests/core/` : état à t sur des cas limites (ligne sans historique, travaux qui se chevauchent, changement d'heure, données manquantes).
 - `tests/api/` : réponses JSON de la route principale.
 - `tests/exports/` : le SVG contient les lignes attendues, le document Word s'ouvre.
 - Un test de bout en bout lance le parcours de démo et vérifie les sorties.
 
-## 8. Définition de « terminé »
+## 9. Définition de « terminé »
 
 Une fonctionnalité est terminée quand :
 - elle est accessible depuis l'interface sans ligne de commande ;
@@ -164,21 +202,29 @@ Une fonctionnalité est terminée quand :
 - elle a au moins un test ;
 - elle est décrite dans le README ou dans `docs/`.
 
-## 9. Ce que l'agent ne doit pas faire
+## 10. Ce que l'agent ne doit pas faire
 
-- Committer des données réelles, même pour tester. Utiliser `data/raw/` localement, ignoré par Git.
+- Committer des données réelles, même pour tester. Utiliser `data/raw/` localement, ignoré par Git. Les documents EDF (`.docx`, `.xlsx`, images) restent eux aussi hors du dépôt.
 - Ajouter une dépendance réseau au lancement ou pendant la démo.
 - Modifier le format du jeu de démo sans mettre à jour les scripts qui le produisent.
 - Réécrire un module entier sans demander, surtout pendant la phase de gel.
 - Ajouter une fonctionnalité du bonus avant que le périmètre indispensable soit validé.
 
-## 10. Questions ouvertes
+## 11. Questions
+
+**Tranchées**
+
+- Format des données : un classeur Excel de huit feuilles, décrit en section 4.
+- Postes et noms : feuille `postes`, avec coordonnées. Aucune donnée de transformateur n'est fournie : la couche transformateurs reste à construire ou à décrire dans `docs/limites.md`.
+- Couche transits : possible, à partir de `lignes_puissance_histo` (2025 seulement).
+- Classement du jury : rang 1 = le plus important (« de 1 (le plus important) à 10 », selon le cahier des charges).
+- Vue : les coordonnées étant fournies, une carte géographique est possible, sans tuiles de fond (hors ligne).
+
+**Ouvertes**
 
 À trancher avec l'équipe, à mettre à jour dès réponse :
-- Format exact de la base d'historique et du fichier d'export des travaux.
-- Source des postes, noms et transformateurs.
-- Présence ou non de la couche transits.
+
 - Modèle imposé pour le document Word.
-- Sens du classement des points du jury (rang 1 = le plus valorisé ?).
-- Vue SVG seule, ou carte géographique si des coordonnées sont fournies.
+- Anonymisation des coordonnées des postes (bruit aléatoire ou positions réelles).
+- Unités des transits et des consommations (MW supposés, à confirmer avec EDF).
 - Données du portail open data Corsica disponibles, et licence de réutilisation.
