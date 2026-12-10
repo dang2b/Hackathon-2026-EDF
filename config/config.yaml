@@ -129,3 +129,17 @@ display:
   # Unités affichées à côté des valeurs.
   units:
     power: MW
+
+  # Météo du réseau (archive 2025 embarquée) : capacité dynamique relative d'une ligne et alertes.
+  # Bilan thermique simplifié : I² proportionnel à (Tc - Ta) x (1 + 1,5 x racine(v)), rapporté au cas de
+  # référence (air reference_air_c, vent reference_wind_ms). Le vent retenu est prudent (design_wind_ms) :
+  # la donnée disponible est le vent MAXIMAL du jour, qui surestimerait le refroidissement.
+  meteo:
+    conductor_max_c: 75
+    reference_air_c: 30
+    reference_wind_ms: 0.6
+    design_wind_ms: 0.6
+    factor_min: 0.7
+    factor_max: 1.5
+    heat_alert_mean_c: 28     # alerte chaleur : température MOYENNE de la journée
+    gust_alert_kmh: 70        # alerte vent : rafale maximale du jour
