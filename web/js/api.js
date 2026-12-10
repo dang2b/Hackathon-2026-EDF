@@ -8,7 +8,13 @@ window.HTB = window.HTB || {};
 
   async function get(path) {
     const r = await fetch(base.replace(/\/$/, "") + path);
-    if (!r.ok) throw new Error(`${path} : ${r.status}`);
+    if (!r.ok) {
+      // Message de l'API (champ detail de FastAPI) s'il existe : il dit ce qui est refusé.
+      const detail = await r.json().then((b) => (typeof b.detail === "string" ? b.detail : null), () => null);
+      const err = new Error(detail || `${path.split("?")[0]} : erreur ${r.status}`);
+      err.status = r.status;
+      throw err;
+    }
     return r.json();
   }
   const q = encodeURIComponent;

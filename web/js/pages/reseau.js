@@ -310,11 +310,18 @@ window.HTB.pages = window.HTB.pages || {};
     async function refresh() {
       const seq = ++refreshSeq;
       const t = ctx.t;
-      const [state, n1, transits] = await Promise.all([
-        api.state(t), api.n1(t, virtuels(), projetActif()), t < "2026" ? api.transits(t).catch(() => ({})) : Promise.resolve({}),
+      // Projet refusé par l'API (poste hors de la zone du réseau, nom invalide…) : l'analyse est refaite
+      // sans le projet et la raison s'affiche dans le bandeau, pour pouvoir corriger ou supprimer l'élément.
+      const p = projetActif(), avecProjet = p.stations.length || p.lines.length;
+      const analyse = api.n1(t, virtuels(), p).then((r) => [r, null], async (err) => {
+        if (!avecProjet || err.status !== 422) throw err;
+        return [await api.n1(t, S.virtual, null), err.message];
+      });
+      const [state, [n1, erreurProjet], transits] = await Promise.all([
+        api.state(t), analyse, t < "2026" ? api.transits(t).catch(() => ({})) : Promise.resolve({}),
       ]);
       if (seq !== refreshSeq || t !== ctx.t) return;
-      Object.assign(S, { state, n1, transits, meteo: api.meteo(t) });
+      Object.assign(S, { state, n1, transits, erreurProjet, meteo: api.meteo(t) });
       draw();
       frise();
     }
@@ -335,7 +342,7 @@ window.HTB.pages = window.HTB.pages || {};
       $("#instant").textContent = time.label(ctx.t);
       $("#regime").textContent = S.state.source === "historical" ? "Historique" : "Prévisionnel";
       $("#regime").className = `rs-etat-regime ${S.state.source === "historical" ? "hist" : "prev"}`;
-      $("#bandeau").hidden = !S.simulation;
+      $("#bandeau").hidden = !S.simulation && !S.erreurProjet;
       bandeau(pl);
       $("#nb").textContent = nb || "";
       $("#nb").hidden = !nb;
@@ -469,7 +476,8 @@ window.HTB.pages = window.HTB.pages || {};
         : nv ? `${S.virtual.map((id) => esc(map.lineLabel(network.lines.find((l) => l.id === id) || { from: id, to: "" }))).join(", ")} ${pl(nv, "ouverte")} <button id="tout">Tout refermer</button>`
         : "cliquez sur une ligne pour l'ouvrir";
       const effet = rf ? `<span class="rs-effet" title="Lignes critiques sans puis avec le projet">Projet : <b>${rf.risks_before} → ${rf.risks_after}</b> ${pl(rf.risks_after, "ligne")} ${pl(rf.risks_after, "critique")}</span>` : "";
-      b.innerHTML = `<b>Simulation</b>${etat}${effet}
+      const refus = S.erreurProjet ? `<span class="rs-projet-refuse" role="alert">Projet ignoré par l'analyse : ${esc(S.erreurProjet)}. Déplacez ou supprimez l'élément en cause.</span>` : "";
+      b.innerHTML = `<b>Simulation</b>${etat}${effet}${refus}
         <span class="rs-outils">
           <button class="${S.mode === "poste" ? "primaire" : "ghost"}" id="outil-poste" title="Ajouter un poste virtuel">+ Poste</button>
           <button class="${S.mode === "ligne" ? "primaire" : "ghost"}" id="outil-ligne" title="Ajouter une ligne virtuelle entre deux postes">+ Ligne</button>

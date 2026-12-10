@@ -858,6 +858,7 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .rs-simulation .rs-aide { color: var(--ink); font-style: italic; }
 .rs-simulation .rs-effet { padding: 2px 8px; border-radius: 999px; background: #E3F4EC; color: #00704A; font-size: 12.5px; }
 .rs-simulation .rs-effet b { color: #00704A; margin: 0; }
+.rs-simulation .rs-projet-refuse { flex-basis: 100%; padding: 6px 10px; border-radius: var(--r-sm); background: var(--crit-soft); color: var(--crit); font-size: 12.5px; font-weight: 500; }
 .rs-menu-projet { position: absolute; top: calc(100% + 6px); right: 0; z-index: 1200; display: flex; flex-direction: column; min-width: 240px; padding: 6px; background: var(--surface, #fff); border: 1px solid var(--line, #D9DEEA); border-radius: var(--r); box-shadow: var(--shadow-sm); }
 .rs-menu-projet[hidden] { display: none; }
 .rs-menu-projet button { text-align: left; padding: 8px 10px; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; border-radius: 6px; }

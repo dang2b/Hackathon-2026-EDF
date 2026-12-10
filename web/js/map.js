@@ -241,7 +241,7 @@ window.HTB = window.HTB || {};
           layer.bindTooltip(`<b>${esc(p.nom)}</b>${this.decoupage === "communes" ? `<br>${esc(this.areas.epciName.get(p.epci) || "")}` : `<br>${p.communes} communes`}${touched(p) ? `<br><em>poste isolé dans la zone</em>` : ""}`, { sticky: true, className: "rs-bulle", direction: "top", offset: [0, -8] });
           layer.on("mouseover", () => layer.setStyle({ weight: 2.5, opacity: 1, fillOpacity: touched(p) ? 0.22 : 0.08 }));
           layer.on("mouseout", () => layer.setStyle(base(p)));
-          layer.on("click", (e) => { L.DomEvent.stopPropagation(e); this.showArea(this.decoupage === "epci" ? "epci" : "commune", p.code, false); });
+          layer.on("click", (e) => { L.DomEvent.stopPropagation(e); if (this.placer(e)) return; this.showArea(this.decoupage === "epci" ? "epci" : "commune", p.code, false); });
         },
       }).addTo(this.areaLayer);
       this.drawAreaLabels();
@@ -355,6 +355,13 @@ window.HTB = window.HTB || {};
       const l = this.network.lines.find((x) => x.id === id);
       if (l) this.map.flyToBounds(L.latLngBounds([this.stationLL.get(l.from), this.stationLL.get(l.to)]), { ...this.padding(80), maxZoom: 12, duration: 0.6 });
     }
+    /** Outil de placement actif (onMapClick, posé par la page) : un clic sur une ligne, un poste ou une commune
+     *  place l'élément à l'endroit cliqué au lieu de sélectionner l'objet touché. Renvoie true si c'est le cas. */
+    placer(e) {
+      if (!this.onMapClick) return false;
+      this.onMapClick(e.latlng);
+      return true;
+    }
     updateZoomLabel() { const s = this.el.querySelector(".rs-zoom span"); if (s) s.textContent = `z ${this.map.getZoom().toLocaleString("fr-FR")}`; }
 
     // ---------- Dessin du réseau ----------
@@ -394,7 +401,7 @@ window.HTB = window.HTB || {};
         L.polyline(pts, { ...base, renderer: R.reseau, pane: "reseau", className: "rs-trait", color, weight: ep, opacity: dim, dashArray: dash, lineCap: dash ? "butt" : "round" }).addTo(this.net);
         const hit = L.polyline(pts, { renderer: R.reseau, pane: "reseau", color: "#000", opacity: 0, weight: T.hit, interactive: true, className: "rs-touche" }).addTo(this.net);
         hit.bindTooltip(`<b>${esc(this.lineLabel(l))}</b><br>${esc(st.label)}`, { sticky: true, className: "rs-bulle", direction: "top", offset: [0, -8] });
-        hit.on("click", (e) => { L.DomEvent.stopPropagation(e); this.onSelect?.({ type: "line", id: l.id }); });
+        hit.on("click", (e) => { L.DomEvent.stopPropagation(e); if (!this.placer(e)) this.onSelect?.({ type: "line", id: l.id }); });
         const mid = L.point((p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
         const tr = o.transits?.[l.id];
         if (show("transits") && tr != null && key === "energized" && !o.compact && len > 70)
@@ -425,7 +432,7 @@ window.HTB = window.HTB || {};
           const c = L.circleMarker(ll, { renderer: R.postes, pane: "postes", className: "rs-pastille-l", radius: r, color: "#FFFFFF", weight: 2, fillColor: cfg.stations.color, fillOpacity: 1 }).addTo(this.net);
           const com = this.communeOf(st.id);
           c.bindTooltip(`<b>${esc(st.name)}</b><br>${esc(st.official && !st.name.includes(st.official) ? `${st.official} · ${st.id}` : st.id)}${isolated.has(st.id) ? "<br><em>isolé</em>" : ""}`, { className: "rs-bulle", direction: "top", offset: [0, -10] });
-          c.on("click", (e) => { L.DomEvent.stopPropagation(e); this.onSelect?.({ type: "station", id: st.id }); });
+          c.on("click", (e) => { L.DomEvent.stopPropagation(e); if (!this.placer(e)) this.onSelect?.({ type: "station", id: st.id }); });
         }
         const lab = places.get(st.id);
         if (lab) L.marker(ll, { pane: "noms", interactive: false, keyboard: false, icon: L.divIcon({ className: `rs-nom-ic${sat ? " sur-satellite" : ""}`, html: `<span style="font-size:${lab.size}px">${esc(st.name)}</span>`, iconSize: [lab.w, lab.h], iconAnchor: [lab.ax, lab.ay] }) }).addTo(this.net);
@@ -452,7 +459,7 @@ window.HTB = window.HTB || {};
         L.polyline([a, b], { ...base, renderer: R.reseau, pane: "reseau", color: st.color, weight: ep, dashArray: st.dash ? st.dash.split(" ").map((v) => v * 1.3).join(" ") : null, lineCap: st.dash ? "butt" : "round" }).addTo(this.net);
         const hit = L.polyline([a, b], { renderer: R.reseau, pane: "reseau", color: "#000", opacity: 0, weight: T.hit, interactive: true, className: "rs-touche rs-touche-projet" }).addTo(this.net);
         hit.bindTooltip(`<b>${esc(o.projetLabel?.(l) || HTB.projet.lineId(l))}</b><br>${esc(st.label)}`, { sticky: true, className: "rs-bulle", direction: "top", offset: [0, -8] });
-        hit.on("click", (e) => { L.DomEvent.stopPropagation(e); this.onSelect?.({ type: "pline", id: l.key }); });
+        hit.on("click", (e) => { L.DomEvent.stopPropagation(e); if (!this.placer(e)) this.onSelect?.({ type: "pline", id: l.key }); });
       }
       if (!show("stations")) return;
       const r = T.station * k, green = (ls.planned_line || ls.virtual_addition).color;
@@ -462,7 +469,7 @@ window.HTB = window.HTB || {};
         if (show("n1_alerts") && (o.n1?.isolated_stations || []).includes(st.id)) L.circleMarker(ll, { renderer: R.postes, pane: "postes", className: "rs-pulse", radius: r + 8, color: this.config.n1.isolated_station.color, weight: 3, fill: false, interactive: false }).addTo(this.net);
         const c = L.circleMarker(ll, { renderer: R.postes, pane: "postes", className: "rs-pastille-projet", radius: r + 1, color: green, weight: 3, dashArray: st.physical ? null : "3 3", fillColor: st.physical ? green : "#FFFFFF", fillOpacity: 1 }).addTo(this.net);
         c.bindTooltip(`<b>${esc(st.name)}</b><br>${st.physical ? "Poste du projet (physique)" : "Poste virtuel"}`, { className: "rs-bulle", direction: "top", offset: [0, -10] });
-        c.on("click", (e) => { L.DomEvent.stopPropagation(e); this.onSelect?.({ type: "pstation", id: st.id }); });
+        c.on("click", (e) => { L.DomEvent.stopPropagation(e); if (!this.placer(e)) this.onSelect?.({ type: "pstation", id: st.id }); });
         if (show("station_names")) L.marker(ll, { pane: "noms", interactive: false, keyboard: false, icon: L.divIcon({ className: "rs-nom-ic rs-nom-projet", html: `<span style="font-size:${T.name}px">${esc(st.name)}</span>`, iconSize: null, iconAnchor: [-r - 6, 9] }) }).addTo(this.net);
       }
     }
