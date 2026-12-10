@@ -4,7 +4,7 @@ Le prototype manipule des données d'exploitation du réseau HTB, qui sont sensi
 
 ## Ce qui est en place
 
-- **Données réelles uniquement en local.** Le classeur fourni est placé dans `data/raw/`, ignoré par Git (`.gitignore` : `data/raw/`, `*.xlsx`, `*.db`). Le dépôt ne contient que le jeu de démonstration produit par `scripts/make_demo.py` : noms de postes remplacés et contraintes réécrites en textes fictifs. Seule exception, autorisée par EDF (10/12/2026) : les noms réels des postes, dans `config/noms_postes.csv`.
+- **Données réelles uniquement en local.** Le classeur fourni est placé dans `data/raw/`, ignoré par Git (`.gitignore` : `data/raw/`, `*.xlsx`, `*.db`). Le dépôt ne contient que le jeu de démonstration produit par `scripts/make_demo.py` : noms de postes remplacés et contraintes réécrites en textes fictifs. Seule exception, autorisée par EDF (10/12/2026) : les noms affichés des postes, dans `config/noms_postes.csv` (le nom de la commune de chaque poste, et le nom réel de `Poste46` donné par le classeur).
 - **Contrôle automatique.** `scripts/check_install.py` échoue si un fichier de `data/raw/`, un classeur `.xlsx` ou un document `.docx` est suivi par Git. Les tests de `scripts/make_demo.py` vérifient qu'aucun nom non anonymisé ne subsiste dans le jeu de démo.
 - **Aucun identifiant dans le code.** Ni mot de passe, ni clé d'API, ni jeton. Les chemins et paramètres sont dans `config/config.yaml`, qui ne contient aucun secret.
 - **Aucun échange réseau.** Pas d'appel externe au lancement ni pendant l'utilisation, pas de bibliothèque chargée depuis un CDN, pas de télémétrie.
