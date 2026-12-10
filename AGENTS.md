@@ -41,8 +41,18 @@ Contexte : hackathon EDF, une journée et demie. Présentation de 5 minutes le j
 - Contexte météo à la date choisie (en cache, sans appel réseau pendant la démo).
 - Couche transits, si les données existent.
 
+**Exigences transverses (notées par le jury, à couvrir dans le périmètre indispensable)**
+- **Sécurité** : aucune donnée réelle ni identifiant en dur dans le code. L'API écoute sur `127.0.0.1` par défaut. Dates et identifiants de lignes validés côté serveur. Requêtes SQL paramétrées, jamais construites par concaténation.
+- **UX** : écran PC lisible, légende des couleurs d'état visible, unités affichées, sélecteur date et heure utilisable au clavier. Couleurs et libellés lus depuis `config/`.
+- **Scénarios d'usage** : au moins deux scénarios décrits dans `docs/scenarios.md` (par exemple : préparer une fenêtre de travaux, comparer un état avant et après des travaux).
+- **Écosystème** : `docs/ecosysteme.md` décrit les briques utilisées (Python, FastAPI, SQLite, pandas, python-docx, bibliothèque SVG ou Leaflet), leurs versions et les formats d'entrée et de sortie.
+- **Open data** : si les données du portail open data Corsica sont utilisées, indiquer la source et la licence dans le README. Sinon, le noter dans `docs/limites.md`.
+
+**Bonus, seulement après le périmètre indispensable validé**
+- Déploiement sur un serveur Linux. Le sujet l'accepte comme option : il ne doit pas gêner l'exécution locale.
+
 **Hors périmètre**
-- Authentification, déploiement en ligne, modèle prédictif, application mobile.
+- Authentification, modèle prédictif, application mobile.
 
 ## 4. Architecture
 
@@ -119,7 +129,8 @@ Chaque phase a un critère de sortie. On ne passe à la suivante que si le crit�
 
 **Phase 4 : gel et finitions (12h – 14h30 jour 2)**
 - Gel des fonctionnalités à 12h. Seules les corrections sont acceptées après.
-- README, `docs/architecture.md`, `docs/limites.md`.
+- README, `docs/architecture.md`, `docs/limites.md`, `docs/scenarios.md`, `docs/ecosysteme.md`.
+- Vérification des exigences transverses : sécurité (aucune donnée réelle, aucun identifiant en dur), UX (légende, unités), open data (source et licence).
 - Vidéo de démo de secours enregistrée.
 - Sortie : un clone propre du dépôt, installé et lancé en suivant le README, fonctionne.
 
@@ -170,3 +181,4 @@ Une fonctionnalité est terminée quand :
 - Modèle imposé pour le document Word.
 - Sens du classement des points du jury (rang 1 = le plus valorisé ?).
 - Vue SVG seule, ou carte géographique si des coordonnées sont fournies.
+- Données du portail open data Corsica disponibles, et licence de réutilisation.
