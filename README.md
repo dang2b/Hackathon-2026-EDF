@@ -41,7 +41,7 @@ Avec l'environnement virtuel activé :
 python scripts/check_install.py
 ```
 
-Le script affiche le système, la version de Python, les dépendances installées par rapport à `requirements.txt`, la présence de la configuration et du jeu de démo, vérifie qu'aucune donnée réelle (`data/raw/`) n'est suivie par Git, puis lance les tests. Il se termine par « Installation complète. » si tout est bon. Option `--no-tests` pour sauter les tests.
+Le script affiche le système, la version de Python, les dépendances installées par rapport à `requirements.txt`, la présence de la configuration et du jeu de démo, vérifie qu'aucune donnée réelle ni document EDF (`data/raw/`, `.xlsx`, `.docx`) n'est suivi par Git, puis lance les tests. Il se termine par « Installation complète. » si tout est bon. Option `--no-tests` pour sauter les tests.
 
 En cas d'échec :
 
@@ -50,7 +50,7 @@ En cas d'échec :
 | `absent (attendu X)` | L'environnement virtuel n'est pas activé, ou `pip install -r requirements.txt` n'a pas été lancé. |
 | `X installé, Y attendu` | `python -m pip install -r requirements.txt` pour remettre les versions figées. |
 | `Python … minimum requis` | Installer Python 3.11 ou plus récent, puis recréer `.venv`. |
-| `data/raw hors de Git` en échec | Des données réelles sont suivies par Git : `git rm --cached -r data/raw` et prévenir l'équipe. |
+| `Données sensibles hors de Git` en échec | Des données réelles ou des documents EDF sont suivis par Git : `git rm --cached <fichier>` pour chaque fichier listé, et prévenir l'équipe. |
 
 ## Données
 

@@ -79,19 +79,24 @@ def check_paths(root: Path = ROOT) -> list[Check]:
     ]
 
 
+# Données réelles et documents EDF : jamais suivis par Git.
+SENSITIVE_PATHSPECS = ["data/raw", ":(glob)**/*.xlsx", ":(glob)**/*.docx"]
+
+
 def check_raw_not_tracked(root: Path = ROOT) -> Check:
-    """Vérifie qu'aucun fichier de data/raw/ n'est suivi par Git."""
+    """Vérifie que ni data/raw/, ni classeur .xlsx, ni document .docx n'est suivi par Git."""
+    name = "Données sensibles hors de Git"
     try:
         result = subprocess.run(
-            ["git", "ls-files", "data/raw"],
+            ["git", "ls-files", "-z", "--", *SENSITIVE_PATHSPECS],
             cwd=root, capture_output=True, text=True, check=True,
         )
     except (OSError, subprocess.CalledProcessError):
-        return Check("data/raw hors de Git", True, "attention : Git indisponible, non vérifié")
-    tracked = result.stdout.split()
+        return Check(name, True, "attention : Git indisponible, non vérifié")
+    tracked = [path for path in result.stdout.split("\0") if path]
     if tracked:
-        return Check("data/raw hors de Git", False, f"fichiers suivis : {', '.join(tracked)}")
-    return Check("data/raw hors de Git", True)
+        return Check(name, False, f"fichiers suivis : {', '.join(tracked)}")
+    return Check(name, True)
 
 
 def run_pytest(root: Path = ROOT) -> Check:

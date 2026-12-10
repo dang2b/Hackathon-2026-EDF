@@ -15,7 +15,7 @@ flowchart LR
     DEMO -- "scripts/import_data.py" --> DB
     DB[("SQLite<br/>data/htb.db")]
 
-    DB --> CORE["src/core<br/>état à t, différence,<br/>contraintes"]
+    DB --> CORE["src/core<br/>état à t, différence,<br/>contraintes, risques N-1"]
     CORE --> API["src/api (FastAPI)<br/>JSON"]
     CORE --> EXP["src/exports<br/>Word (python-docx)"]
     API --> WEB["web/ (navigateur)<br/>schéma SVG, couches,<br/>popups, comparaison"]
@@ -35,9 +35,9 @@ Tout tourne sur la machine locale : aucun appel réseau au lancement ni pendant 
 |---|---|---|---|
 | Import | `scripts/` | Lit le classeur réel ou le jeu de démo, remplit la base. Un adaptateur par format isole la structure des fichiers sources. | pandas, `src/db` |
 | Stockage | `src/db/`, `data/htb.db` | Base SQLite : postes, lignes, disponibilités horaires (historique et prévisionnel), transits, travaux, contraintes, charges des postes. | sqlite3 |
-| Calcul | `src/core/` | État de chaque ligne à un instant t, différence entre deux instants, contraintes d'une ligne ouverte. Pur Python, testable seul. | `src/db` |
-| API | `src/api/` | Expose le calcul en JSON. Aucune logique métier. | FastAPI, `src/core` |
-| Interface | `web/` | Schéma SVG, sélecteur date et heure, couches, bascule historique/prévisionnel, comparaison, popups, export SVG. | API |
+| Calcul | `src/core/` | État de chaque ligne à un instant t, différence entre deux instants, contraintes d'une ligne ouverte, analyse N-1 sur le graphe des lignes disponibles (postes qui perdraient leur alimentation après la perte d'un second ouvrage). Pur Python, testable seul. | `src/db` |
+| API | `src/api/` | Expose le calcul en JSON. Valide les dates et les identifiants de lignes reçus. Aucune logique métier. | FastAPI, `src/core` |
+| Interface | `web/` | Schéma SVG, sélecteur date et heure, couches, bascule historique/prévisionnel, comparaison, popups, consignation virtuelle et alertes N-1, export SVG. | API |
 | Exports | `src/exports/` | Document Word de la journée. | python-docx, `src/core` |
 
 **Règle principale :** la logique métier est uniquement dans `src/core`. L'API et l'interface l'appellent, elles ne recalculent rien. C'est ce qui permet de tester le calcul sans navigateur ni serveur.
@@ -50,8 +50,9 @@ Tout tourne sur la machine locale : aucun appel réseau au lancement ni pendant 
 | `GET /state?t=` | État de chaque ligne à l'instant t. |
 | `GET /diff?t1=&t2=` | Lignes dont l'état change entre t1 et t2. |
 | `GET /constraints/{line_id}` | Contraintes de la ligne, et charges des postes concernés. |
+| Route N-1 (à définir) | Pour un instant t et une liste de lignes consignées virtuellement : postes déjà isolés, et postes qui le seraient après la perte de chaque ligne restante. |
 
-Le contrat JSON détaillé est fixé entre les rôles Logique et Interface. Voir `src/api/` une fois écrit.
+Le contrat JSON détaillé est fixé entre les rôles Logique et Interface. Voir `src/api/` une fois écrit. L'API écoute sur `127.0.0.1` et n'utilise que des requêtes SQL paramétrées (voir [`securite.md`](securite.md)).
 
 ## Modèle de données
 
@@ -64,4 +65,6 @@ Défini dans [`src/db/schema.sql`](../src/db/schema.sql). Les horodatages sont s
 ## Qualité
 
 - Tests : `tests/core/` (cas limites du calcul), `tests/api/` (réponses JSON), `tests/exports/` (SVG et Word), `tests/scripts/` (import, jeu de démo, vérification d'installation), `tests/test_demo_scenario.py` (le jeu de démo contient bien ce que montre la démo).
-- `scripts/check_install.py` vérifie l'installation sur chaque machine (OS, Python, dépendances, données réelles hors de Git, tests).
+- `scripts/check_install.py` vérifie l'installation sur chaque machine (OS, Python, dépendances, données réelles et documents EDF hors de Git, tests).
+
+Les briques, leurs versions et les formats d'entrée et de sortie sont détaillés dans [`ecosysteme.md`](ecosysteme.md).

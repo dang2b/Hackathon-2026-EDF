@@ -44,6 +44,20 @@ def test_raw_tracked_file_is_detected(tmp_path):
     assert not check_raw_not_tracked(tmp_path).ok
 
 
+def test_tracked_edf_documents_are_detected(tmp_path):
+    def git(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-q")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "notice EDF.docx").write_text("x")
+    (tmp_path / "reference.xlsx").write_text("x")
+    git("add", "-f", "docs/notice EDF.docx", "reference.xlsx")
+    check = check_raw_not_tracked(tmp_path)
+    assert not check.ok
+    assert "docs/notice EDF.docx" in check.detail and "reference.xlsx" in check.detail
+
+
 def test_repository_passes_without_tests():
     """Dans l'environnement de test, les dépendances figées sont installées."""
     failed = [c for c in run_checks(with_tests=False) if not c.ok]

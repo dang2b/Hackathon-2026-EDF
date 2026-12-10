@@ -1,25 +1,33 @@
 # Questions ouvertes
 
-Questions à poser aux organisateurs ou à trancher dans l'équipe. Mettre à jour la colonne « Réponse » dès qu'on a l'information, puis reporter la décision dans `AGENTS.md` (section 10).
+Questions à poser aux organisateurs ou à trancher dans l'équipe. Mettre à jour la colonne « Réponse » dès qu'on a l'information, puis reporter la décision dans `AGENTS.md` (section 11).
+
+## Déjà tranchées (voir `AGENTS.md`, section 11)
+
+- Format des données : classeur Excel de 8 feuilles.
+- Transits : couche possible à partir de `lignes_puissance_histo` (2025 seulement), en bonus.
+- Classement du jury : rang 1 = le plus important.
+- Vue : carte géographique possible avec les coordonnées des postes, sans tuiles de fond.
+- Transformateurs : aucune donnée fournie. La couche est à construire autrement ou à décrire dans `docs/limites.md`.
 
 ## À poser aux organisateurs
 
 | # | Question | Pourquoi c'est important | Qui est bloqué | Réponse |
 |---|---|---|---|---|
 | 1 | Le document Word doit-il suivre un modèle imposé (logo, rubriques, mise en page) ? | Sinon on choisit notre propre structure pour `src/exports/word.py`. | Logique (J2 matin) | |
-| 2 | Existe-t-il des données de transits exploitables en prévisionnel, ou seulement l'historique (`lignes_puissance_histo`) ? | Décide si la couche transits reste dans le périmètre bonus. | Données, Interface | |
-| 3 | Dans le classement des critères du jury, le rang 1 est-il le plus valorisé ? | Fixe l'ordre de priorité des fonctionnalités et le temps donné à chaque partie du pitch. | Tous | |
-| 4 | Peut-on utiliser l'open data Corsica (fond de carte, tracés) ? Si oui, en copie locale ? | Carte géographique ou schéma SVG seul. La démo doit tourner hors ligne. | Interface | |
-| 5 | Les horodatages sont-ils en heure locale, en UTC, ou en heure d'hiver fixe ? | Le jeu contient `2025-03-30 02:00`, heure qui n'existe pas à Paris (passage à l'heure d'été). Le schéma de la base indique « heure locale ». | Logique | |
-| 6 | Que représente un « état spécial » (dégradé, annotation) dans les données ? | La disponibilité ne vaut que 0 ou 1 : on ne peut pas afficher un état dégradé sans une autre source. | Logique, Interface | |
+| 2 | Unités des transits et des consommations : MW ? | Les unités doivent être affichées (exigence UX). | Interface, Logique | |
+| 3 | Comment définir un poste « alimenté » pour le N-1 : relié au plus grand ensemble du réseau, ou à des postes sources précis ? | Change la liste des postes en alerte. Sans postes sources, on prend le plus grand ensemble connexe. | Logique | |
+| 4 | Peut-on utiliser l'open data Corsica ? Quelle licence ? | Source et licence à citer dans le README, sinon à noter dans `docs/limites.md`. | Interface, Pitch | |
+| 5 | Les horodatages sont-ils en heure locale, en UTC, ou en heure d'hiver fixe ? | Le jeu contient `2025-03-30 02:00`, heure qui n'existe pas à Paris. Le schéma de la base indique « heure locale ». | Logique | |
+| 6 | Que représente un « état spécial » (dégradé, annotation) dans les données ? | La disponibilité ne vaut que 0 ou 1. | Logique, Interface | |
 | 7 | L'historique couvre 2025 et le prévisionnel 2027 : faut-il gérer 2026 ? | Une date de 2026 ne renvoie aujourd'hui aucune donnée. | Logique | |
-| 8 | Où trouver les transformateurs (liste par poste, puissance) ? | La couche transformateurs est dans le périmètre indispensable, mais aucune feuille ne les décrit. | Données, Interface | |
-| 9 | Quelle machine sert à la présentation (OS, Python, Docker, sortie vidéo) ? | Il faut y tester la démo avant 15h30. | Pitch | |
+| 8 | Quelle machine sert à la présentation (OS, Python, Docker, sortie vidéo) ? | Il faut y tester la démo avant 15h30. | Pitch | |
 
 ## À trancher dans l'équipe
 
 | # | Question | Proposition | Décision |
 |---|---|---|---|
-| A | Docker en méthode d'installation principale ou optionnelle ? | Principale seulement si les 4 machines ont déjà Docker. | |
-| B | Schéma SVG avec coordonnées géographiques projetées, ou disposition manuelle ? | Projection simple des latitudes et longitudes de `postes.csv`. | |
-| C | Comment interpréter une ligne sans contrainte textuelle ? | Popup « aucune contrainte recensée ». | |
+| A | Les coordonnées des postes sont réelles et sont dans `data/demo/postes.csv`, déjà committé. Les bruiter ? | Oui : ajouter un bruit aléatoire dans `scripts/make_demo.py` et régénérer le jeu, pour respecter « données anonymisées uniquement ». | |
+| B | Docker en méthode d'installation principale ou optionnelle ? | Principale seulement si les 4 machines ont déjà Docker. | |
+| C | Nom des branches : `feat/<nom>` (AGENTS.md) ou `Feat-<nom>` (branches déjà créées) ? | Suivre AGENTS.md : `feat/<nom>`. | |
+| D | Comment afficher une ligne sans contrainte textuelle ? | Popup « aucune contrainte recensée ». | |

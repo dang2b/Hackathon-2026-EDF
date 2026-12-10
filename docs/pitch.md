@@ -1,23 +1,26 @@
 # Pitch : plan des 6 diapositives
 
-Présentation de 5 minutes, jour 2 à 15h30. La démo en direct prend la moitié du temps ; les slides servent à poser le problème et à montrer que le prototype est solide.
+Présentation de 5 minutes, jour 2 à 15h30. La démo en direct prend plus de la moitié du temps. Le fil rouge est le **risque N-1**, cœur du défi selon la notice d'EDF.
 
 | # | Diapositive | Durée | Contenu | Message à faire passer |
 |---|---|---|---|---|
-| 1 | Le problème | 0:30 | Le réseau HTB corse, des travaux toute l'année, l'état du réseau dispersé entre l'historique et l'export des travaux. Une question qu'on se pose aujourd'hui sans outil : « à telle date, qu'est-ce qui est ouvert, et avec quelles contraintes ? » | On répond à un besoin concret d'exploitation. |
-| 2 | Notre réponse | 0:20 | Une phrase : « l'état du réseau HTB à n'importe quelle date et heure, passé ou prévu ». Les 4 actions : voir, basculer, comparer, exporter. | Le produit en une phrase. |
-| 3 | Démo en direct | 2:40 | Parcours de `docs/scenario_demo.md` : 9 janvier 2025 (historique), 8 mars 2027 (prévisionnel), comparaison 5 mars / 8 mars 2027, exports SVG et Word. Vidéo de secours prête. | Ça marche, sur un vrai parcours. |
-| 4 | Comment c'est construit | 0:30 | Schéma de `docs/architecture.md` : import → SQLite → calcul pur Python → API → interface. Paramétrage par `config/config.yaml`, sans toucher au code. | C'est maintenable et adaptable par EDF. |
-| 5 | Qualité et sécurité | 0:30 | Données réelles jamais dans le dépôt, jeu de démo anonymisé et vérifié par des tests, fonctionnement 100 % hors ligne, testé sur macOS, Linux et Windows, nombre de tests. | On peut faire confiance au prototype. |
-| 6 | Limites et suite | 0:30 | 2 ou 3 limites honnêtes (`docs/limites.md`) et les prochaines étapes : états dégradés, transits, animation temporelle, branchement sur les sources réelles. | On sait où on en est, et où aller. |
+| 1 | Le problème | 0:30 | Le réseau HTB corse est très maillé par endroits, en antenne ailleurs. Des travaux toute l'année. Question sans outil aujourd'hui : « si je consigne cette ligne, quels postes risquent la coupure au prochain incident ? » | On répond au cœur du défi : le risque N-1. |
+| 2 | Notre réponse | 0:15 | Une phrase : « l'état du réseau HTB à n'importe quelle date, passé ou prévu, et les postes en danger ». Les actions : voir, basculer, simuler, comparer, exporter. | Le produit en une phrase. |
+| 3 | Démo en direct | 2:50 | Parcours de `docs/scenario_demo.md` : 9 janvier 2025 (historique), 8 mars 2027 (prévisionnel), alertes N-1 et consignation virtuelle, comparaison 5 mars / 8 mars 2027, exports. Vidéo de secours prête. | Ça marche, sur un cas concret. |
+| 4 | Comment c'est construit | 0:25 | Schéma de `docs/architecture.md` : import → SQLite → calcul pur Python → API → interface. Paramétrage par `config/config.yaml`, sans toucher au code. | C'est maintenable et adaptable par EDF. |
+| 5 | Qualité et sécurité | 0:30 | Données réelles jamais dans le dépôt, jeu de démo anonymisé et vérifié par des tests, 100 % hors ligne, API locale, requêtes SQL paramétrées, testé sur macOS, Linux et Windows. | On peut faire confiance au prototype. |
+| 6 | Limites et suite | 0:30 | 2 ou 3 limites honnêtes (`docs/limites.md`, notamment l'analyse N-1 topologique) et la suite : capacités de reprise des postes, transits, animation temporelle, branchement sur les sources réelles. | On sait où on en est, et où aller. |
 
-Total : 5:00. Garder 10 à 15 secondes de marge en coupant dans la diapositive 4 si la démo déborde.
+Total : 5:00. Si la démo déborde, couper dans la diapositive 4.
+
+## Ordre des critères du jury
+
+Rang 1 = le plus important (cahier des charges). Donner le plus de temps et de place aux critères les mieux classés ; reporter ici leur liste dès qu'on l'a sous les yeux. Les exigences transverses notées par le jury (sécurité, UX, scénarios d'usage, écosystème, open data) doivent toutes être visibles, au moins en une ligne, dans les diapositives 4 à 6.
 
 ## Règles pour les slides
 
 - Une idée par diapositive, peu de texte : le détail se dit à l'oral.
 - Captures d'écran du prototype sur le jeu de démo uniquement (noms `PosteNN`).
-- Ordre et poids des diapositives 4 à 6 à ajuster selon les critères du jury (voir `docs/questions_ouvertes.md`, question 3).
 
 ## Préparation
 

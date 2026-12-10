@@ -38,6 +38,15 @@ def test_comparison_step():
     assert before & after == {"Poste44-Poste28"}
 
 
+def test_n1_step_lines_exist():
+    """L'étape N-1 s'appuie sur ces lignes ; Poste21-Poste44 doit être en service."""
+    open_now = open_lines("prev", "2027-03-08 10:00:00")
+    lines = set(pd.read_csv(DEMO / "lignes.csv")["name"])
+    for line in ("Poste21-Poste44", "Poste44-Poste28", "Poste34-Poste37"):
+        assert line in lines
+    assert "Poste21-Poste44" not in open_now  # en service, donc consignable virtuellement
+
+
 def test_popup_line_has_constraints():
     constraints = pd.read_csv(DEMO / "contraintes_texte.csv")
     assert (constraints["line"] == "Poste16-Poste40").sum() == 3
