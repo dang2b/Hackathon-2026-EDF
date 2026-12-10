@@ -18,7 +18,7 @@ Le prototype manipule des données d'exploitation du réseau HTB, qui sont sensi
 
 ## Point ouvert
 
-Les coordonnées des postes du jeu de démo sont les coordonnées réelles. Les bruiter est à décider avec l'équipe (voir `docs/questions_ouvertes.md`).
+Les coordonnées des postes du jeu de démo sont les coordonnées réelles. Décision d'équipe : elles ne sont pas brouillées, car EDF les fournit dans un jeu de référence déjà anonymisé (noms `PosteNN`). La limite est notée dans `docs/limites.md`.
 
 ## Pour une mise en production (hors périmètre)
 
