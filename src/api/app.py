@@ -156,7 +156,7 @@ def export_word(t: str = Query(..., description="Instant ISO 8601")):
     constraints_data = []
     for open_line_id in sorted(open_line_ids):
         constraints_data.extend(get_constraints_from_db(open_line_id, DB_PATH))
-    report = build_word_report(t, state_data, constraints_data)
+    report = build_word_report(t, state_data, constraints_data, load_display()["line_states"])
     headers = {"Content-Disposition": 'attachment; filename="rapport-htb.docx"'}
     return StreamingResponse(
         report,
