@@ -282,3 +282,11 @@ def test_events_lists_outage_episodes_with_isolated_stations():
     assert all(e["start"].startswith("2027") and e["end"] >= e["start"] for e in events)
     assert any(e["isolated_stations"] for e in events)
     assert client.get("/events", params={"period": "2026"}).status_code == 422
+
+
+def test_dashboard_summarises_a_period():
+    d = client.get("/dashboard", params={"period": "forecast"}).json()
+    assert d["kpis"]["episodes"] == 66
+    assert d["start"].startswith("2027") and len(d["monthly"]) == 12
+    assert d["kpis"]["hours_with_isolation"] <= d["kpis"]["hours_with_outage"] <= d["hours"]
+    assert client.get("/dashboard", params={"period": "x"}).status_code == 422

@@ -158,6 +158,74 @@ window.HTB = window.HTB || {};
       .map((e) => ({ ...e, hours: e.end ? (toMs(e.end) - toMs(e.start)) / 3600000 + 1 : null, isolated_stations: n1(e.start, []).isolated_stations }));
   }
 
+  /**
+   * Tableau de bord d'une période : même calcul que src/core/dashboard.py. L'état ne change qu'au début
+   * ou à la fin d'une coupure : analyse N-1 une fois par intervalle (et par mois), pondérée par sa durée.
+   */
+  function dashboard(period) {
+    const H = 3600000, [a0, b0] = D.periods[period], start = toMs(a0), stop = toMs(b0) + H;
+    const eps = events(period).map((e) => ({ ...e, s: toMs(e.start), e: e.end === null ? stop - H : toMs(e.end) }));
+    const cuts = new Set([start, stop]);
+    const y0 = new Date(start).getUTCFullYear();
+    for (let m = 1; m < 12; m++) { const t = Date.UTC(y0, m, 1); if (t > start && t < stop) cuts.add(t); }
+    eps.forEach((e) => [e.s, e.e + H].forEach((t) => { if (t > start && t < stop) cuts.add(t); }));
+    const pts = [...cuts].sort((x, y) => x - y);
+    const monthly = {}, stH = {}, stRuns = {}, crit = {};
+    const mois = (ms) => HTB.time.fromMs(ms).slice(0, 7);
+    const M = (k) => (monthly[k] ||= { line_hours_out: 0, hours_with_outage: 0, hours_with_isolation: 0, episodes: 0 });
+    let hoursOut = 0, hoursIso = 0, critH = 0, peak = [0, null], prev = new Set();
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i], hours = Math.round((pts[i + 1] - a) / H);
+      const active = eps.filter((e) => e.s <= a && a <= e.e).length;
+      const r = analyse(HTB.time.fromMs(a), [], null), iso = new Set(r.isolated_stations), m = M(mois(a));
+      m.line_hours_out += hours * active;
+      if (active) { hoursOut += hours; m.hours_with_outage += hours; }
+      if (iso.size) { hoursIso += hours; m.hours_with_isolation += hours; }
+      iso.forEach((s) => { stH[s] = (stH[s] || 0) + hours; if (!prev.has(s)) stRuns[s] = (stRuns[s] || 0) + 1; });
+      critH += hours * r.risks.length;
+      r.risks.forEach((k) => { crit[k.line_id] = (crit[k.line_id] || 0) + hours; });
+      if (active > peak[0]) peak = [active, HTB.time.fromMs(a)];
+      prev = iso;
+    }
+    const lines = {};
+    eps.forEach((e) => {
+      M(mois(e.s)).episodes += 1;
+      const l = (lines[e.line_id] ||= { episodes: 0, hours: 0, longest_h: 0, longest_start: null });
+      l.episodes += 1; l.hours += e.hours;
+      if (e.hours > l.longest_h) { l.longest_h = e.hours; l.longest_start = e.start; }
+    });
+    const total = Math.round((stop - start) / H), sum = eps.reduce((s, e) => s + e.hours, 0);
+    const byDesc = (k) => (x, y) => y[k] - x[k] || (x.line_id || x.station).localeCompare(y.line_id || y.station);
+    return {
+      start: a0, end: b0, hours: total,
+      kpis: { episodes: eps.length, line_hours_out: sum, mean_episode_h: eps.length ? Math.round((sum / eps.length) * 10) / 10 : 0,
+        hours_with_outage: hoursOut, hours_with_isolation: hoursIso, stations_isolated: Object.keys(stH).length,
+        max_simultaneous: peak[0], max_simultaneous_at: peak[1], mean_critical_lines: Math.round((critH / total) * 10) / 10 },
+      monthly: Object.keys(monthly).sort().map((k) => ({ month: k, ...monthly[k] })),
+      lines: Object.entries(lines).map(([line_id, v]) => ({ line_id, ...v })).sort(byDesc("hours")),
+      stations: Object.entries(stH).map(([station, h]) => ({ station, hours_isolated: h, times_isolated: stRuns[station] })).sort(byDesc("hours_isolated")),
+      critical_lines: Object.entries(crit).map(([line_id, h]) => ({ line_id, hours_critical: h })).sort(byDesc("hours_critical")),
+      backup: backupDeficits(y0),
+    };
+  }
+
+  /** Postes dont la charge hebdomadaire dépasse la limite de reprise N-2 de la saison (hiver : 1-3 et 10-12). */
+  function backupDeficits(year) {
+    const winter = [1, 2, 3, 10, 11, 12], out = [];
+    for (const [station, d] of Object.entries(D.antenna_stations)) {
+      let weeks = 0, worst = [0, null];
+      (d.weekly_load || []).slice(0, 52).forEach((load, w) => {
+        const month = new Date(Date.UTC(year, 0, 1 + 7 * w + 3)).getUTCMonth() + 1;
+        const limit = winter.includes(month) ? d.winter_limit : d.summer_limit;
+        if (load == null || limit == null || load <= limit) return;
+        weeks += 1;
+        if (load - limit > worst[0]) worst = [Math.round((load - limit) * 10) / 10, w + 1];
+      });
+      if (weeks) out.push({ station, weeks_deficit: weeks, max_deficit_mw: worst[0], week_of_max: worst[1] });
+    }
+    return out.sort((x, y) => y.weeks_deficit - x.weeks_deficit || y.max_deficit_mw - x.max_deficit_mw || x.station.localeCompare(y.station));
+  }
+
   /** Remplace le programme prévisionnel par un fichier d'export (CSV evenements_prev ou JSON). */
   function importWorks(text, fileName) {
     let rows;
@@ -226,7 +294,7 @@ window.HTB = window.HTB || {};
   }
 
   HTB.demoEngine = {
-    state, diff, constraints, n1, transit, conflicts, events, importWorks, meteo,
+    state, diff, constraints, n1, transit, conflicts, events, dashboard, importWorks, meteo,
     works: () => D.works.filter((w) => w.state === "out_of_service"),
     periods: () => D.periods,
     network: () => D.network, config: () => HTB.DEMO_CONFIG, antenna: (id) => D.antenna_stations[id] || null,

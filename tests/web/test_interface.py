@@ -215,3 +215,10 @@ def test_curseur_zoome_a_la_molette():
     ui = (WEB / "js" / "ui.js").read_text(encoding="utf-8")
     assert 'addEventListener("wheel"' in ui and "passive: false" in ui
     assert '["Année", Infinity], ["Mois", 31 * DAY], ["Semaine", 7 * DAY], ["Jour", DAY]' in ui
+
+
+def test_onglet_tableau_de_bord():
+    index = (WEB / "index.html").read_text(encoding="utf-8")
+    assert 'href="#/tableau"' in index and "js/pages/tableau.js" in index
+    assert "dashboard" in (WEB / "js" / "api.js").read_text(encoding="utf-8")
+    assert "function dashboard" in (WEB / "js" / "demo-engine.js").read_text(encoding="utf-8")
