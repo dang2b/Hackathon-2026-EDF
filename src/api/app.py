@@ -6,6 +6,7 @@ from src.core.diff import diff_states
 from src.exports.word import build_word_report
 from src.config import load_config, load_display, resolve
 from src.core.n1 import analyze_n1
+from src.core.sqlite_measures import get_antenna_stations_from_db, get_transits_from_db
 from src.core.sqlite_state import (
     DatabaseNotReady,
     get_constraints_from_db,
@@ -73,6 +74,21 @@ def constraints(line_id: str):
 @app.get("/network")
 def network():
     return get_network_topology_from_db(DB_PATH)
+
+
+@app.get("/transits")
+def transits(t: str = Query(..., description="Instant ISO 8601")):
+    """Transit (MW) de chaque ligne à l'instant t ; vide hors de 2025, seule année mesurée."""
+    try:
+        return get_transits_from_db(t, DB_PATH)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=f"Instant invalide: {error}") from error
+
+
+@app.get("/antenna")
+def antenna_stations():
+    """Postes en antenne : charge hebdomadaire et limites de reprise N-2 (hiver, été)."""
+    return get_antenna_stations_from_db(DB_PATH)
 
 
 @app.get("/config")

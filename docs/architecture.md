@@ -53,6 +53,8 @@ Tout tourne sur la machine locale : aucun appel réseau au lancement ni pendant 
 | `GET /config` | Paramètres d'affichage de `config/config.yaml` (section `display`) : couleurs, libellés et traits des états, couches, unités. Relus à chaque appel. |
 | `GET /n1?t=&line_ids=` | Analyse N-1 à l'instant t, avec en option des lignes consignées virtuellement (séparées par des virgules) : postes déjà isolés, et pour chaque ligne restante les postes que sa perte isolerait, de la plus critique à la moins critique. |
 | `GET /export/word?t=` | Document Word de la journée (`rapport-htb.docx`). |
+| `GET /transits?t=` | Transit (MW) de chaque ligne à l'heure t, `{"timestamp", "transits": {ligne: MW}}`. Vide hors de 2025, seule année mesurée. |
+| `GET /antenna` | Postes en antenne : charge des 52 semaines et limites de reprise N-2 hiver et été (`null` si absente de la source). |
 
 Erreurs : 422 pour une date invalide ou hors des périodes couvertes, ou une ligne inconnue dans `/n1` ; 404 pour une ligne inconnue dans `/constraints` ; 503 si la base est absente ou vide.
 

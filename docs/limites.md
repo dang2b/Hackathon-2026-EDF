@@ -30,7 +30,7 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 - **États spéciaux de démonstration.** Quelques états « dégradé » sont ajoutés aux données de l'interface pour montrer leur affichage ; ils sont absents du jeu de démo.
 - **Sous-schémas génériques.** Les postes ne sont pas décrits en détail : un sous-schéma montre un jeu de barres et un départ par ligne raccordée.
 - **Document Word du mode démo.** Sans API, il est composé dans le navigateur (format MHTML, ouvert par Word) ; en mode API, c'est celui de `src/exports/word.py` (`/export/word`).
-- **Transits.** La couche affiche la moyenne 2025 de chaque ligne pour le mois et l'heure choisis, et seulement en historique.
+- **Transits.** Seulement en historique (2025, seule année mesurée). En mode API, la couche affiche la valeur de l'heure choisie (`/transits`) ; en mode démo, la moyenne 2025 de la ligne pour le mois et l'heure choisis.
 
 ## Fonctionnement
 

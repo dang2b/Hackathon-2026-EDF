@@ -5,7 +5,7 @@
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
 
-  const [config, network] = await Promise.all([api.config(), api.network()]);
+  const [config, network] = await Promise.all([api.config(), api.network(), api.loadAntenna()]);
   const PERIODS = (HTB.DEMO && HTB.DEMO.periods) || { historical: ["2025-01-01T00:00:00", "2025-12-31T23:00:00"], forecast: ["2027-01-01T00:00:00", "2027-12-31T23:00:00"] };
   const START = { historical: "2025-03-11T10:00:00", forecast: "2027-03-02T10:00:00" };
 
@@ -19,6 +19,7 @@
     ptab: "open",
     state: null,
     n1: null,
+    transits: {},
     playing: null,
   };
 
@@ -96,9 +97,14 @@
   async function refresh() {
     $("#instant").value = time.toInput(S.t);
     $("#when").textContent = time.label(S.t);
-    const [state, n1] = await Promise.all([api.state(S.t), api.n1(S.t, S.virtual)]);
+    const [state, n1, transits] = await Promise.all([
+      api.state(S.t),
+      api.n1(S.t, S.virtual),
+      S.source === "historical" ? api.transits(S.t) : Promise.resolve({}),
+    ]);
     S.state = state;
     S.n1 = n1;
+    S.transits = transits;
     draw();
   }
 
@@ -107,7 +113,7 @@
 
   function draw() {
     if (!S.state) return;
-    map.update({ state: S.state, layers: S.layers, n1: S.n1, virtual: S.virtual, selection: S.selection, transits: (id) => (S.source === "historical" ? api.transit(id, S.t) : null) });
+    map.update({ state: S.state, layers: S.layers, n1: S.n1, virtual: S.virtual, selection: S.selection, transits: (id) => S.transits[id] ?? null });
     const open = S.state.lines.filter((l) => l.state !== "energized" && l.state !== "unknown").length + S.virtual.length;
     const iso = S.n1.isolated_stations.length;
     $("#kpis").innerHTML = `<span class="chip ${S.source}">${S.source === "historical" ? "Historique" : "Prévisionnel"}</span>
@@ -198,13 +204,13 @@
       const l = network.lines.find((x) => x.id === sel.id);
       const key = lineState(sel.id);
       const style = config.line_states[key];
-      const tr = S.source === "historical" ? api.transit(sel.id, S.t) : null;
+      const tr = S.transits[sel.id] ?? null;
       const risk = S.n1.risks.find((r) => r.line_id === sel.id);
       const canVirtual = S.state.lines.find((x) => x.id === sel.id)?.state !== "out_of_service";
       el.innerHTML = `<span class="kicker">Ligne</span><h3>${esc(l.name || l.id)}</h3>
         <span class="badge" style="background:${style.color}">${esc(style.label)}</span>
         <dl><dt>Extrémités</dt><dd>${esc(l.from)} — ${esc(l.to)}</dd><dt>Circuit</dt><dd>${esc(l.circuit || "unique")}</dd>
-        ${tr != null ? `<dt>Transit moyen</dt><dd>${tr.toLocaleString("fr-FR")} ${esc(config.units.power)}</dd>` : ""}</dl>
+        ${tr != null ? `<dt>${api.mode === "api" ? "Transit" : "Transit moyen"}</dt><dd>${tr.toLocaleString("fr-FR")} ${esc(config.units.power)}</dd>` : ""}</dl>
         ${risk ? `<div class="alert-box warn"><b>Ligne critique (N-1)</b><span>Sa perte isolerait ${risk.isolated_stations.map(esc).join(", ")}</span></div>` : ""}
         ${canVirtual ? `<button class="wide" id="toggle-virtual">${S.virtual.includes(sel.id) ? "Annuler la consignation virtuelle" : "Consigner virtuellement"}</button>` : ""}
         <h4>Contraintes</h4><div id="detail-constraints"><p class="muted">Chargement…</p></div>`;
