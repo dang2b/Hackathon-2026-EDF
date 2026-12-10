@@ -20,7 +20,7 @@ Seules les pages servies en local (`localhost` et `127.0.0.1`, port par défaut 
 
 ## Point ouvert
 
-Les coordonnées des postes du jeu de démo sont les coordonnées réelles. Décision d'équipe : elles ne sont pas brouillées, car EDF les fournit dans un jeu de référence déjà anonymisé (noms `PosteNN`). La limite est notée dans `docs/limites.md`.
+Les coordonnées des postes du jeu de démo sont les coordonnées réelles. Décision d'équipe : elles ne sont pas brouillées, car EDF les fournit dans un jeu de référence déjà anonymisé (noms `PosteNN`). La limite est notée dans `docs/limites.md`. Les noms réels des postes, autorisés par EDF le 10/12/2026, sont dans `config/noms_postes.csv` ; aucune autre donnée réelle n'entre dans le dépôt.
 
 ## Pour une mise en production (hors périmètre)
 

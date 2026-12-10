@@ -16,3 +16,10 @@ def split_line(name: str) -> tuple[str, str, str | None]:
 def join_line(a: str, b: str, circuit: str | None) -> str:
     """Opération inverse de split_line."""
     return f"{a}-{b}" + (f"_{circuit}" if circuit else "")
+
+
+def apply_station_names(payload: dict, names: dict[str, str]) -> dict:
+    """Remplace le champ name des postes par leur nom réel ; l'identifiant id ne change pas."""
+    for station in payload.get("stations", []):
+        station["name"] = names.get(station["id"], station["id"])
+    return payload

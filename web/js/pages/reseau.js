@@ -9,6 +9,8 @@ window.HTB.pages = window.HTB.pages || {};
 
   HTB.pages.reseau = function (root, ctx) {
     const { config, network } = ctx;
+    // Nom affiché d'un poste : nom réel s'il est configuré (config/noms_postes.csv), sinon identifiant.
+    const nom = (id) => network.stations.find((s) => s.id === id)?.name || id;
     const S = {
       layers: new Set(config.layers.filter((l) => l.visible).map((l) => l.id).concat("meteo")),
       selection: null, simulation: false, virtual: [], tab: "contraintes", meteoOn: false,
@@ -164,8 +166,8 @@ window.HTB.pages = window.HTB.pages || {};
       const iso = S.n1.isolated_stations, risks = S.n1.risks;
       if (!iso.length && !risks.length) { el.innerHTML = `<div class="rs-vide ok">✓ Aucune contrainte<small>aucun poste isolé, aucune ligne critique</small></div>`; return; }
       el.innerHTML = `<ul class="rs-contraintes">
-        ${iso.map((s) => `<li class="poste_isole" data-station="${esc(s)}"><i>⦸</i>Poste ${esc(s)} isolé : plus relié au réseau principal</li>`).join("")}
-        ${risks.map((r) => `<li class="charge_elevee" data-line="${esc(r.line_id)}"><i>△</i>${esc(r.line_id)} critique : sa perte isolerait ${r.isolated_stations.map(esc).join(", ")}</li>`).join("")}</ul>`;
+        ${iso.map((s) => `<li class="poste_isole" data-station="${esc(s)}"><i>⦸</i>${esc(nom(s))} isolé : plus relié au réseau principal</li>`).join("")}
+        ${risks.map((r) => `<li class="charge_elevee" data-line="${esc(r.line_id)}"><i>△</i>${esc(r.line_id)} critique : sa perte isolerait ${r.isolated_stations.map(nom).map(esc).join(", ")}</li>`).join("")}</ul>`;
       el.querySelectorAll("li").forEach((li) => (li.onclick = () => choisir(li.dataset.line ? { type: "line", id: li.dataset.line } : { type: "station", id: li.dataset.station })));
     }
 
@@ -176,10 +178,10 @@ window.HTB.pages = window.HTB.pages || {};
       if (sel.type === "station") {
         const ant = HTB.antennaInfo(sel.id, ctx.t);
         const isolated = S.n1.isolated_stations.includes(sel.id);
-        el.innerHTML = `<div class="rs-detail"><span class="rs-kicker">Poste</span><h3>${esc(sel.id)}</h3>
+        el.innerHTML = `<div class="rs-detail"><span class="rs-kicker">Poste${nom(sel.id) !== sel.id ? ` · ${esc(sel.id)}` : ""}</span><h3>${esc(nom(sel.id))}</h3>
           ${isolated ? `<span class="rs-badge" style="background:${config.n1.isolated_station.color}">Isolé — plus relié au réseau principal</span>` : ""}
           ${ant && ant.load != null ? `<dl><dt>Charge (semaine)</dt><dd>${ant.load.toLocaleString("fr-FR")} ${esc(config.units.power)}</dd><dt>Reprise N-2</dt><dd>${ant.limit ?? "—"} ${esc(config.units.power)} (${ant.season})</dd></dl>
-            ${ant.limit != null && ant.load > ant.limit ? `<p class="rs-alerte-texte">Déficit de reprise : ${(ant.load - ant.limit).toFixed(1)} ${esc(config.units.power)}</p>` : ""}` : ""}
+            ${ant.limit != null && ant.load > ant.limit ? `<p class="rs-alerte-texte">Déficit de reprise : ${(ant.load - ant.limit).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ${esc(config.units.power)}</p>` : ""}` : ""}
           ${HTB.substationSvg(sel.id, ctxSub)}</div>`;
         return;
       }
@@ -189,7 +191,7 @@ window.HTB.pages = window.HTB.pages || {};
       const risk = S.n1.risks.find((r) => r.line_id === sel.id);
       const m = S.meteoOn && S.meteo?.available ? S.meteo.lines.find((x) => x.line_id === sel.id) : null;
       const tr = S.transits[sel.id];
-      el.innerHTML = `<div class="rs-detail"><span class="rs-kicker">Ligne</span><h3>${esc(l.from)} — ${esc(l.to)}</h3>
+      el.innerHTML = `<div class="rs-detail"><span class="rs-kicker">Ligne</span><h3>${esc(nom(l.from))} — ${esc(nom(l.to))}</h3>
         <span class="rs-badge" style="background:${st.color}">${esc(st.label)}</span>
         ${rec.start ? `<p><b>Période :</b> ${esc(time.label(rec.start))} → ${rec.end ? esc(time.label(rec.end)) : "—"}</p>` : ""}
         ${rec.record_id ? `<p><b>Référence :</b> ${esc(rec.record_id)}</p>` : ""}
@@ -197,7 +199,7 @@ window.HTB.pages = window.HTB.pages || {};
         <dl><dt>Ligne</dt><dd>${esc(l.name || l.id)}</dd><dt>Circuit</dt><dd>${esc(l.circuit || "unique")}</dd>
         <dt>Transit</dt><dd>${tr != null ? `${tr.toLocaleString("fr-FR")} ${esc(config.units.power)}${api.mode === "api" ? "" : " (moyenne)"}` : "—"}</dd></dl>
         ${m ? `<p class="rs-meteo-ligne"><b>Météo</b> ${m.temperature} °C, vent ${m.wind} km/h (rafales ${m.gust})${m.storm ? ", orage" : ""} — capacité dynamique <b>×${m.factor.toLocaleString("fr-FR")}</b></p>` : ""}
-        ${risk ? `<p class="rs-alerte-texte"><b>Ligne critique (N-1)</b> : sa perte isolerait ${risk.isolated_stations.map(esc).join(", ")}</p>` : ""}
+        ${risk ? `<p class="rs-alerte-texte"><b>Ligne critique (N-1)</b> : sa perte isolerait ${risk.isolated_stations.map(nom).map(esc).join(", ")}</p>` : ""}
         ${key !== "out_of_service" ? `<button class="${S.virtual.includes(sel.id) ? "primaire" : "ghost"}" id="simuler">${S.virtual.includes(sel.id) ? "Refermer la ligne (simulation)" : "Simuler son ouverture"}</button>` : ""}
         <h4 class="rs-sous">Contraintes</h4><div id="ctr" class="note">Chargement…</div></div>`;
       el.querySelector("#simuler")?.addEventListener("click", () => {
