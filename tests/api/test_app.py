@@ -13,13 +13,13 @@ def test_root_redirects_to_documentation():
 
 
 def test_state_endpoint():
-    response = client.get("/state?t=2026-12-10T12:00:00")
+    response = client.get("/state?t=2025-01-09T12:00:00")
     assert response.status_code == 200
     assert len(response.json()["lines"]) == 48
 
 
 def test_diff_endpoint():
-    response = client.get("/diff?t1=2026-12-10T12:00:00&t2=2026-12-12T10:00:00")
+    response = client.get("/diff?t1=2027-03-05T10:00:00&t2=2027-03-08T10:00:00")
     assert response.status_code == 200
     assert "changes" in response.json()
 
@@ -41,6 +41,11 @@ def test_network_endpoint():
     assert len(response.json()["lines"]) == 48
 
 
+def test_n1_rejects_unknown_virtual_line():
+    response = client.get("/n1?t=2027-03-08T10:00:00&line_ids=Ligne-Inconnue")
+    assert response.status_code == 422
+
+
 def test_n1_endpoint_accepts_virtual_outage():
     response = client.get(
         "/n1?t=2027-03-08T10:00:00&line_ids=Poste21-Poste44"
@@ -55,11 +60,11 @@ def test_n1_endpoint_accepts_virtual_outage():
 def test_cors_headers_allow_local_interface():
     response = client.get("/network", headers={"Origin": "http://localhost:5500"})
     assert response.status_code == 200
-    assert response.headers["access-control-allow-origin"] == "*"
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5500"
 
 
 def test_word_export_returns_docx():
-    response = client.get("/export/word?t=2026-12-10T12:00:00")
+    response = client.get("/export/word?t=2027-03-08T10:00:00")
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
     assert response.headers["content-disposition"] == 'attachment; filename="rapport-htb.docx"'
@@ -68,6 +73,11 @@ def test_word_export_returns_docx():
 
 def test_invalid_datetime_returns_422():
     response = client.get("/state?t=pas-une-date")
+    assert response.status_code == 422
+
+
+def test_out_of_coverage_datetime_returns_422():
+    response = client.get("/state?t=2026-12-10T12:00:00")
     assert response.status_code == 422
 
 

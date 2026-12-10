@@ -21,8 +21,10 @@ def test_shipped_config_is_valid(display):
 def test_every_state_returned_by_the_api_has_a_style(display, demo_db):
     # Historique, prévisionnel et instant hors données (état inconnu).
     states = set()
-    for t in ("2025-01-02T10:00:00", "2027-03-08T10:00:00", "2024-01-01T00:00:00"):
+    for t in ("2025-01-02T10:00:00", "2027-03-08T10:00:00"):
         states |= {line["state"] for line in get_network_state_from_db(t, demo_db)["lines"]}
+    with pytest.raises(ValueError, match="hors des plages"):
+        get_network_state_from_db("2024-01-01T00:00:00", demo_db)
     assert states <= display["line_states"].keys()
 
 

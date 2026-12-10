@@ -22,15 +22,58 @@ def get_network_state_from_db(timestamp: str, db_path: Path) -> dict:
 
     instant_datetime = parse_timestamp(timestamp)
     instant = sqlite_timestamp(timestamp)
-    source = "prev" if instant_datetime > datetime.now() else "histo"
 
     with closing(connect(db_path)) as conn:
+        coverage = dict(conn.execute(
+            "SELECT source, COUNT(*) FROM line_availability GROUP BY source"
+        ).fetchall())
+        bounds = {
+            source: conn.execute(
+                "SELECT MIN(timestamp), MAX(timestamp) FROM line_availability WHERE source = ?",
+                (source,),
+            ).fetchone()
+            for source in coverage
+        }
         stations = conn.execute(
             "SELECT name, latitude, longitude FROM stations ORDER BY name"
         ).fetchall()
         lines = conn.execute(
             "SELECT name, station_a, station_b, circuit FROM lines ORDER BY name"
         ).fetchall()
+
+        if not coverage:
+            return {
+                "timestamp": instant,
+                "source": "none",
+                "stations": [
+                    {"id": name, "name": name, "latitude": latitude, "longitude": longitude}
+                    for name, latitude, longitude in stations
+                ],
+                "lines": [
+                    {
+                        "id": name,
+                        "line_id": name,
+                        "name": name,
+                        "from": station_a,
+                        "to": station_b,
+                        "circuit": circuit,
+                        "state": "unknown",
+                        "source": "none",
+                        "record_id": None,
+                    }
+                    for name, station_a, station_b, circuit in lines
+                ],
+            }
+
+        instant_text = instant
+        matching_sources = []
+        for source_name, (minimum, maximum) in bounds.items():
+            if minimum is not None and maximum is not None and minimum <= instant_text <= maximum:
+                matching_sources.append(source_name)
+
+        if not matching_sources:
+            raise ValueError("Date hors des plages couvertes par la base (historique 2025, prévisionnel 2027)")
+        source = matching_sources[0]
 
         availability = conn.execute(
             """
