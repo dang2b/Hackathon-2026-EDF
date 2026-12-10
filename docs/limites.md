@@ -23,6 +23,15 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 - **Pas de postes sources.** Faute de liste des points d'injection, un poste est « alimenté » s'il appartient au plus grand ensemble connexe du réseau.
 - **Capacités de reprise.** La comparaison entre la consommation d'un poste isolé et sa limite de reprise N-2 est un bonus, pas garanti dans le prototype.
 
+## Interface
+
+- **Mode démo.** Sans API, l'interface utilise `web/js/demo-data.js`, extrait fictif du jeu de démo. Ce fichier contient aussi une copie de la section `display` de la configuration : il est à regénérer si la configuration ou le jeu de démo changent (le test `tests/web/test_interface.py` le signale).
+- **Route N-1 non branchée.** La route N-1 de l'API n'étant pas encore définie, l'interface calcule les risques N-1 avec le même principe topologique que `src/core/n1.py`, sur les données de démonstration, y compris en mode API.
+- **États spéciaux de démonstration.** Quelques états « dégradé » sont ajoutés aux données de l'interface pour montrer leur affichage ; ils sont absents du jeu de démo.
+- **Sous-schémas génériques.** Les postes ne sont pas décrits en détail : un sous-schéma montre un jeu de barres et un départ par ligne raccordée.
+- **Document Word du mode démo.** Il est composé dans le navigateur (format MHTML, ouvert par Word) ; le document de référence reste celui de `src/exports/word.py`.
+- **Transits.** La couche affiche la moyenne 2025 de chaque ligne pour le mois et l'heure choisis, et seulement en historique.
+
 ## Fonctionnement
 
 - **Usage local, mono-utilisateur.** Pas d'authentification ni de gestion des accès concurrents. Le déploiement sur un serveur Linux est une option non réalisée à ce stade.
@@ -31,5 +40,5 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 
 ## Qualité
 
-- **Tests.** Les tests couvrent le calcul, l'API, les exports et le jeu de démo. Pas de test automatisé de l'interface dans le navigateur.
+- **Tests.** Les tests couvrent le calcul, l'API, les exports, le jeu de démo et les fichiers de l'interface (`tests/web/`). Pas de test automatisé de l'interface dans le navigateur.
 - **Systèmes testés.** À compléter avec les résultats de `scripts/check_install.py` sur les machines de l'équipe (macOS, Linux, Windows).
