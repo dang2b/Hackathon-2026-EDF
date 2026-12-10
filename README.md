@@ -2,6 +2,8 @@
 
 Prototype de visualisation dynamique et temporelle du réseau HTB corse : l'état du réseau à une date et une heure données, en historique ou en prévisionnel. Les données du dépôt sont anonymisées, sauf les noms réels des postes, autorisés par EDF et paramétrés dans `config/noms_postes.csv`.
 
+> **Prototype pédagogique** (consigne d'EDF) : textes de contraintes fictifs, unités et conventions à valider. Il ne doit pas guider des manœuvres réelles.
+
 ## Installation
 
 Prérequis : Python 3.11 ou plus récent, et Git. Le prototype fonctionne hors ligne une fois installé.
