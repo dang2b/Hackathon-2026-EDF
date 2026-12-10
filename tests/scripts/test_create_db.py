@@ -1,6 +1,7 @@
 """Tests de scripts/create_db.py."""
 
 import sqlite3
+from contextlib import closing
 
 import pytest
 
@@ -33,10 +34,11 @@ def test_is_idempotent_and_keeps_data(tmp_path):
 def test_force_recreates_empty_db(tmp_path):
     db = tmp_path / "htb.db"
     create_db(db)
-    with connect(db) as conn:
+    with closing(connect(db)) as conn:
         conn.execute("INSERT INTO stations VALUES ('Poste1', 42.0, 9.0)")
+        conn.commit()
     create_db(db, force=True)
-    with connect(db) as conn:
+    with closing(connect(db)) as conn:
         assert conn.execute("SELECT COUNT(*) FROM stations").fetchone()[0] == 0
 
 

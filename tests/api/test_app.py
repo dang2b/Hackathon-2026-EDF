@@ -1,0 +1,54 @@
+from fastapi.testclient import TestClient
+
+from src.api.app import app
+
+
+client = TestClient(app)
+
+
+def test_root_redirects_to_documentation():
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/docs"
+
+
+def test_state_endpoint():
+    response = client.get("/state?t=2026-12-10T12:00:00")
+    assert response.status_code == 200
+    assert len(response.json()["lines"]) == 48
+
+
+def test_diff_endpoint():
+    response = client.get("/diff?t1=2026-12-10T12:00:00&t2=2026-12-12T10:00:00")
+    assert response.status_code == 200
+    assert "changes" in response.json()
+
+
+def test_constraints_endpoint():
+    response = client.get("/constraints/Poste16-Poste40")
+    assert response.status_code == 200
+    assert len(response.json()["constraints"]) == 3
+
+
+def test_unknown_constraint_line_returns_404():
+    response = client.get("/constraints/unknown")
+    assert response.status_code == 404
+
+
+def test_network_endpoint():
+    response = client.get("/network")
+    assert response.status_code == 200
+    assert len(response.json()["lines"]) == 48
+
+
+def test_word_export_returns_docx():
+    response = client.get("/export/word?t=2026-12-10T12:00:00")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    assert response.headers["content-disposition"] == 'attachment; filename="rapport-htb.docx"'
+    assert response.content.startswith(b"PK")
+
+
+def test_invalid_datetime_returns_422():
+    response = client.get("/state?t=pas-une-date")
+    assert response.status_code == 422
