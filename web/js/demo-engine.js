@@ -87,5 +87,105 @@ window.HTB = window.HTB || {};
     return serie ? serie[d.getUTCMonth() * 24 + d.getUTCHours()] : null;
   }
 
-  HTB.demoEngine = { state, diff, constraints, n1, transit, network: () => D.network, config: () => HTB.DEMO_CONFIG, antenna: (id) => D.antenna_stations[id] || null };
+  // ── Frise de risque : une valeur par jour (à midi), lignes ouvertes et postes isolés ─────────────
+  function frise(period) {
+    const [a, b] = D.periods[period];
+    const out = [];
+    for (let ms = toMs(a.slice(0, 10) + "T12:00:00"); ms <= toMs(b); ms += 86400000) {
+      const t = HTB.time.fromMs(ms);
+      const st = state(t);
+      const open = st.lines.filter((l) => l.state !== "energized").length;
+      out.push({ t, open, isolated: n1(t, []).isolated_stations.length });
+    }
+    return out;
+  }
+
+  // ── Conflits du programme : deux travaux qui se recouvrent et qui, ensemble, isolent un poste
+  //    qu'aucun n'isole seul (analyse topologique, comme src/core/n1.py) ─────────────────────────
+  function conflicts() {
+    const works = D.works.filter((w) => w.state === "out_of_service");
+    const out = [];
+    for (let i = 0; i < works.length; i++) for (let j = i + 1; j < works.length; j++) {
+      const a = works[i], b = works[j];
+      if (a.line_id === b.line_id) continue;
+      const start = a.start > b.start ? a.start : b.start, end = a.end < b.end ? a.end : b.end;
+      if (start >= end) continue;
+      const t = HTB.time.addHours(start, 1);
+      const both = new Set(n1(t, []).isolated_stations);
+      const keep = (w) => D.works.filter((x) => x !== w);
+      const saved = D.works;
+      D.works = keep(b); const onlyA = new Set(n1(t, []).isolated_stations);
+      D.works = keep(a); const onlyB = new Set(n1(t, []).isolated_stations);
+      D.works = saved;
+      const isolated = [...both].filter((s) => !onlyA.has(s) && !onlyB.has(s));
+      if (isolated.length) out.push({ start, end, works: [a.id, b.id], lines: [a.line_id, b.line_id], isolated_stations: isolated.sort() });
+    }
+    return out;
+  }
+
+  /** Remplace le programme prévisionnel par un fichier d'export (CSV evenements_prev ou JSON). */
+  function importWorks(text, fileName) {
+    let rows;
+    if (/\.json$/i.test(fileName)) {
+      const data = JSON.parse(text);
+      rows = Array.isArray(data) ? data : data.travaux || data.works;
+    } else {
+      const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
+      const head = lines[0].split(/[;,]/).map((h) => h.trim());
+      rows = lines.slice(1).map((l) => Object.fromEntries(l.split(/[;,]/).map((v, i) => [head[i], v.trim()])));
+    }
+    const known = new Set(D.network.lines.map((l) => l.id));
+    const errors = [], works = [];
+    rows.forEach((r, i) => {
+      const line = r.name || r.line_id || r.ouvrage, start = r.outage_begin || r.start || r.debut, end = r.outage_end || r.end || r.fin;
+      if (!known.has(line)) return errors.push(`ligne ${i + 2} : ouvrage inconnu « ${line} »`);
+      const s = String(start).replace(" ", "T"), e = String(end).replace(" ", "T");
+      if (isNaN(toMs(s)) || isNaN(toMs(e)) || e <= s) return errors.push(`ligne ${i + 2} : dates invalides`);
+      works.push({ id: r.id || `W-${String(works.length + 1).padStart(3, "0")}`, line_id: line, state: "out_of_service", start: s.slice(0, 19), end: e.slice(0, 19), duration_h: (toMs(e) - toMs(s)) / 3600000 });
+    });
+    if (errors.length) throw new Error(errors.slice(0, 8).join(" ; "));
+    if (!works.length) throw new Error("le fichier ne contient aucun travaux");
+    D.works = works;
+    return works.length;
+  }
+
+  // ── Météo (archive 2025, embarquée) et capacité dynamique ────────────────────────────────────
+  // Bilan thermique simplifié : I² ∝ (Tc − Ta)(h0 + h1·√v), rapporté aux conditions de référence
+  // (30 °C, 0,6 m/s), borné à [0,7 ; 1,5]. Facteur relatif : le jeu de données ne donne pas les capacités.
+  function capacityFactor(temp, windKmh) {
+    const v = Math.max(0, windKmh) / 3.6, ref = (75 - 30) * (1 + 1.5 * Math.sqrt(0.6));
+    const f = Math.sqrt(Math.max(0, (75 - temp) * (1 + 1.5 * Math.sqrt(v))) / ref);
+    return Math.min(1.5, Math.max(0.7, f));
+  }
+  function meteoDay(lineId, day) {
+    const M = HTB.METEO;
+    const i = M ? M.days.indexOf(day) : -1;
+    const s = i >= 0 && M.lines[lineId];
+    if (!s) return null;
+    const [temp, wind, gust, code] = [s[0][i], s[1][i], s[2][i], s[3][i]];
+    const risks = [];
+    if (code >= 95) risks.push("orage");
+    if (gust >= 70) risks.push("vent_fort");
+    if (temp >= 28) risks.push("chaleur");
+    return { line_id: lineId, temperature: temp, wind, gust, storm: code >= 95, factor: Math.round(capacityFactor(temp, wind) * 100) / 100, risks };
+  }
+  function meteo(t) {
+    const day = t.slice(0, 10);
+    const lines = D.network.lines.map((l) => meteoDay(l.id, day)).filter(Boolean);
+    if (!lines.length) return { available: false, message: "Météo disponible sur l'historique 2025 (archive) ; aucune prévision pour 2027.", lines: [] };
+    const next = [];
+    for (let k = 0; k < 7; k++) {
+      const d = HTB.time.addHours(day + "T12:00:00", 24 * k).slice(0, 10);
+      const ls = D.network.lines.map((l) => meteoDay(l.id, d)).filter(Boolean);
+      if (ls.length) next.push({ day: d, storm: ls.filter((x) => x.risks.includes("orage")).length, wind: ls.filter((x) => x.risks.includes("vent_fort")).length, factor: Math.round((ls.reduce((s, x) => s + x.factor, 0) / ls.length) * 100) / 100 });
+    }
+    return { available: true, source: HTB.METEO.source, lines, next };
+  }
+
+  HTB.demoEngine = {
+    state, diff, constraints, n1, transit, frise, conflicts, importWorks, meteo,
+    works: () => D.works.filter((w) => w.state === "out_of_service"),
+    periods: () => D.periods,
+    network: () => D.network, config: () => HTB.DEMO_CONFIG, antenna: (id) => D.antenna_stations[id] || null,
+  };
 })(window.HTB);
