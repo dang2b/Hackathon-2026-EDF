@@ -36,16 +36,17 @@ Puis ouvrir `http://127.0.0.1:5500/?api=http://127.0.0.1:8000`. En mode API, cha
 - Lignes ouvertes attendues : `Poste17-Poste20`, `Poste34-Poste37`, `Poste44-Poste28`.
 - Message : « le même outil sert à revoir le passé et à préparer les travaux ».
 
-## Étape 3 : risques N-1 et consignation virtuelle (≈ 60 s), le cœur du défi
+## Étape 3 : l'exemple de la notice EDF, risques N-1 et consignation virtuelle (≈ 60 s), le cœur du défi
 
-Toujours le 8 mars 2027, 10h00. Onglet « Contraintes » du panneau de droite : les postes isolés en rouge, les lignes critiques en jaune. Compteurs : « 1 poste isolé », « 10 contraintes ».
+La notice d'EDF donne un cas à retrouver : « lors de la consignation de la ligne Loretto / Sagone, le simulateur devra signaler le risque lié à une perte supplémentaire de la liaison Castirla / Corscia ». On le rejoue.
 
-- **Poste déjà sans alimentation** à cause des travaux prévus : `Poste28` (seule ligne : `Poste44-Poste28`). Il doit apparaître en alerte. En mode API, il s'affiche sous son nom : **Oletta** (`config/noms_postes.csv`). `Poste34` (Sagone) reste alimenté malgré `Poste34-Poste37` : il est aussi relié à Loreto (`Poste24-Poste34`).
-- **Risques N-1** : la perte d'une seconde ligne couperait d'autres postes. La plus critique : `Poste21-Poste44`, dont la perte isolerait 6 postes (`Poste15`, `Poste17`, `Poste19`, `Poste23`, `Poste37`, `Poste44`, affichés en mode API : Calvi, Castirla, Corscia, Ile rousse, Sovenzia, Olmeta-di-Tuda).
-- **Consignation virtuelle** : activer l'interrupteur « Simulation », cliquer sur `Poste21-Poste44`, et voir ces 6 postes passer en alerte. « Tout refermer » remet le réseau dans son état prévu.
-- Message : « avant de valider une fenêtre de travaux, on sait quels postes on met en danger ».
+- **Date : 19 juin 2027, 10h00** (prévisionnel), veille des travaux prévus sur Loreto–Sagone (`Poste24-Poste34`, du 21 au 25 juin). Aucune ligne coupée, aucun poste isolé, 4 lignes critiques (postes en antenne : Calvi, Sisco, Sainte Marie, Oletta).
+- **Consignation virtuelle** : activer « Simulation », cliquer sur `Poste24-Poste34` (Loreto–Sagone). Les risques N-1 passent de 4 à 7, et **le plus grave est `Poste17-Poste19`, Castirla–Corscia** : sa perte isolerait **Corscia, Sagone et Sovenzia** (`Poste19`, `Poste34`, `Poste37`). C'est exactement la réponse attendue par EDF.
+- Cliquer ensuite sur `Poste17-Poste19` : les 3 postes passent en rouge. « Tout refermer » remet le réseau dans son état prévu.
+- Pour aller plus loin (à l'oral si le temps le permet) : le 21 juin, le programme consigne **en même temps** `Poste24-Poste34`, `Poste34-Poste37` et `Poste19-Poste37` ; Sagone et Sovenzia sont alors sans alimentation, ce que la frise de risque montre en rouge.
+- Message : « on retrouve le cas d'EDF : avant de valider une fenêtre de travaux, on sait quels postes on met en danger, et par quelle ligne ».
 
-Ces résultats supposent qu'un poste est « alimenté » s'il reste relié au plus grand ensemble connexe du réseau, comme le calcule `src/core/n1.py` (route `/n1`).
+Ces résultats supposent qu'un poste est « alimenté » s'il reste relié au plus grand ensemble connexe du réseau, comme le calcule `src/core/n1.py` (route `/n1`). Au 8 mars 2027 (étape 2), le même calcul signale `Poste28` (Oletta) déjà isolé par `Poste44-Poste28`.
 
 ## Étape 4 : comparaison de deux états (≈ 30 s)
 

@@ -39,21 +39,43 @@ def test_step2_forecast_date(client):
     }
 
 
-def test_step3_n1_and_virtual_outage(client):
-    result = client.get("/n1", params={"t": "2027-03-08T10:00:00"}).json()
-    assert result["isolated_stations"] == ["Poste28"]
-    assert result["risks"][0] == {
-        "line_id": "Poste21-Poste44",
-        "isolated_stations": ["Poste15", "Poste17", "Poste19", "Poste23", "Poste37", "Poste44"],
+def test_step3_edf_example_loretto_sagone(client):
+    """Cas de la notice EDF : Loretto/Sagone consignée, puis perte de Castirla/Corscia."""
+    t = "2027-06-19T10:00:00"
+    assert open_lines(client, t) == set()
+    base = client.get("/n1", params={"t": t}).json()
+    assert base["isolated_stations"] == []
+    assert len(base["risks"]) == 4
+
+    simulated = client.get("/n1", params={"t": t, "line_ids": "Poste24-Poste34"}).json()
+    assert simulated["isolated_stations"] == []
+    assert len(simulated["risks"]) == 7
+    assert simulated["risks"][0] == {
+        "line_id": "Poste17-Poste19",
+        "isolated_stations": ["Poste19", "Poste34", "Poste37"],
     }
 
-    simulated = client.get(
-        "/n1", params={"t": "2027-03-08T10:00:00", "line_ids": "Poste21-Poste44"}
+    both = client.get(
+        "/n1", params={"t": t, "line_ids": "Poste24-Poste34,Poste17-Poste19"}
     ).json()
-    assert set(simulated["isolated_stations"]) == {
-        "Poste28",
-        "Poste15", "Poste17", "Poste19", "Poste23", "Poste37", "Poste44",
-    }
+    assert set(both["isolated_stations"]) == {"Poste19", "Poste34", "Poste37"}
+
+
+def test_step3_station_names_match_the_edf_example(client):
+    names = {s["id"]: s["name"] for s in client.get("/network").json()["stations"]}
+    assert [names[s] for s in ("Poste24", "Poste34", "Poste17", "Poste19")] == [
+        "Loreto", "Sagone", "Castirla", "Corscia",
+    ]
+
+
+def test_step3_planned_works_isolate_sagone(client):
+    assert client.get("/n1", params={"t": "2027-06-21T10:00:00"}).json()["isolated_stations"] == [
+        "Poste34", "Poste37",
+    ]
+
+
+def test_step2_oletta_already_isolated(client):
+    assert client.get("/n1", params={"t": "2027-03-08T10:00:00"}).json()["isolated_stations"] == ["Poste28"]
 
 
 def test_step4_comparison(client):
