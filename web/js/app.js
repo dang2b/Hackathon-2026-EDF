@@ -10,7 +10,10 @@
   const applyTheme = (t) => {
     document.documentElement.dataset.theme = t;
     localStorage.setItem("htb-theme", t);
-    document.getElementById("theme").textContent = t === "sombre" ? "☀ Clair" : "☾ Sombre";
+    const b = document.getElementById("theme");
+    b.innerHTML = HTB.icon(t === "sombre" ? "sun" : "moon", 18);
+    b.title = t === "sombre" ? "Passer en mode clair" : "Passer en mode sombre";
+    b.setAttribute("aria-label", b.title);
   };
   applyTheme(theme.get());
   document.getElementById("theme").onclick = () => applyTheme(theme.get() === "sombre" ? "clair" : "sombre");
@@ -33,7 +36,8 @@
     document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.page === key));
     document.getElementById("crumb").textContent = PAGES[key];
     page.innerHTML = "";
-    page.className = "content content-large";
+    page.className = `content content-large page-${key}`;
+    document.title = `${PAGES[key]} · EDF Horizon`;
     void page.offsetWidth;   // relance l'animation d'apparition
     cleanup = HTB.pages[key](page, ctx);
   }

@@ -94,7 +94,11 @@ window.HTB = window.HTB || {};
       m.on("move", () => { if (!this._syncing) this.linked.forEach((o) => o.follow(m.getCenter(), m.getZoom())); });
       m.on("click", () => this.onSelect?.(null));
       this.fit(false);
-      new ResizeObserver(() => { m.invalidateSize({ pan: false }); }).observe(container);
+      // Tant que l'utilisateur n'a ni déplacé ni zoomé la carte, elle se recadre sur tout le réseau quand sa
+      // place change (mise en page, fenêtre redimensionnée).
+      this._moved = false;
+      m.on("dragstart zoomstart", () => { if (!this._fitting && !this._syncing) this._moved = true; });
+      new ResizeObserver(() => { m.invalidateSize({ pan: false }); if (!this._moved) this.fit(false); }).observe(container);
     }
 
     /** Index des communes et EPCI : poste → commune (point dans le polygone), recherche par nom. */
@@ -253,7 +257,12 @@ window.HTB = window.HTB || {};
       if (n1Changed && this.decoupage !== "aucun") this.drawAreas();
     }
     bounds() { return L.latLngBounds([...this.stationLL.values()]); }
-    fit(animate = true) { this.map.fitBounds(this.bounds(), { padding: [40, 40], animate }); }
+    fit(animate = true) {
+      this._fitting = true;
+      this.map.fitBounds(this.bounds(), { paddingTopLeft: [40, 56], paddingBottomRight: [70, 40], animate });
+      this._moved = false;
+      setTimeout(() => { this._fitting = false; }, animate ? 400 : 0);
+    }
     zoom(f) { if (f > 1) this.map.zoomIn(); else this.map.zoomOut(); }
     focusLine(id) {
       const l = this.network.lines.find((x) => x.id === id);

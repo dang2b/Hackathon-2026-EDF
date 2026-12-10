@@ -145,7 +145,7 @@ L'interface est dans `web/` : HTML, CSS et JavaScript sans outil de construction
 
 ### Ce que fait l'interface
 
-L'interface reprend la charte **EDF Horizon** : barre latérale à quatre pages, thème clair ou sombre (bouton en haut à droite, mémorisé), carte grande et lisible dont les éléments gardent leur taille quel que soit le zoom.
+L'interface garde l'identité **EDF Horizon** (soleil orange, bleu marine) dans un habillage inspiré de la carte PRIMAIR de Qualitair Corse : en-tête horizontal à onglets, fond bleu très pâle, cartes blanches à coins arrondis, étiquettes en capitales, thème clair ou sombre (bouton en haut à droite, mémorisé). La page **Carte du réseau** est organisée autour de la carte : une barre d'outils (recherche, découpage, fond de carte, simulation, export), trois colonnes (état du réseau et contraintes, carte, détail de la sélection et météo), et en bas la navigation dans le temps avec la frise de risque. Polices Plus Jakarta Sans et Work Sans (licence OFL), servies depuis `web/vendor/fonts/`.
 
 | Page | Fonctions |
 |---|---|

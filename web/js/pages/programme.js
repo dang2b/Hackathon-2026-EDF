@@ -64,7 +64,10 @@ window.HTB.pages = window.HTB.pages || {};
       const days = Array.from({ length: n }, (_, i) => new Date(d0 + i * JOUR));
       const mois = [];
       days.forEach((d, i) => { const m = d.toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }); if (!mois.length || mois.at(-1).m !== m) mois.push({ m, i, n: 0 }); mois.at(-1).n++; });
-      const lignes = [...new Set(works.map((w) => w.line_id))].sort();
+      // Ouvrages dans l'ordre de leur premier chantier : le programme se lit en diagonale.
+      const debut = new Map();
+      for (const w of works) if (!debut.has(w.line_id) || w.start < debut.get(w.line_id)) debut.set(w.line_id, w.start);
+      const lignes = [...debut.keys()].sort((x, y) => debut.get(x).localeCompare(debut.get(y)) || x.localeCompare(y));
       const premier = works.length ? Math.max(0, (jour(works.reduce((m, w) => (w.start < m ? w.start : m), works[0].start)) - d0) / JOUR - 3) : 0;
       const barre = (w) => { const g = (jour(w.start) - d0) / JOUR, k = Math.max(1, Math.round((jour(time.fromMs(time.toMs(w.end) - 1)) - jour(w.start)) / JOUR) + 1); return { left: g * px, width: k * px - 3 }; };
       el.innerHTML = `<div class="pl"><div class="pl-outils"><div class="rs-segment" id="echelle"><button data-e="jours" aria-pressed="${P.echelle === "jours"}">Jours</button><button data-e="ensemble" aria-pressed="${P.echelle !== "jours"}">Vue d'ensemble</button></div>
