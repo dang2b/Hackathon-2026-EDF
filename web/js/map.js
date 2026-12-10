@@ -400,6 +400,9 @@ window.HTB = window.HTB || {};
         if (show("transits") && tr != null && key === "energized" && !o.compact && len > 70)
           L.marker(LL(L.point(mid.x + (dy / len) * 11, mid.y - (dx / len) * 11)), { pane: "noms", interactive: false, keyboard: false, icon: L.divIcon({ className: "rs-transit-ic", html: `<span>${Math.round(tr)}</span>`, iconSize: null }) }).addTo(this.net);
         const mt = meteo.get(l.id);
+        // Météo affichée : coefficient de capacité dynamique de la ligne (vert au-dessus de 1, orange en dessous).
+        if (show("meteo") && mt && mt.factor != null && !o.compact && len > 64)
+          L.marker(LL(L.point(mid.x + (dy / len) * 12, mid.y - (dx / len) * 12)), { pane: "noms", interactive: false, keyboard: false, icon: L.divIcon({ className: `rs-coef-ic ${mt.factor < 1 ? "bas" : "haut"}`, html: `<span>×${mt.factor.toLocaleString("fr-FR")}</span>`, iconSize: null }) }).addTo(this.net);
         if (show("meteo") && mt && mt.risks.length && !o.compact)
           L.marker(LL(L.point(mid.x - (dy / len) * 16, mid.y + (dx / len) * 16)), { pane: "noms", interactive: false, keyboard: false, icon: L.divIcon({ className: "rs-picto-ic", html: picto(mt.risks), iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(this.net);
         if (o.labels?.has(l.id)) {
