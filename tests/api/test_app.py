@@ -64,11 +64,18 @@ def test_cors_headers_allow_local_interface():
 
 
 def test_word_export_returns_docx():
+    import io
+    import zipfile
+
     response = client.get("/export/word?t=2027-03-08T10:00:00")
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
     assert response.headers["content-disposition"] == 'attachment; filename="rapport-htb.docx"'
     assert response.content.startswith(b"PK")
+
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        media = [name for name in archive.namelist() if name.startswith("word/media/")]
+        assert any(name.endswith(".png") for name in media)
 
 
 def test_invalid_datetime_returns_422():
