@@ -120,35 +120,40 @@ window.HTB = window.HTB || {};
   };
 
   /**
-   * Curseur temporel : un glisser parcourt, heure par heure (souris ou clavier), la fenêtre visible de la
-   * période affichée (historique 2025 ou prévisionnel 2027). La molette zoome sur la fenêtre, autour du
-   * pointeur (année → mois → semaine → jour) ; Maj + molette, ou un défilement horizontal, la déplace.
-   * Au-dessus, un repère par épisode de coupure (largeur = durée), rouge quand des postes sont isolés à
-   * ce moment ; un clic y amène. `onPick(t)` reçoit l'instant choisi ; `set(t)` suit les autres commandes.
+   * Curseur temporel : glisser parcourt la période heure par heure (souris ou clavier), au-dessus des
+   * repères des coupures. Molette : zoom (année, mois, semaine, jour) ; Maj + molette : déplacement.
+   * keys : une poignée par instant piloté (["t"] par défaut ; ["a", "b"] pour comparer deux états,
+   * deux poignées sur la même piste). onPick(t, key) est appelé au relâchement.
    */
-  HTB.timeSlider = function (el, { onPick, lineLabel = (x) => x, stationName = (x) => x }) {
+  HTB.timeSlider = function (el, { onPick, keys = ["t"], lineLabel = (x) => x, stationName = (x) => x }) {
     const periods = HTB.api.periods();
     const H = 3600000, DAY = 24, MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
     const JOURS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
     const NIVEAUX = [["Année", Infinity], ["Mois", 31 * DAY], ["Semaine", 7 * DAY], ["Jour", DAY]];
-    const cache = {};
-    let period = null, cur = null, start = 0, span = 1, vStart = 0, vSpan = 1, events = [];
+    const double = keys.length > 1, cache = {}, cur = {};
+    let period = null, last = keys[keys.length - 1], start = 0, span = 1, vStart = 0, vSpan = 1, events = [];
     el.classList.add("rs-curseur");
+    el.classList.toggle("double", double);
     const cfg = HTB.CONFIG || HTB.DEMO_CONFIG; // couleurs de config.yaml : ligne consignée, poste isolé
     el.style.setProperty("--coupure", cfg.line_states.out_of_service.color);
     el.style.setProperty("--isole", cfg.n1.isolated_station.color);
+    const nomCle = (k) => (double ? ` ${k.toUpperCase()}` : "");
     el.innerHTML = `<div class="rs-curseur-zoom" role="group" aria-label="Échelle du curseur">${NIVEAUX.map(([n], i) => `<button type="button" data-z="${i}">${n}</button>`).join("")}</div>
       <div class="rs-curseur-piste" title="Molette : zoom · Maj + molette : défiler · clic sur un repère : aller à la coupure">
         <div class="rs-reperes" role="list" aria-label="Coupures de la période"></div>
-        <input type="range" min="0" step="1" aria-label="Curseur de date et heure (molette : zoom)">
+        <div class="rs-glissieres">${keys.map((k) => `<input type="range" min="0" step="1" data-k="${k}" aria-label="Instant${nomCle(k)} (molette : zoom)">`).join("")}
+          ${double ? keys.map((k) => `<span class="rs-poignee ${k}" data-k="${k}" aria-hidden="true">${k.toUpperCase()}</span>`).join("") : ""}</div>
         <div class="rs-curseur-mois" aria-hidden="true"></div>
       </div>
-      <div class="rs-curseur-info"><output></output><span class="rs-curseur-legende"><span><i class="c"></i>coupure</span><span><i class="g"></i>postes isolés</span></span></div>`;
-    const range = el.querySelector("input"), reperes = el.querySelector(".rs-reperes"), out = el.querySelector("output");
+      <div class="rs-curseur-info">${keys.map((k) => `<output data-k="${k}"></output>`).join("")}${double ? "" : `<span class="rs-curseur-legende"><span><i class="c"></i>coupure</span><span><i class="g"></i>postes isolés</span></span>`}</div>`;
+    const ranges = Object.fromEntries(keys.map((k) => [k, el.querySelector(`input[data-k="${k}"]`)]));
+    const outs = Object.fromEntries(keys.map((k) => [k, el.querySelector(`output[data-k="${k}"]`)]));
+    const reperes = el.querySelector(".rs-reperes"), glissieres = el.querySelector(".rs-glissieres");
     const hourOf = (t) => Math.round((time.toMs(t) - start) / H);
     const at = (h) => time.fromMs(start + h * H);
     const pct = (h) => ((h - vStart) / vSpan) * 100;
-    const show = (t) => { out.textContent = time.label(t); range.setAttribute("aria-valuetext", time.label(t)); };
+    const show = (k, t) => { outs[k].textContent = `${double ? k.toUpperCase() + " · " : ""}${time.label(t)}`; ranges[k].setAttribute("aria-valuetext", time.label(t)); };
+    const visible = (t) => t && (t < "2026" ? "historical" : "forecast") === period && hourOf(t) >= vStart && hourOf(t) <= vStart + vSpan;
 
     /** Fenêtre visible : au moins un jour, au plus la période, toujours dans la période. */
     function view(s, w) {
@@ -175,9 +180,17 @@ window.HTB = window.HTB || {};
       }
       return marks;
     }
+    /** Place une poignée (et son étiquette A / B) ; masquée si son instant est hors de la fenêtre. */
+    function placeThumb(k, h) {
+      const r = ranges[k], on = visible(cur[k]);
+      r.max = String(vSpan);
+      r.value = String(h ?? Math.max(0, Math.min(vSpan, hourOf(cur[k]) - vStart)));
+      r.classList.toggle("hors", double && !on);
+      const tag = glissieres.querySelector(`.rs-poignee[data-k="${k}"]`);
+      if (tag) { tag.hidden = !on; tag.style.left = `calc(${(+r.value / vSpan) * 100}% + ${7 - (+r.value / vSpan) * 14}px)`; }
+    }
     function draw() {
-      range.max = String(vSpan);
-      if (cur) range.value = String(Math.max(0, Math.min(vSpan, hourOf(cur) - vStart)));
+      keys.forEach((k) => cur[k] && placeThumb(k));
       el.querySelector(".rs-curseur-mois").innerHTML = graduations().map(([h, l]) => `<span style="left:${pct(h)}%">${esc(l)}</span>`).join("");
       const niveau = NIVEAUX.reduce((best, [, w], i) => (Math.abs(Math.log(Math.min(w, span) / vSpan)) < Math.abs(Math.log(Math.min(NIVEAUX[best][1], span) / vSpan)) ? i : best), 0);
       el.querySelectorAll("[data-z]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.z === niveau)));
@@ -199,18 +212,38 @@ window.HTB = window.HTB || {};
       const list = await (cache[p] ||= HTB.api.events(p).catch(() => []));
       if (period === p) { events = list; draw(); }
     }
-    reperes.addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (b) onPick(b.dataset.t); });
-    range.addEventListener("input", () => show(at(vStart + +range.value)));
-    range.addEventListener("change", () => onPick(at(vStart + +range.value)));
+    /** Poignée la plus proche d'une heure de la fenêtre (deux poignées : la plus proche est déplacée). */
+    const nearest = (h) => keys.reduce((best, k) => (Math.abs(+ranges[k].value - h) < Math.abs(+ranges[best].value - h) && !ranges[k].classList.contains("hors") ? k : best), keys.find((k) => !ranges[k].classList.contains("hors")) || last);
+    const pick = (k, t) => { cur[k] = t; last = k; show(k, t); draw(); onPick(t, k); };
+    reperes.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-t]"); if (!b) return;
+      pick(double ? nearest(hourOf(b.dataset.t) - vStart) : keys[0], b.dataset.t);
+    });
+    keys.forEach((k) => {
+      const r = ranges[k];
+      r.addEventListener("input", () => { show(k, at(vStart + +r.value)); placeThumb(k, +r.value); });
+      r.addEventListener("change", () => pick(k, at(vStart + +r.value)));
+      r.addEventListener("focus", () => { last = k; });
+    });
+    // Deux poignées : un clic sur la piste (hors poignée) y amène la poignée la plus proche.
+    if (double) glissieres.addEventListener("mousedown", (e) => {
+      if (e.target.tagName === "INPUT" && e.target !== e.currentTarget) return;
+      const R = glissieres.getBoundingClientRect(), h = Math.round(Math.max(0, Math.min(1, (e.clientX - R.left) / R.width)) * vSpan);
+      pick(nearest(h), at(vStart + h));
+    });
     el.querySelector(".rs-curseur-zoom").addEventListener("click", (e) => {
       const b = e.target.closest("[data-z]"); if (!b) return;
-      const w = NIVEAUX[+b.dataset.z][1], c = cur ? hourOf(cur) : vStart + vSpan / 2;
+      const w = NIVEAUX[+b.dataset.z][1];
+      const on = keys.filter((k) => cur[k] && (cur[k] < "2026" ? "historical" : "forecast") === period).map((k) => hourOf(cur[k]));
+      // Les deux instants s'ils tiennent dans la fenêtre, sinon la dernière poignée bougée.
+      const c = !on.length ? vStart + vSpan / 2 : Math.max(...on) - Math.min(...on) <= Math.min(w, span) * 0.9 ? (Math.min(...on) + Math.max(...on)) / 2
+        : cur[last] && (cur[last] < "2026" ? "historical" : "forecast") === period ? hourOf(cur[last]) : on[0];
       view(c - Math.min(w, span) / 2, w);
     });
     // Molette : zoom autour du pointeur ; Maj + molette ou défilement horizontal : déplacement.
     el.addEventListener("wheel", (e) => {
       e.preventDefault();
-      const R = range.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - R.left) / R.width));
+      const R = glissieres.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - R.left) / R.width));
       const pan = e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY);
       if (pan) return view(vStart + Math.sign(e.deltaX || e.deltaY) * vSpan * 0.15, vSpan);
       const w = vSpan * (e.deltaY < 0 ? 1 / 1.5 : 1.5);
@@ -218,16 +251,17 @@ window.HTB = window.HTB || {};
       view(vStart + f * vSpan - f * w2, w2);
     }, { passive: false });
     return {
-      set(t) {
-        cur = t;
+      /** Fixe l'instant d'une poignée et le garde visible (change de période au besoin). */
+      set(t, k = keys[0]) {
+        cur[k] = t;
         const p = t < "2026" ? "historical" : "forecast";
         if (p !== period) load(p);
         const h = hourOf(t);
         if (h < vStart || h > vStart + vSpan) view(h - vSpan / 2, vSpan); // garde l'instant visible
         else draw();
-        show(t);
+        show(k, t);
       },
-      get: () => cur,
+      get: (k = keys[0]) => cur[k],
     };
   };
 

@@ -39,9 +39,7 @@ window.HTB.pages = window.HTB.pages || {};
             </div>
           </aside>
           <section class="card rs-curseur-carte rs-bas-comparer" id="outils" aria-label="Dates et heures des états comparés">
-            <div class="rs-bas-tete"><span class="etq">Date et heure des états comparés</span>
-              <span class="rs-cible" role="group" aria-label="Instant piloté par le curseur">Curseur :
-                <button type="button" data-cible="a">A</button><button type="button" data-cible="b" aria-pressed="true">B</button></span></div>
+            <div class="rs-bas-tete"><span class="etq">Date et heure des états comparés</span></div>
             <div class="rs-comparateur">
               <div class="rs-instant a"><span class="rs-lettre">A</span><div id="ta"></div></div>
               <div class="rs-pivot">
@@ -58,19 +56,13 @@ window.HTB.pages = window.HTB.pages || {};
     const ta = HTB.timeBar($("#ta"), { t: C.a, compact: true, onChange: (t) => { C.a = t; refresh(); } });
     const tb = HTB.timeBar($("#tb"), { t: C.b, compact: true, onChange: (t) => { C.b = t; refresh(); } });
     $("#inverser").onclick = () => { [C.a, C.b] = [C.b, C.a]; ta.set(C.a); tb.set(C.b); refresh(); };
-    // Curseur temporel (repères des coupures, zoom à la molette) : il pilote A ou B, au choix.
-    let cible = "b";
+    // Curseur temporel (repères des coupures, zoom à la molette) : une poignée pour A, une pour B.
     const ligneDe = (id) => { const l = network.lines.find((x) => x.id === id); return l ? `${nom(l.from)} — ${nom(l.to)}${l.circuit ? ` (${l.circuit})` : ""}` : id; };
     const curseur = HTB.timeSlider($("#curseur"), {
-      onPick: (t) => { C[cible] = t; (cible === "a" ? ta : tb).set(t); refresh(); },
+      keys: ["a", "b"],
+      onPick: (t, k) => { C[k] = t; (k === "a" ? ta : tb).set(t); refresh(); },
       lineLabel: ligneDe, stationName: nom,
     });
-    $(".rs-cible").onclick = (e) => {
-      const b = e.target.closest("[data-cible]"); if (!b) return;
-      cible = b.dataset.cible;
-      root.querySelectorAll("[data-cible]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-      curseur.set(C[cible]);
-    };
     $("#raccourcis").onclick = (e) => { if (e.target.dataset.h) { C.b = time.addHours(C.a, +e.target.dataset.h); tb.set(C.b); refresh(); } };
     let maps = [];
     // La place prise par la barre et le panneau est donnée à chaque carte (cadrage) et à ses éléments flottants.
@@ -122,7 +114,7 @@ window.HTB.pages = window.HTB.pages || {};
     let refreshSeq = 0;
     async function refresh() {
       const seq = ++refreshSeq;
-      curseur.set(C[cible]);
+      curseur.set(C.a, "a"); curseur.set(C.b, "b");
       const [sa, sb, diff, na, nb] = await Promise.all([api.state(C.a), api.state(C.b), api.diff(C.a, C.b), api.n1(C.a, []), api.n1(C.b, [])]);
       if (seq !== refreshSeq) return;
       const changes = diff.changes.map((c) => ({ ...c, evo: evolution(c.before?.state, c.after?.state) }));

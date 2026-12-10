@@ -670,9 +670,6 @@ ul.prose li::before { content: ""; position: absolute; left: 0; top: .62em; widt
 .rs-scene-comparer .rs-surcouche > .rs-bas-comparer { grid-column: 1 / -1; grid-row: 2; }
 .rs-bas-comparer .rs-comparateur { padding: 0; margin-bottom: 6px; background: none; border: 0; box-shadow: none; }
 .rs-bas-tete { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-.rs-cible { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--ink-3); }
-.rs-cible button { width: 26px; height: 22px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font: 700 12px var(--titre); color: var(--ink-3); cursor: pointer; }
-.rs-cible button[aria-pressed="true"] { background: var(--accent-ink); border-color: var(--accent-ink); color: #fff; }
 .rs-ecarts-tete { display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 12px 16px; border-bottom: 1px solid var(--line); flex: none; }
 .rs-ecarts-tete h3 { font: 700 15px var(--titre); color: var(--ink); }
 .rs-ecarts.replie .rs-onglet { display: none; }
@@ -886,6 +883,7 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .rs-repere { position: absolute; top: 0; bottom: 0; min-width: 3px; padding: 0; border: 0; border-radius: 2px; background: var(--coupure); opacity: .55; cursor: pointer; }
 .rs-repere.grave { background: var(--isole); opacity: .9; z-index: 1; }
 .rs-repere:hover, .rs-repere:focus-visible { opacity: 1; outline: 2px solid var(--accent-ink); outline-offset: 1px; z-index: 2; }
+.rs-glissieres { position: relative; }
 .rs-curseur input[type="range"] { display: block; width: 100%; height: 16px; margin: 1px 0 0; accent-color: var(--accent-ink); cursor: pointer; }
 .rs-curseur-mois { position: relative; height: 13px; margin: 0 8px; overflow: hidden; font-size: 10.5px; color: var(--ink-3); }
 .rs-curseur-mois span { position: absolute; white-space: nowrap; }
@@ -927,3 +925,21 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .tb-barre-cell b { position: relative; display: block; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tb-vide { color: var(--ink-3); font-size: 13px; }
 @media (max-width: 1200px) { .tb-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tb-grille { grid-template-columns: 1fr; } }
+
+/* Curseur à deux poignées (Comparer) : A et B sur la même piste */
+.rs-curseur.double .rs-glissieres { height: 26px; margin-top: 1px; cursor: pointer; }
+.rs-curseur.double .rs-glissieres::before { content: ""; position: absolute; left: 7px; right: 7px; top: 18px; height: 4px; border-radius: 2px; background: var(--line-strong); }
+.rs-curseur.double input[type="range"] { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 14px; margin: 0; background: none; -webkit-appearance: none; appearance: none; pointer-events: none; }
+.rs-curseur.double input[type="range"]::-webkit-slider-runnable-track { background: none; height: 14px; }
+.rs-curseur.double input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #001A70; border: 2px solid var(--surface); box-shadow: 0 0 0 1px #001A70; pointer-events: auto; cursor: grab; }
+.rs-curseur.double input[type="range"]::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: #001A70; border: 2px solid var(--surface); box-shadow: 0 0 0 1px #001A70; pointer-events: auto; cursor: grab; }
+.rs-curseur.double input[data-k="b"]::-webkit-slider-thumb { background: var(--orange); box-shadow: 0 0 0 1px var(--orange); }
+.rs-curseur.double input[data-k="b"]::-moz-range-thumb { background: var(--orange); box-shadow: 0 0 0 1px var(--orange); }
+.rs-curseur.double input.hors { visibility: hidden; }
+.rs-curseur.double input:focus-visible { outline: none; }
+.rs-curseur.double input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.rs-poignee { position: absolute; top: 0; transform: translateX(-50%); padding: 0 4px; border-radius: 4px; font: 800 10px/12px var(--titre); background: #001A70; color: #fff; pointer-events: none; }
+.rs-poignee.b { background: var(--orange); color: #001A70; }
+:root[data-theme="sombre"] .rs-poignee.a { background: #1057C8; }
+:root[data-theme="sombre"] .rs-curseur.double input[data-k="a"]::-webkit-slider-thumb { background: #1057C8; box-shadow: 0 0 0 1px #1057C8; }
+.rs-curseur.double .rs-curseur-info output { font-size: 12px; }
