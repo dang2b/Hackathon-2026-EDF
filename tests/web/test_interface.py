@@ -56,16 +56,20 @@ def test_copie_de_la_configuration_d_affichage_a_jour():
     assert demo_payload("DEMO_CONFIG") == config["display"], "relancer la génération de web/js/demo-data.js"
 
 
+
 def test_les_reponses_perimees_sont_ignorees():
     """Une réponse de l'API arrivée après une demande plus récente ne doit pas être affichée.
 
-    Sans cette garde, changer vite de source puis de date affichait les lignes
-    d'une autre date sous la date choisie (bug corrigé, voir web/js/app.js).
+    Sans cette garde, changer vite de date (ou de simulation) pouvait afficher l'état
+    d'une autre date que celle choisie, et les contraintes d'une ligne sous une autre.
     """
-    app = (WEB / "js" / "app.js").read_text(encoding="utf-8")
-    for function, counter in [("refresh", "refreshSeq"), ("refreshCompare", "compareSeq")]:
-        body = re.search(rf"async function {function}\(\) \{{(.*?)\n  \}}", app, re.S)
-        assert body, f"{function} introuvable"
-        assert f"const seq = ++{counter}" in body.group(1), f"{function} ne numérote pas ses demandes"
-        assert f"if (seq !== {counter}) return" in body.group(1), f"{function} n'ignore pas les réponses périmées"
-    assert "if (seq === popupSeq)" in app, "la popup peut afficher les contraintes d'une autre ligne"
+    for page in ("reseau", "comparer"):
+        code = (WEB / "js" / "pages" / f"{page}.js").read_text(encoding="utf-8")
+        body = re.search(r"async function refresh\(\) \{(.*?)\n    \}", code, re.S)
+        assert body, f"refresh introuvable dans {page}.js"
+        assert "const seq = ++refreshSeq" in body.group(1), f"{page}.js ne numérote pas ses demandes"
+        assert re.search(r"if \(seq !== refreshSeq[^)]*\) return", body.group(1)), f"{page}.js n'ignore pas les réponses périmées"
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    assert reseau.index('const box = el.querySelector("#ctr")') < reseau.index("await api.constraints(sel.id)"), \
+        "la zone des contraintes doit être prise avant l'attente"
+    assert "box?.isConnected" in reseau

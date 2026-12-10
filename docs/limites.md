@@ -15,13 +15,13 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 - **Capacité de reprise manquante.** `Poste29` n'a pas de limite de reprise N-2 (valeur vide dans la source, `NULL` en base).
 - **Contraintes inventées.** Les textes de contraintes du classeur sont des textes de remplissage ; le jeu de démo les remplace par des textes générés, marqués « contrainte fictive ».
 - **Unités supposées.** Les transits et les consommations sont supposés en MW, en attente de confirmation par EDF.
-- **Open data.** Les données du portail open data Corsica ne sont pas utilisées.
+- **Open data.** Le portail open data Corsica n'est pas utilisé. L'interface embarque deux sources ouvertes, sans appel réseau : la météo 2025 d'Open-Meteo (CC BY 4.0) et le contour de la Corse de l'IGN (france-geojson, Licence ouverte).
 
 ## Analyse N-1
 
 - **Analyse topologique.** Un poste est considéré comme alimenté s'il reste relié au reste du réseau par des lignes disponibles. Le prototype ne calcule ni transits, ni reports de charge, ni surcharges : une ligne restée en service est supposée capable de tout reprendre.
 - **Pas de postes sources.** Faute de liste des points d'injection, un poste est « alimenté » s'il appartient au plus grand ensemble connexe du réseau (`src/core/n1.py`).
-- **Capacités de reprise.** L'interface affiche, pour un poste en antenne, sa charge de la semaine face à sa limite de reprise N-2 (hiver ou été). Elle ne signale pas automatiquement un déficit.
+- **Capacités de reprise.** L'interface affiche, pour un poste en antenne, sa charge de la semaine face à sa limite de reprise N-2 (hiver ou été). Un déficit de reprise est signalé dans la fiche du poste sélectionné, mais pas en alerte sur la carte.
 
 ## Interface
 

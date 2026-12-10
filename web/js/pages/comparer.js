@@ -56,8 +56,12 @@ window.HTB.pages = window.HTB.pages || {};
       maps.forEach((m) => (m.opts.layers = layers));
     }
 
+    // Seule la réponse à la dernière demande est affichée (changements rapides de A ou de B).
+    let refreshSeq = 0;
     async function refresh() {
+      const seq = ++refreshSeq;
       const [sa, sb, diff, na, nb] = await Promise.all([api.state(C.a), api.state(C.b), api.diff(C.a, C.b), api.n1(C.a, []), api.n1(C.b, [])]);
+      if (seq !== refreshSeq) return;
       const changes = diff.changes.map((c) => ({ ...c, evo: evolution(c.before?.state, c.after?.state) }));
       const changed = new Set(changes.map((c) => c.line_id));
       const coupees = (s) => s.lines.filter((l) => l.state === "out_of_service").length;
