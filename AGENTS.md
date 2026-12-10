@@ -75,8 +75,8 @@ EDF fournit un classeur Excel de référence (`reseau_et_contraintes_reference.x
 | `contrainte_postes_antenne` | consommation hebdomadaire de 28 postes et limites de reprise N-2 hiver et été ; noms des postes sur la 4e ligne |
 
 Points d'attention :
-- Un poste porte encore un nom réel et n'a pas de coordonnées. `scripts/make_demo.py` lui donne l'identifiant `Poste46` et lui invente des coordonnées ; son nom réel est affiché via `config/noms_postes.csv`.
-- Noms réels des postes : autorisés par EDF (10/12/2026). `config/noms_postes.csv` (colonnes `poste,nom`) associe chaque identifiant `PosteNN` à son nom affiché ; un poste absent garde son identifiant. Le classeur ne donne pas cette correspondance : 34 noms viennent de l'open data EDF Corse (« Capacités d'accueil du réseau - Corse », colonne `poste_source`), rapprochés par ordre alphabétique et par commune ; Poste44 et Poste45 gardent un nom de commune ou de site ; `Poste46` (« LORETO » du classeur) est très probablement `Poste24`. À faire confirmer par EDF.
+- Un poste du classeur, « LORETO », n'a ni identifiant `PosteNN` ni coordonnées : c'est le poste Loreto, `Poste24`. `scripts/make_demo.py` le rattache à `Poste24` via `demo.station_aliases` (`config/config.yaml`), sans créer de poste. Rattachement à faire confirmer par EDF.
+- Noms réels des postes : autorisés par EDF (10/12/2026). `config/noms_postes.csv` (colonnes `poste,nom`) associe chaque identifiant `PosteNN` à son nom affiché ; un poste absent garde son identifiant. Le classeur ne donne pas cette correspondance : 34 noms viennent de l'open data EDF Corse (« Capacités d'accueil du réseau - Corse », colonne `poste_source`), rapprochés par ordre alphabétique et par commune ; Poste44 et Poste45 gardent un nom de commune ou de site ; « LORETO » du classeur est rattaché à `Poste24` (Loreto). À faire confirmer par EDF.
 - Le classeur ne décrit ni transformateurs, ni disjoncteurs, ni jeux de barres.
 - Les coordonnées des postes sont réelles. Décision d'équipe : elles ne sont pas brouillées (jeu de référence fourni par EDF déjà anonymisé).
 

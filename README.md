@@ -80,7 +80,7 @@ Sans base, ou avec une base vide, l'API répond une erreur 503 qui rappelle ces 
 |---|---|---|
 | `scripts/create_db.py` | Crée la base SQLite selon le schéma `src/db/schema.sql` (8 tables). Sans effet sur une base existante. | `--db CHEMIN`, `--force` pour repartir d'une base vide |
 | `scripts/import_data.py` | Lit le jeu de démo ou le classeur, passe les données horaires au format long (une rangée par heure et par ligne), contrôle la cohérence des travaux prévus, puis remplit la base. | `--source CLASSEUR_OU_DOSSIER` (défaut : `data/demo`), `--db CHEMIN` |
-| `scripts/make_demo.py` | Produit `data/demo/` à partir du classeur réel : renomme les postes au nom réel, invente les coordonnées manquantes, remplace les textes de contraintes par des textes fictifs. Résultat reproductible. | `--source CLASSEUR`, `--output DOSSIER` |
+| `scripts/make_demo.py` | Produit `data/demo/` à partir du classeur réel : rattache les postes au nom réel à leur identifiant (`demo.station_aliases`, sinon nouvel identifiant aux coordonnées inventées), remplace les textes de contraintes par des textes fictifs. Résultat reproductible. | `--source CLASSEUR`, `--output DOSSIER` |
 
 Les chemins par défaut sont lus dans `config/config.yaml`.
 
@@ -196,7 +196,7 @@ Tout le paramétrage est dans `config/config.yaml`, modifiable sans toucher au c
 | Section | Ce qu'elle règle |
 |---|---|
 | `paths` | Emplacement du classeur réel, du jeu de démo et de la base SQLite. |
-| `demo` | Génération du jeu de démo : graine aléatoire, motif des noms anonymisés, décimales. |
+| `demo` | Génération du jeu de démo : graine aléatoire, motif des noms anonymisés, décimales, alias des postes du classeur (`station_aliases`). |
 | `paths.open_data_capacities` | Copie locale de l'open data EDF Corse « Capacités d'accueil du réseau - Corse » (`data/open_data/`), rafraîchie par `python scripts/fetch_open_data.py` (connexion requise, jamais pendant la démo). |
 | `paths.station_names` | Fichier `config/noms_postes.csv` (colonnes `poste,nom`) : nom réel affiché pour chaque identifiant `PosteNN`. Un poste absent garde son identifiant. Relu à chaque requête de l'API. Colonne `poste_source` : nom du poste source dans l'open data EDF Corse, pour rattacher sa capacité d'accueil. |
 | `display.line_states` | Libellé, couleur et trait (`dash`) de chaque état de ligne : `energized`, `out_of_service`, `degraded`, `virtual_outage`, `unknown`. |

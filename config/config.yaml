@@ -22,6 +22,11 @@ demo:
   station_pattern: "^Poste\\d+$"
   # Préfixe des noms donnés aux postes renommés.
   station_prefix: Poste
+  # Noms du classeur qui désignent un poste déjà présent sous son identifiant : ils
+  # sont remplacés par cet identifiant au lieu de créer un nouveau poste.
+  # « LORETO » (ligne LORETO-Poste34, sans coordonnées) est le poste Loreto, Poste24.
+  station_aliases:
+    LORETO: Poste24
   # Nombre de décimales gardées pour les puissances et consommations.
   decimals: 2
 

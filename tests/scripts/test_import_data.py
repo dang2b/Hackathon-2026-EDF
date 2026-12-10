@@ -86,6 +86,6 @@ def test_event_without_unavailability_is_reported():
 def test_demo_dataset_imports_cleanly(tmp_path):
     db = tmp_path / "htb.db"
     counts, warnings = import_data(ROOT / "data" / "demo", db)
-    assert counts["stations"] == 37 and counts["lines"] == 48
+    assert counts["stations"] == 36 and counts["lines"] == 48
     assert warnings == []
     assert query(db, "PRAGMA foreign_key_check") == []

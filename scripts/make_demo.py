@@ -1,7 +1,8 @@
 """Génère le jeu de démonstration anonymisé à partir du classeur de référence.
 
 Le classeur fourni (data/raw/, jamais committé) est lu feuille par feuille, puis :
-- tout poste dont le nom ne suit pas le motif anonymisé (config demo.station_pattern)
+- un nom listé dans demo.station_aliases est remplacé par le poste existant qu'il désigne ;
+- tout autre poste dont le nom ne suit pas le motif anonymisé (config demo.station_pattern)
   est renommé, partout où il apparaît ;
 - un poste sans coordonnées reçoit des coordonnées inventées près de ses voisins ;
 - les textes de contraintes sont remplacés par des textes fictifs ;
@@ -108,7 +109,12 @@ def make_demo(source: Path, output: Path, cfg: dict) -> dict[str, str]:
     stations = set(postes["name"]) | set(antenna_names)
     for line in lines:
         stations.update(split_line(line)[:2])
-    rename = build_rename_map(stations, demo_cfg["station_pattern"], demo_cfg["station_prefix"])
+    aliases = {k: v for k, v in (demo_cfg.get("station_aliases") or {}).items() if k in stations}
+    unknown = sorted(set(aliases.values()) - set(postes["name"]))
+    if unknown:
+        raise ValueError(f"demo.station_aliases désigne des postes absents de la feuille postes : {unknown}")
+    stations -= set(aliases)
+    rename = {**build_rename_map(stations, demo_cfg["station_pattern"], demo_cfg["station_prefix"]), **aliases}
 
     # Postes : ajout des postes sans coordonnées, puis renommage.
     missing = sorted(stations - set(postes["name"]))

@@ -41,7 +41,7 @@ def test_step2_forecast_date(client):
 
 def test_step3_n1_and_virtual_outage(client):
     result = client.get("/n1", params={"t": "2027-03-08T10:00:00"}).json()
-    assert result["isolated_stations"] == ["Poste28", "Poste34", "Poste46"]
+    assert result["isolated_stations"] == ["Poste28"]
     assert result["risks"][0] == {
         "line_id": "Poste21-Poste44",
         "isolated_stations": ["Poste15", "Poste17", "Poste19", "Poste23", "Poste37", "Poste44"],
@@ -51,7 +51,7 @@ def test_step3_n1_and_virtual_outage(client):
         "/n1", params={"t": "2027-03-08T10:00:00", "line_ids": "Poste21-Poste44"}
     ).json()
     assert set(simulated["isolated_stations"]) == {
-        "Poste28", "Poste34", "Poste46",
+        "Poste28",
         "Poste15", "Poste17", "Poste19", "Poste23", "Poste37", "Poste44",
     }
 
