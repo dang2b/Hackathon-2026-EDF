@@ -34,3 +34,32 @@ def test_sqlite_constraints_and_topology(demo_db):
 
     assert len(topology["lines"]) == 48
     assert len(constraints) == 3
+
+
+def test_coverage_is_computed_once_per_import(demo_db):
+    import os
+    from contextlib import closing
+
+    import src.core.sqlite_state as sqlite_state
+    from src.db import connect
+
+    class CountingConnection:
+        def __init__(self, conn):
+            self.conn, self.calls = conn, 0
+
+        def execute(self, *args):
+            self.calls += 1
+            return self.conn.execute(*args)
+
+    sqlite_state._coverage_cache.clear()
+    with closing(connect(demo_db)) as real:
+        conn = CountingConnection(real)
+        first = sqlite_state.get_coverage(conn, demo_db)
+        sqlite_state.get_coverage(conn, demo_db)
+        assert conn.calls == 1  # second appel servi par le cache
+        assert set(first) == {"histo", "prev"}
+
+        stat = demo_db.stat()  # base réimportée : date de modification changée
+        os.utime(demo_db, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
+        sqlite_state.get_coverage(conn, demo_db)
+        assert conn.calls == 2

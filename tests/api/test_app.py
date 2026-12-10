@@ -99,3 +99,42 @@ def test_config_endpoint_reports_invalid_config(monkeypatch):
     response = client.get("/config")
     assert response.status_code == 500
     assert "energized" in response.json()["detail"]
+
+
+def test_missing_database_returns_503_not_fake_data(monkeypatch, tmp_path):
+    import src.api.app as api_app
+
+    monkeypatch.setattr(api_app, "DB_PATH", tmp_path / "absente.db")
+    for url in ("/network", "/state?t=2025-06-01T10:00:00", "/constraints/Poste16-Poste40",
+                "/n1?t=2025-06-01T10:00:00", "/export/word?t=2025-06-01T10:00:00"):
+        response = client.get(url)
+        assert response.status_code == 503, url
+        assert "create_db.py" in response.json()["detail"]
+
+
+def test_empty_database_returns_503(monkeypatch, tmp_path):
+    import src.api.app as api_app
+    from scripts.create_db import create_db
+
+    empty = tmp_path / "vide.db"
+    create_db(empty)
+    monkeypatch.setattr(api_app, "DB_PATH", empty)
+    response = client.get("/state?t=2025-06-01T10:00:00")
+    assert response.status_code == 503
+    assert "import_data.py" in response.json()["detail"]
+
+
+def test_out_of_range_date_names_the_covered_periods():
+    response = client.get("/state?t=2026-06-01T10:00:00")
+    assert response.status_code == 422
+    assert "2025-01-01" in response.json()["detail"] and "2027-12-31" in response.json()["detail"]
+
+
+def test_database_path_comes_from_config():
+    # DB_PATH est remplacé par la base de test (tests/api/conftest.py) :
+    # on vérifie donc la ligne qui le définit.
+    import inspect
+
+    import src.api.app as api_app
+
+    assert 'DB_PATH = resolve(load_config()["paths"]["database"])' in inspect.getsource(api_app)

@@ -72,6 +72,8 @@ python scripts/import_data.py    # la remplit avec le jeu de démo (environ 10 s
 
 La base `data/htb.db` n'est pas versionnée : chacun la recrée en local. Relancer `import_data.py` remplace les données, sans doublons.
 
+Sans base, ou avec une base vide, l'API répond une erreur 503 qui rappelle ces deux commandes : elle ne sert jamais de données de remplacement. Une date hors des périodes couvertes (2025 pour l'historique, 2027 pour le prévisionnel) renvoie une erreur 422 qui indique ces périodes.
+
 ### Les trois scripts
 
 | Script | Rôle | Options |

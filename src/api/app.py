@@ -1,15 +1,13 @@
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse, StreamingResponse
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 
-from src.api.demo_data import CONSTRAINTS, HISTORY, TOPOLOGY, WORKS
-from src.core.constraints import get_constraints
 from src.core.diff import diff_states
-from src.core.state import get_network_state
 from src.exports.word import build_word_report
-from src.config import load_display, resolve
+from src.config import load_config, load_display, resolve
 from src.core.n1 import analyze_n1
 from src.core.sqlite_state import (
+    DatabaseNotReady,
     get_constraints_from_db,
     get_network_state_from_db,
     get_network_topology_from_db,
@@ -27,14 +25,17 @@ app.add_middleware(
     allow_methods=["GET"],
     allow_headers=["*"],
 )
-DB_PATH = resolve("data/htb.db")
+DB_PATH = resolve(load_config()["paths"]["database"])
+
+
+@app.exception_handler(DatabaseNotReady)
+def database_not_ready(request, error: DatabaseNotReady):
+    """Base absente ou vide : erreur explicite (503), jamais de données de remplacement."""
+    return JSONResponse(status_code=503, content={"detail": str(error)})
 
 
 def network_state(timestamp: str):
-    try:
-        return get_network_state_from_db(timestamp, DB_PATH)
-    except FileNotFoundError:
-        return get_network_state(timestamp, TOPOLOGY, HISTORY, WORKS)
+    return get_network_state_from_db(timestamp, DB_PATH)
 
 
 @app.get("/", include_in_schema=False)
@@ -62,26 +63,16 @@ def diff(t1: str, t2: str):
 
 @app.get("/constraints/{line_id}")
 def constraints(line_id: str):
-    try:
-        topology = get_network_topology_from_db(DB_PATH)
-        db_constraints = get_constraints_from_db(line_id, DB_PATH)
-        known_lines = {line["id"] for line in topology["lines"]}
-        if line_id not in known_lines:
-            raise HTTPException(status_code=404, detail="Ligne inconnue")
-        return {"line_id": line_id, "constraints": db_constraints}
-    except FileNotFoundError:
-        known_lines = {line["id"] for line in TOPOLOGY["lines"]}
-        if line_id not in known_lines:
-            raise HTTPException(status_code=404, detail="Ligne inconnue")
-        return {"line_id": line_id, "constraints": get_constraints(line_id, CONSTRAINTS)}
+    topology = get_network_topology_from_db(DB_PATH)
+    known_lines = {line["id"] for line in topology["lines"]}
+    if line_id not in known_lines:
+        raise HTTPException(status_code=404, detail="Ligne inconnue")
+    return {"line_id": line_id, "constraints": get_constraints_from_db(line_id, DB_PATH)}
 
 
 @app.get("/network")
 def network():
-    try:
-        return get_network_topology_from_db(DB_PATH)
-    except FileNotFoundError:
-        return TOPOLOGY
+    return get_network_topology_from_db(DB_PATH)
 
 
 @app.get("/config")
@@ -104,11 +95,7 @@ def n1_analysis(
 ):
     try:
         state_data = network_state(t)
-        topology = (
-            get_network_topology_from_db(DB_PATH)
-            if DB_PATH.exists()
-            else TOPOLOGY
-        )
+        topology = get_network_topology_from_db(DB_PATH)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=f"Instant invalide: {error}") from error
 
@@ -149,15 +136,9 @@ def export_word(t: str = Query(..., description="Instant ISO 8601")):
         for line in state_data["lines"]
         if line["state"] == "out_of_service"
     }
-    if DB_PATH.exists():
-        constraints_data = []
-        for open_line_id in sorted(open_line_ids):
-            constraints_data.extend(get_constraints_from_db(open_line_id, DB_PATH))
-    else:
-        constraints_data = [
-            constraint for constraint in CONSTRAINTS
-            if constraint["line_id"] in open_line_ids
-        ]
+    constraints_data = []
+    for open_line_id in sorted(open_line_ids):
+        constraints_data.extend(get_constraints_from_db(open_line_id, DB_PATH))
     report = build_word_report(t, state_data, constraints_data)
     headers = {"Content-Disposition": 'attachment; filename="rapport-htb.docx"'}
     return StreamingResponse(
