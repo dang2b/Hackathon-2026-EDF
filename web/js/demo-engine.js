@@ -160,6 +160,17 @@ window.HTB = window.HTB || {};
     return out;
   }
 
+  /** Épisodes de coupure d'une période, avec les postes isolés à leur début : même règle que src/core/events.py. */
+  function events(period) {
+    const hist = period === "historical";
+    return (hist ? D.history : D.works)
+      .filter((r) => r.state === "out_of_service")
+      // Historique : « end » est la première heure rétablie ; programme : la dernière heure consignée.
+      .map((r) => ({ line_id: r.line_id, start: r.start, end: r.end === null ? null : hist ? HTB.time.addHours(r.end, -1) : r.end }))
+      .sort((a, b) => a.start.localeCompare(b.start) || a.line_id.localeCompare(b.line_id))
+      .map((e) => ({ ...e, hours: e.end ? (toMs(e.end) - toMs(e.start)) / 3600000 + 1 : null, isolated_stations: n1(e.start, []).isolated_stations }));
+  }
+
   /** Remplace le programme prévisionnel par un fichier d'export (CSV evenements_prev ou JSON). */
   function importWorks(text, fileName) {
     let rows;
@@ -228,7 +239,7 @@ window.HTB = window.HTB || {};
   }
 
   HTB.demoEngine = {
-    state, diff, constraints, n1, transit, frise, conflicts, importWorks, meteo,
+    state, diff, constraints, n1, transit, frise, conflicts, events, importWorks, meteo,
     works: () => D.works.filter((w) => w.state === "out_of_service"),
     periods: () => D.periods,
     network: () => D.network, config: () => HTB.DEMO_CONFIG, antenna: (id) => D.antenna_stations[id] || null,

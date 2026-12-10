@@ -53,6 +53,8 @@ window.HTB = window.HTB || {};
     wordUrl: (t, virtual = [], projet = null) => (base ? `${base.replace(/\/$/, "")}/export/word?t=${q(t)}${simulationQuery(virtual, projet)}` : null),
     /** Transits de l'instant : {line_id: MW}. API : valeur de l'heure ; démo : moyenne du mois et de l'heure. */
     transits: (t) => (base ? get(`/transits?t=${q(t)}`).then((r) => r.transits) : Promise.resolve(demoTransits(t))),
+    /** Épisodes de coupure d'une période (« historical » ou « forecast ») : repères du curseur temporel. */
+    events: (period) => (base ? get(`/events?period=${q(period)}`).then((r) => r.events) : Promise.resolve(E.events(period))),
     /** À appeler une fois au démarrage, avant antenna(). */
     loadAntenna: async () => { if (base) antennaCache = await get("/antenna"); },
     /** Capacités d'accueil des postes sources (open data EDF Corse). Mode démo : aucune. */

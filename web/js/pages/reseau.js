@@ -65,6 +65,7 @@ window.HTB.pages = window.HTB.pages || {};
                 </div>
               </div>
             </div>
+            <div class="grp grp-curseur"><span class="etq">Curseur de l'année · repères des coupures</span><div id="curseur"></div></div>
           </div>
           <aside class="rs-gauche" id="gauche">
             <section class="card rs-etat">
@@ -132,6 +133,11 @@ window.HTB.pages = window.HTB.pages || {};
     const ouvrirMeteo = () => { if (!S.meteoVue) { S.meteoVue = true; S.meteoOn = true; } S.tab = "meteo"; };
     $("#ouvrir-meteo").onclick = () => { if (S.tab === "meteo") S.tab = "selection"; else ouvrirMeteo(); draw(); };
     const bar = HTB.timeBar($("#temps"), { t: ctx.t, keys: true, onChange: (t) => { ctx.t = t; refresh(); } });
+    // Curseur de l'année, avec un repère par coupure (rouge si des postes sont isolés à ce moment).
+    const curseur = HTB.timeSlider($("#curseur"), {
+      onPick: (t) => { ctx.t = t; bar.set(t); refresh(); },
+      lineLabel: (id) => etiquetteLigne(id), stationName: (id) => nom(id),
+    });
     const onZoomKey = (e) => {
       if (e.target.closest?.("input,select,textarea") || !root.isConnected) return;
       if (e.key === "+" || e.key === "=") map.zoom(1.4);
@@ -320,6 +326,7 @@ window.HTB.pages = window.HTB.pages || {};
     async function refresh() {
       const seq = ++refreshSeq;
       const t = ctx.t;
+      curseur.set(t);
       // Projet refusé par l'API (poste hors de la zone du réseau, nom invalide…) : l'analyse est refaite
       // sans le projet et la raison s'affiche dans le bandeau, pour pouvoir corriger ou supprimer l'élément.
       const p = projetActif(), avecProjet = p.stations.length || p.lines.length;

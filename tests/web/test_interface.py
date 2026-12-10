@@ -200,3 +200,12 @@ def test_conflits_du_programme_juges_par_paire_sur_le_reseau_complet():
 def test_reprise_non_renseignee_affichee():
     reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
     assert "capacité de reprise non renseignée" in reseau
+
+
+def test_curseur_de_l_annee_avec_reperes_des_coupures():
+    ui = (WEB / "js" / "ui.js").read_text(encoding="utf-8")
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    api = (WEB / "js" / "api.js").read_text(encoding="utf-8")
+    assert "HTB.timeSlider = function" in ui and 'type="range"' in ui and "rs-repere" in ui
+    assert "HTB.timeSlider($(\"#curseur\")" in reseau and "curseur.set(t);" in reseau
+    assert "/events?period=" in api and "E.events(period)" in api

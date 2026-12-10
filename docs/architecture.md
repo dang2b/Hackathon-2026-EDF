@@ -56,6 +56,7 @@ Tout tourne sur la machine locale : aucun appel réseau au lancement ni pendant 
 | `GET /export/word?t=&line_ids=&added_lines=&added_stations=` | Document Word de la journée (`rapport-htb.docx`) : schéma, état des lignes (avec les transits en 2025), alertes N-1 décrites et capacité de reprise des postes menacés (`src/core/backup.py`), contraintes des lignes ouvertes. Avec `line_ids` ou `added_lines`, rapport de la simulation (`rapport-htb-simulation.docx`) : lignes marquées « consignation simulée » ou « ligne ajoutée », et effet du renforcement. |
 | `GET /transits?t=` | Transit (MW) de chaque ligne à l'heure t, `{"timestamp", "transits": {ligne: MW}}`. Vide hors de 2025, seule année mesurée. |
 | `GET /capacities` | Capacités d'accueil des postes sources (open data EDF Corse, Licence Ouverte 2.0), par identifiant de poste. |
+| `GET /events?period=historical\|forecast` | Épisodes de coupure de la période (ligne, début, fin incluse, durée) et postes isolés à leur début : repères du curseur de l'année (`src/core/events.py`). |
 | `GET /antenna` | Postes en antenne : charge des 52 semaines et limites de reprise N-2 hiver et été (`null` si absente de la source). |
 
 Erreurs : 422 pour une date invalide ou hors des périodes couvertes, ou une ligne inconnue dans `/n1` ; 404 pour une ligne inconnue dans `/constraints` ; 503 si la base est absente ou vide.

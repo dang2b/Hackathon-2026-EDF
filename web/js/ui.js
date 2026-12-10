@@ -119,6 +119,65 @@ window.HTB = window.HTB || {};
     };
   };
 
+  /**
+   * Curseur de l'année : un glisser couvre toute la période de l'instant affiché (historique 2025 ou
+   * prévisionnel 2027), heure par heure, au clavier aussi. Au-dessus, un repère par épisode de coupure
+   * (largeur = durée), rouge quand des postes sont isolés à ce moment ; un clic y amène.
+   * `onPick(t)` reçoit l'instant choisi ; `set(t)` suit les autres commandes sans le notifier.
+   */
+  HTB.timeSlider = function (el, { onPick, lineLabel = (x) => x, stationName = (x) => x }) {
+    const periods = HTB.api.periods();
+    const HOUR = 3600000, MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+    const cache = {};
+    let period = null, cur = null, start = 0, span = 1;
+    el.classList.add("rs-curseur");
+    const cfg = HTB.CONFIG || HTB.DEMO_CONFIG; // couleurs de config.yaml : ligne consignée, poste isolé
+    el.style.setProperty("--coupure", cfg.line_states.out_of_service.color);
+    el.style.setProperty("--isole", cfg.n1.isolated_station.color);
+    el.innerHTML = `<div class="rs-reperes" role="list" aria-label="Coupures de la période"></div>
+      <input type="range" min="0" step="1" aria-label="Curseur de date et heure">
+      <div class="rs-curseur-mois" aria-hidden="true"></div>
+      <p class="rs-curseur-legende"><span><i class="c"></i> coupure de ligne</span><span><i class="g"></i> postes isolés</span><output></output></p>`;
+    const range = el.querySelector("input"), reperes = el.querySelector(".rs-reperes"), out = el.querySelector("output");
+    const at = (i) => time.fromMs(start + i * HOUR);
+    const pct = (t) => Math.max(0, Math.min(100, ((time.toMs(t) - start) / (span * HOUR)) * 100));
+    const show = (t) => { out.textContent = time.label(t); range.setAttribute("aria-valuetext", time.label(t)); };
+    async function load(p) {
+      period = p;
+      const [a, b] = periods[p];
+      start = time.toMs(a); span = Math.round((time.toMs(b) - start) / HOUR);
+      range.max = String(span);
+      const mois = [];
+      for (let m = 0; m < 12; m++) {
+        const t = `${a.slice(0, 4)}-${String(m + 1).padStart(2, "0")}-01T00:00:00`;
+        if (t >= a && t <= b) mois.push(`<span style="left:${pct(t)}%">${MOIS[m]}</span>`);
+      }
+      el.querySelector(".rs-curseur-mois").innerHTML = mois.join("");
+      reperes.innerHTML = "";
+      const events = await (cache[p] ||= HTB.api.events(p).catch(() => []));
+      if (period !== p) return;
+      reperes.innerHTML = events.map((e) => {
+        const end = e.end || b, left = pct(e.start), width = Math.max(0.25, pct(time.addHours(end, 1)) - left);
+        const iso = e.isolated_stations || [];
+        const titre = `${lineLabel(e.line_id)} : coupée du ${time.label(e.start)} au ${time.label(end)}${iso.length ? ` · postes isolés : ${iso.map(stationName).join(", ")}` : ""}`;
+        return `<button type="button" role="listitem" class="rs-repere${iso.length ? " grave" : ""}" style="left:${left}%;width:${width}%" data-t="${esc(e.start)}" title="${esc(titre)}" aria-label="${esc(titre)}"></button>`;
+      }).join("");
+    }
+    reperes.addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (b) onPick(b.dataset.t); });
+    range.addEventListener("input", () => show(at(+range.value)));
+    range.addEventListener("change", () => onPick(at(+range.value)));
+    return {
+      set(t) {
+        cur = t;
+        const p = t < "2026" ? "historical" : "forecast";
+        if (p !== period) load(p);
+        range.value = String(Math.round((time.toMs(t) - start) / HOUR));
+        show(t);
+      },
+      get: () => cur,
+    };
+  };
+
   /** Légende des états des lignes (couleurs et traits de la configuration). */
   HTB.legendHtml = function (config, extra = []) {
     const line = (c, label, dash) => `<span><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke="${c}" stroke-width="3" ${dash ? `stroke-dasharray="${dash}"` : ""}/></svg>${esc(label)}</span>`;

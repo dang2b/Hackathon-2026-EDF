@@ -393,7 +393,7 @@ button.ct:hover .ct-fl, button.ct:focus-visible .ct-fl { opacity: 1; }
 
 /* ---------- Page Réseau : barre d'outils, trois colonnes, ligne du temps ---------- */
 .rs-page { display: flex; flex-direction: column; gap: var(--gap); }
-.rs-outils-barre { display: flex; align-items: flex-end; gap: 16px; padding: 12px 14px; position: relative; z-index: 20; }
+.rs-outils-barre { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; padding: 12px 14px; position: relative; z-index: 20; }
 .rs-outils-barre .grp { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
 .rs-outils-barre .grp-recherche { flex: 1 1 260px; }
 .rs-outils-barre .grp-fin { margin-left: auto; }
@@ -876,3 +876,19 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .rs-projet-champ { margin: 10px 0; }
 .rs-projet-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .rs-danger { color: #B42318 !important; border-color: #F2B8B5 !important; }
+
+/* Curseur de l'année et repères des coupures */
+.rs-outils-barre .grp-curseur { flex: 1 1 100%; gap: 4px; }
+.rs-curseur { position: relative; }
+.rs-reperes { position: relative; height: 12px; margin: 0 8px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.rs-repere { position: absolute; top: 0; bottom: 0; min-width: 3px; padding: 0; border: 0; border-radius: 2px; background: var(--coupure); opacity: .55; cursor: pointer; }
+.rs-repere.grave { background: var(--isole); opacity: .9; z-index: 1; }
+.rs-repere:hover, .rs-repere:focus-visible { opacity: 1; outline: 2px solid var(--accent-ink); outline-offset: 1px; z-index: 2; }
+.rs-curseur input[type="range"] { width: 100%; margin: 2px 0 0; accent-color: var(--accent-ink); cursor: pointer; }
+.rs-curseur-mois { position: relative; height: 14px; margin: 0 8px; font-size: 11px; color: var(--ink-3); }
+.rs-curseur-mois span { position: absolute; transform: translateX(-2px); white-space: nowrap; }
+.rs-curseur-legende { display: flex; gap: 14px; align-items: center; font-size: 11.5px; color: var(--ink-3); margin: 0; }
+.rs-curseur-legende i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; vertical-align: middle; margin-right: 3px; }
+.rs-curseur-legende i.c { background: var(--coupure); opacity: .55; }
+.rs-curseur-legende i.g { background: var(--isole); }
+.rs-curseur-legende output { margin-left: auto; font-weight: 600; color: var(--ink-2, var(--ink)); }
