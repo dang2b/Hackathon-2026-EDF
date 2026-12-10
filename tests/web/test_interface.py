@@ -222,3 +222,11 @@ def test_onglet_tableau_de_bord():
     assert 'href="#/tableau"' in index and "js/pages/tableau.js" in index
     assert "dashboard" in (WEB / "js" / "api.js").read_text(encoding="utf-8")
     assert "function dashboard" in (WEB / "js" / "demo-engine.js").read_text(encoding="utf-8")
+
+
+def test_comparer_a_et_b_sur_le_meme_curseur():
+    comparer = (WEB / "js" / "pages" / "comparer.js").read_text(encoding="utf-8")
+    ui = (WEB / "js" / "ui.js").read_text(encoding="utf-8")
+    assert 'keys: ["a", "b"]' in comparer and "data-cible" not in comparer   # plus de sélection A / B
+    assert 'curseur.set(C.a, "a"); curseur.set(C.b, "b");' in comparer
+    assert "rs-poignee" in ui and "nearest(" in ui
