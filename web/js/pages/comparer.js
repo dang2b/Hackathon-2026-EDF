@@ -24,14 +24,6 @@ window.HTB.pages = window.HTB.pages || {};
       <div class="rs-page rs-scene rs-scene-comparer" id="scene">
         <div class="rs-fond-cartes" id="cartes"></div>
         <div class="rs-surcouche">
-          <div class="rs-comparateur" id="outils">
-            <div class="rs-instant a"><span class="rs-lettre">A</span><div id="ta"></div></div>
-            <div class="rs-pivot">
-              <button type="button" class="rs-bouton" id="inverser" title="Inverser A et B" aria-label="Inverser A et B">${ic("swap", 16)}</button>
-              <div class="rs-segment" id="raccourcis"><button data-h="24">+1 j</button><button data-h="168">+1 sem.</button><button data-h="720">+1 mois</button></div>
-            </div>
-            <div class="rs-instant b"><span class="rs-lettre b">B</span><div id="tb"></div></div>
-          </div>
           <aside class="rs-panneau rs-ecarts" id="droite">
             <div class="rs-ecarts-tete"><h3>Écarts de A à B</h3>
               <button type="button" class="rs-replier" id="replier" aria-expanded="true" title="Replier ou déplier le panneau" aria-label="Replier ou déplier le panneau">${ic("chevron-up", 16)}</button></div>
@@ -46,12 +38,39 @@ window.HTB.pages = window.HTB.pages || {};
               <h4 class="rs-sous">Contraintes levées en B</h4><div id="levees"></div>
             </div>
           </aside>
+          <section class="card rs-curseur-carte rs-bas-comparer" id="outils" aria-label="Dates et heures des états comparés">
+            <div class="rs-bas-tete"><span class="etq">Date et heure des états comparés</span>
+              <span class="rs-cible" role="group" aria-label="Instant piloté par le curseur">Curseur :
+                <button type="button" data-cible="a">A</button><button type="button" data-cible="b" aria-pressed="true">B</button></span></div>
+            <div class="rs-comparateur">
+              <div class="rs-instant a"><span class="rs-lettre">A</span><div id="ta"></div></div>
+              <div class="rs-pivot">
+                <button type="button" class="rs-bouton" id="inverser" title="Inverser A et B" aria-label="Inverser A et B">${ic("swap", 16)}</button>
+                <div class="rs-segment" id="raccourcis"><button data-h="24">+1 j</button><button data-h="168">+1 sem.</button><button data-h="720">+1 mois</button></div>
+              </div>
+              <div class="rs-instant b"><span class="rs-lettre b">B</span><div id="tb"></div></div>
+            </div>
+            <div id="curseur"></div>
+          </section>
         </div>
       </div>`;
     const $ = (s) => root.querySelector(s);
     const ta = HTB.timeBar($("#ta"), { t: C.a, compact: true, onChange: (t) => { C.a = t; refresh(); } });
     const tb = HTB.timeBar($("#tb"), { t: C.b, compact: true, onChange: (t) => { C.b = t; refresh(); } });
     $("#inverser").onclick = () => { [C.a, C.b] = [C.b, C.a]; ta.set(C.a); tb.set(C.b); refresh(); };
+    // Curseur temporel (repères des coupures, zoom à la molette) : il pilote A ou B, au choix.
+    let cible = "b";
+    const ligneDe = (id) => { const l = network.lines.find((x) => x.id === id); return l ? `${nom(l.from)} — ${nom(l.to)}${l.circuit ? ` (${l.circuit})` : ""}` : id; };
+    const curseur = HTB.timeSlider($("#curseur"), {
+      onPick: (t) => { C[cible] = t; (cible === "a" ? ta : tb).set(t); refresh(); },
+      lineLabel: ligneDe, stationName: nom,
+    });
+    $(".rs-cible").onclick = (e) => {
+      const b = e.target.closest("[data-cible]"); if (!b) return;
+      cible = b.dataset.cible;
+      root.querySelectorAll("[data-cible]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      curseur.set(C[cible]);
+    };
     $("#raccourcis").onclick = (e) => { if (e.target.dataset.h) { C.b = time.addHours(C.a, +e.target.dataset.h); tb.set(C.b); refresh(); } };
     let maps = [];
     // La place prise par la barre et le panneau est donnée à chaque carte (cadrage) et à ses éléments flottants.
@@ -65,7 +84,7 @@ window.HTB.pages = window.HTB.pages || {};
       if (duo) duo.style.paddingRight = seule || replie ? "0px" : `${Math.round(scene.getBoundingClientRect().right - d.left + 12)}px`;
       maps.forEach((m) => {
         const box = m.el.closest(".rs-carte"), r = box.getBoundingClientRect();
-        const pad = { top: seule ? 12 : o.bottom - r.top + 8, left: 12, bottom: 12,
+        const pad = { top: 12, left: 12, bottom: seule ? 12 : r.bottom - o.top + 8,
           right: !seule && !replie && r.right > d.left && r.width - (r.right - d.left) > 280 ? r.right - d.left + 8 : 12 };
         for (const [k, v] of Object.entries(pad)) box.style.setProperty(`--m-${k}`, `${Math.round(v)}px`);
         m.setPadding(pad);
@@ -103,6 +122,7 @@ window.HTB.pages = window.HTB.pages || {};
     let refreshSeq = 0;
     async function refresh() {
       const seq = ++refreshSeq;
+      curseur.set(C[cible]);
       const [sa, sb, diff, na, nb] = await Promise.all([api.state(C.a), api.state(C.b), api.diff(C.a, C.b), api.n1(C.a, []), api.n1(C.b, [])]);
       if (seq !== refreshSeq) return;
       const changes = diff.changes.map((c) => ({ ...c, evo: evolution(c.before?.state, c.after?.state) }));

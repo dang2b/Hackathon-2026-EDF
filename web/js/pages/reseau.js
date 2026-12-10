@@ -29,7 +29,6 @@ window.HTB.pages = window.HTB.pages || {};
       <div class="rs-page rs-scene" id="scene">
         <section class="rs-carte rs-carte-fond" aria-label="Carte du réseau">
           <div class="rs-zone" id="carte"></div>
-          <div class="rs-simulation" id="bandeau" hidden></div>
           <div class="rs-couches-menu">
             <button type="button" class="rs-bouton" id="couches" aria-expanded="false">${ic("layers", 16)}<span>Couches</span><em class="compte" id="nb-couches"></em></button>
             <div class="rs-menu rs-menu-couches" id="menu-couches" hidden></div>
@@ -47,7 +46,7 @@ window.HTB.pages = window.HTB.pages || {};
             </div>
             <div class="grp"><span class="etq">Analyse</span>
               <div class="rs-ligne-boutons">
-                <button type="button" class="rs-interrupteur etsi" id="simulation" aria-pressed="false" title="Ouvrir virtuellement des lignes en cliquant dessus, pour voir leurs impacts"><i></i> Simulation</button>
+                <button type="button" class="rs-interrupteur etsi" id="simulation" aria-pressed="false" title="Ouvrir virtuellement des lignes en cliquant dessus, pour voir leurs impacts"><i></i> Éditer</button>
                 <button type="button" class="rs-bouton" id="ouvrir-meteo" aria-pressed="false" title="Météo du réseau : capacité dynamique et risques">${ic("cloud", 16)}<span>Météo</span></button>
               </div></div>
             <div class="grp grp-fin"><span class="etq">Comparer, exporter</span>
@@ -80,6 +79,7 @@ window.HTB.pages = window.HTB.pages || {};
               <div id="contraintes"></div>
             </section>
           </aside>
+          <div class="rs-simulation" id="bandeau" hidden></div>
           <aside class="rs-panneau" id="droite" hidden>
             <div class="rs-onglets" role="tablist">
               <button role="tab" data-tab="selection">Sélection</button>
@@ -113,6 +113,7 @@ window.HTB.pages = window.HTB.pages || {};
         bottom: !seule && b ? R.bottom - b.top + 8 : 12,
       };
       for (const [k, v] of Object.entries(pad)) scene.style.setProperty(`--m-${k}`, `${Math.round(v)}px`);
+      scene.style.setProperty("--scene-h", `${Math.round(R.height)}px`);
       map.setPadding(pad);
     }
     function carteSeule(force) {
@@ -367,6 +368,7 @@ window.HTB.pages = window.HTB.pages || {};
       const ouvert = !!S.selection || S.tab === "meteo";
       if ($("#droite").hidden === ouvert) {
         $("#droite").hidden = !ouvert;
+        scene.classList.toggle("panneau-ouvert", ouvert);
         placer();
       }
       $("#ouvrir-meteo").setAttribute("aria-pressed", String(S.tab === "meteo"));
@@ -504,7 +506,7 @@ window.HTB.pages = window.HTB.pages || {};
         : "cliquez sur une ligne pour l'ouvrir";
       const effet = rf ? `<span class="rs-effet" title="Lignes critiques sans puis avec le projet">Projet : <b>${rf.risks_before} → ${rf.risks_after}</b> ${pl(rf.risks_after, "ligne")} ${pl(rf.risks_after, "critique")}</span>` : "";
       const refus = S.erreurProjet ? `<span class="rs-projet-refuse" role="alert">Projet ignoré par l'analyse : ${esc(S.erreurProjet)}. Déplacez ou supprimez l'élément en cause.</span>` : "";
-      b.innerHTML = `<b>Simulation</b>${etat}${effet}${refus}
+      b.innerHTML = `<b>Édition</b>${etat}${effet}${refus}
         <span class="rs-outils">
           <button class="${S.mode === "poste" ? "primaire" : "ghost"}" id="outil-poste" title="Ajouter un poste virtuel">+ Poste</button>
           <button class="${S.mode === "ligne" ? "primaire" : "ghost"}" id="outil-ligne" title="Ajouter une ligne virtuelle entre deux postes">+ Ligne</button>
@@ -560,7 +562,7 @@ window.HTB.pages = window.HTB.pages || {};
       const badge = item.physical ? `<span class="rs-badge" style="background:${config.line_states.planned_line.color}">Physique</span>` : `<span class="rs-badge" style="background:#fff;color:${config.line_states.virtual_addition.color};border:2px dashed ${config.line_states.virtual_addition.color}">Virtuel</span>`;
       el.innerHTML = `<div class="rs-detail"><span class="rs-kicker">${isSt ? `Poste du projet · ${esc(item.id)}` : "Ligne du projet"}</span>
         <h3>${esc(isSt ? item.name : projetLabel(item))}</h3>${badge}
-        ${!item.physical && !S.simulation ? `<p class="note">Élément virtuel : il ne compte qu'en mode Simulation.</p>` : ""}
+        ${!item.physical && !S.simulation ? `<p class="note">Élément virtuel : il ne compte qu'en mode Éditer.</p>` : ""}
         ${isSt ? `<label class="rs-projet-champ">Nom<input id="p-nom" maxlength="60" value="${esc(item.name)}"></label>
           <dl><dt>Latitude</dt><dd>${item.lat.toLocaleString("fr-FR")}</dd><dt>Longitude</dt><dd>${item.lon.toLocaleString("fr-FR")}</dd><dt>Lignes raccordées</dt><dd>${raccords}</dd></dl>
           ${iso ? `<p class="rs-alerte-texte">Poste isolé : raccordez-le avec « + Ligne ».</p>` : ""}

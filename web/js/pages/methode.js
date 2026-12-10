@@ -19,7 +19,7 @@ window.HTB.pages = window.HTB.pages || {};
           <section class="card"><h4>Le calcul des impacts</h4><ul class="prose">
             <li><b>État à l'instant</b> : historique pour 2025, prévisionnel pour 2027 ; une date hors de ces périodes est refusée par l'API.</li>
             <li><b>Analyse N-1</b> (<code>src/core/n1.py</code>) : un poste est alimenté s'il reste relié au plus grand ensemble du réseau ; une ligne est <b>critique</b> si sa perte isolerait des postes.</li>
-            <li><b>Simulation</b> : consigner virtuellement des lignes et voir aussitôt les postes isolés et les nouvelles lignes critiques.</li>
+            <li><b>Éditer</b> : consigner virtuellement des lignes et voir aussitôt les postes isolés et les nouvelles lignes critiques.</li>
             <li><b>Conflits</b> : deux chantiers qui se recouvrent et qui, ensemble, isolent un poste qu'aucun n'isole seul.</li>
             <li><b>Météo du réseau</b> : capacité dynamique relative d'une ligne, bilan thermique simplifié I² ∝ (Tc − Ta)(h0 + h1√v), calculé avec un <b>vent prudent fixe</b> (la donnée disponible est le vent maximal du jour, trop optimiste), borné à [0,7 ; 1,5] ; seule la température de l'air fait varier la capacité. Alertes : rafales ≥ 70 km/h, chaleur si la <b>moyenne</b> du jour atteint 28 °C (seuils dans <code>config/config.yaml</code>, section <code>display.meteo</code>).</li>
           </ul></section>
