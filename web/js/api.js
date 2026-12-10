@@ -12,6 +12,17 @@ window.HTB = window.HTB || {};
     return r.json();
   }
   const q = encodeURIComponent;
+  let antennaCache = null; // mode API : réponse de /antenna, chargée une fois au démarrage
+
+  /** Transit de chaque ligne en mode démo : {line_id: MW}, sans les lignes sans valeur. */
+  function demoTransits(t) {
+    const out = {};
+    for (const l of E.network().lines) {
+      const v = E.transit(l.id, t);
+      if (v != null) out[l.id] = v;
+    }
+    return out;
+  }
 
   HTB.api = {
     mode: base ? "api" : "demo",
@@ -23,7 +34,18 @@ window.HTB = window.HTB || {};
     n1: (t, virtual) => (base ? get(`/n1?t=${q(t)}&line_ids=${q(virtual.join(","))}`) : Promise.resolve(E.n1(t, virtual))),
     /** Adresse du document Word produit par l'API (python-docx), ou null en mode démo. */
     wordUrl: (t) => (base ? `${base.replace(/\/$/, "")}/export/word?t=${q(t)}` : null),
-    transit: (id, t) => E.transit(id, t),
-    antenna: (id) => E.antenna(id),
+    /** Transits de l'instant : {line_id: MW}. API : valeur de l'heure ; démo : moyenne du mois et de l'heure. */
+    transits: (t) => (base ? get(`/transits?t=${q(t)}`).then((r) => r.transits) : Promise.resolve(demoTransits(t))),
+    /** À appeler une fois au démarrage, avant antenna(). */
+    loadAntenna: async () => { if (base) antennaCache = await get("/antenna"); },
+    antenna: (id) => (base ? (antennaCache && antennaCache[id]) || null : E.antenna(id)),
+    // Calculs de l'interface, sur les données de démonstration (pas encore de route d'API) :
+    // frise de risque, conflits du programme, import d'un programme, météo embarquée.
+    frise: (period) => E.frise(period),
+    conflicts: () => E.conflicts(),
+    works: () => E.works(),
+    importWorks: (text, name) => E.importWorks(text, name),
+    meteo: (t) => E.meteo(t),
+    periods: () => E.periods(),
   };
 })(window.HTB);

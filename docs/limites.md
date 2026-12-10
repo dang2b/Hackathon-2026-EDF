@@ -30,8 +30,9 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 - **États spéciaux de démonstration.** Quelques états « dégradé » sont ajoutés aux données de l'interface pour montrer leur affichage ; ils sont absents du jeu de démo.
 - **Sous-schémas génériques.** Les postes ne sont pas décrits en détail : un sous-schéma montre un jeu de barres et un départ par ligne raccordée.
 - **Document Word du mode démo.** Sans API, il est composé dans le navigateur (format MHTML, ouvert par Word) ; en mode API, c'est celui de `src/exports/word.py` (`/export/word`).
-- **Transits.** La couche affiche la moyenne 2025 de chaque ligne pour le mois et l'heure choisis, et seulement en historique.
-- **Transits et capacités de reprise toujours en mode démo.** Même en mode API, ces deux informations sont lues dans `web/js/demo-data.js` : l'API ne les expose pas.
+- **Transits.** Seulement en historique (2025, seule année mesurée). En mode API, la couche affiche la valeur de l'heure choisie (`/transits`) ; en mode démo, la moyenne 2025 de la ligne pour le mois et l'heure choisis.
+- **Calculs faits par l'interface.** La frise de risque, les conflits de travaux, l'import d'un programme et la météo sont calculés dans le navigateur sur les données de démonstration, y compris en mode API (l'API n'a pas encore de route pour eux). Un programme importé n'est pas enregistré : il remplace celui de démo jusqu'au rechargement de la page.
+- **Météo figée.** La météo est un extrait 2025 embarqué (`web/js/demo-meteo.js`, Open-Meteo) ; il n'y en a pas pour 2027. La capacité dynamique est une formule simplifiée du bilan thermique d'un conducteur, indicative.
 - **Noms superposés.** À l'échelle par défaut, quelques noms de postes proches se chevauchent ; il faut zoomer pour les lire.
 
 ## Fonctionnement
