@@ -6,6 +6,7 @@ Usage : python scripts/create_db.py [--db CHEMIN] [--force]
 
 import argparse
 import sys
+from contextlib import closing
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -18,9 +19,8 @@ def create_db(path: Path, force: bool = False) -> None:
     if force and path.exists():
         path.unlink()
     path.parent.mkdir(parents=True, exist_ok=True)
-    with connect(path) as conn:
+    with closing(connect(path)) as conn, conn:
         create_schema(conn)
-    conn.close()
 
 
 def main() -> None:
