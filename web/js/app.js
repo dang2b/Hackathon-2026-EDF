@@ -93,10 +93,16 @@
   }
 
   // ── Données de l'instant ────────────────────────────────────────────────
+  // Numéro de la dernière demande : une réponse arrivée après une demande plus récente
+  // (changement rapide de date ou de source, animation) est ignorée, pour ne jamais
+  // afficher l'état d'une autre date que celle affichée.
+  let refreshSeq = 0;
   async function refresh() {
+    const seq = ++refreshSeq;
     $("#instant").value = time.toInput(S.t);
     $("#when").textContent = time.label(S.t);
     const [state, n1] = await Promise.all([api.state(S.t), api.n1(S.t, S.virtual)]);
+    if (seq !== refreshSeq) return;
     S.state = state;
     S.n1 = n1;
     draw();
@@ -161,8 +167,11 @@
     const x = at ? Math.min(at.x + 14, box.width - 430) : 16, y = at ? Math.max(12, Math.min(at.y - 40, box.height - p.offsetHeight - 12)) : 60;
     Object.assign(p.style, { left: `${Math.max(12, x)}px`, top: `${y}px` });
     p.querySelector(".close").onclick = closePopup;
-    $("#popup-constraints").innerHTML = await constraintsHtml(id);
+    const seq = ++popupSeq;
+    const html = await constraintsHtml(id);
+    if (seq === popupSeq) $("#popup-constraints").innerHTML = html;
   }
+  let popupSeq = 0;
   function closePopup() { $("#popup").hidden = true; }
 
   // ── Panneau latéral ─────────────────────────────────────────────────────
@@ -240,10 +249,13 @@
     ["#B9C3D6", "Inchangée"],
   ]);
 
+  let compareSeq = 0;
   async function refreshCompare() {
+    const seq = ++compareSeq;
     $("#t1").value = time.toInput(C.t1);
     $("#t2").value = time.toInput(C.t2);
     const [diff, after] = await Promise.all([api.diff(C.t1, C.t2), api.state(C.t2)]);
+    if (seq !== compareSeq) return;
     C.map.update({ state: after, diff, layers: new Set(["lines", "stations", "station_names"]) });
     const n = diff.changes.length;
     $("#diff-summary").textContent = `${n} ligne${n > 1 ? "s" : ""} change${n > 1 ? "nt" : ""} d'état`;

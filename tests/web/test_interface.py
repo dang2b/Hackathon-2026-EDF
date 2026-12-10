@@ -54,3 +54,18 @@ def test_donnees_de_demo_conformes_au_jeu_anonymise():
 def test_copie_de_la_configuration_d_affichage_a_jour():
     config = yaml.safe_load((ROOT / "config" / "config.yaml").read_text(encoding="utf-8"))
     assert demo_payload("DEMO_CONFIG") == config["display"], "relancer la génération de web/js/demo-data.js"
+
+
+def test_les_reponses_perimees_sont_ignorees():
+    """Une réponse de l'API arrivée après une demande plus récente ne doit pas être affichée.
+
+    Sans cette garde, changer vite de source puis de date affichait les lignes
+    d'une autre date sous la date choisie (bug corrigé, voir web/js/app.js).
+    """
+    app = (WEB / "js" / "app.js").read_text(encoding="utf-8")
+    for function, counter in [("refresh", "refreshSeq"), ("refreshCompare", "compareSeq")]:
+        body = re.search(rf"async function {function}\(\) \{{(.*?)\n  \}}", app, re.S)
+        assert body, f"{function} introuvable"
+        assert f"const seq = ++{counter}" in body.group(1), f"{function} ne numérote pas ses demandes"
+        assert f"if (seq !== {counter}) return" in body.group(1), f"{function} n'ignore pas les réponses périmées"
+    assert "if (seq === popupSeq)" in app, "la popup peut afficher les contraintes d'une autre ligne"

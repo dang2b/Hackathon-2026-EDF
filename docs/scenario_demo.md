@@ -20,11 +20,9 @@ Puis ouvrir `http://127.0.0.1:5500/?api=http://127.0.0.1:8000`. Le badge en haut
 
 **Plan B, sans serveur** : ouvrir `web/index.html` par double-clic (« Mode démo »). Mêmes résultats aux étapes 1 à 3. À l'étape 4, le mode démo montre en plus une ligne à l'état spécial (`Poste16-Poste25_B`, dégradé le 5 mars) : 5 changements au lieu de 4. L'export Word est alors composé par le navigateur.
 
-**Attention :** après avoir cliqué sur « Historique 2025 » ou « Prévisionnel 2027 », attendre que la carte se mette à jour avant de saisir la date. Sinon, l'interface peut afficher les lignes de l'ancienne date sous la nouvelle (défaut connu, à corriger). Vérifier que le compteur « lignes ouvertes » et la liste correspondent bien aux valeurs ci-dessous.
-
 ## Étape 1 : une date historique (≈ 35 s)
 
-- **Date : 9 janvier 2025, 10h00**, mode historique : cliquer « Historique 2025 », attendre, puis saisir la date.
+- **Date : 9 janvier 2025, 10h00**, mode historique : cliquer « Historique 2025 », puis saisir la date.
 - Lignes ouvertes attendues : `Poste16-Poste26`, `Poste16-Poste40`, `Poste21-Poste25_B`.
 - À montrer :
   - les trois lignes colorées « consignée », le reste « sous tension », avec la légende ;
@@ -34,7 +32,7 @@ Puis ouvrir `http://127.0.0.1:5500/?api=http://127.0.0.1:8000`. Le badge en haut
 
 ## Étape 2 : bascule vers le prévisionnel (≈ 30 s)
 
-- **Date : 8 mars 2027, 10h00**, mode prévisionnel : cliquer « Prévisionnel 2027 », attendre, puis saisir la date.
+- **Date : 8 mars 2027, 10h00**, mode prévisionnel : cliquer « Prévisionnel 2027 », puis saisir la date.
 - Lignes ouvertes attendues : `Poste17-Poste20`, `Poste34-Poste37`, `Poste44-Poste28`.
 - Message : « le même outil sert à revoir le passé et à préparer les travaux ».
 
