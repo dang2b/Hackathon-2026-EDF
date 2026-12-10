@@ -31,7 +31,43 @@ window.HTB = window.HTB || {};
     return c;
   }
 
+  /** Une ligne CSV (séparateur « ; », comme l'attend Excel en français). */
+  const csvRow = (cells) => cells.map((c) => {
+    const v = c == null ? "" : typeof c === "number" ? String(c).replace(".", ",") : String(c);
+    return /[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  }).join(";");
+
   HTB.exports = {
+    /**
+     * Tableau de bord en CSV (mode démo ; l'API produit un classeur Excel) : une section par tableau,
+     * séparées par une ligne vide. nom(id) et ligne(id) donnent les libellés affichés.
+     */
+    dashboardCsv(d, { nom, ligne, power = "MW" }) {
+      const k = d.kpis, pct = (h) => Math.round((h / d.hours) * 1000) / 10;
+      const sections = [
+        [["Indicateur", "Valeur", "Unité"],
+          ["Données", d.period === "historical" ? "Historique des consignations" : "Programme prévisionnel des travaux", ""],
+          ["Début de la période", d.start.replace("T", " "), ""], ["Fin de la période (heure incluse)", d.end.replace("T", " "), ""],
+          ["Durée de la période", d.hours, "h"], ["Coupures de lignes", k.episodes, ""], ["Durée moyenne d'une coupure", k.mean_episode_h, "h"],
+          ["Heures-lignes coupées", k.line_hours_out, "h"], ["Au moins une ligne coupée", k.hours_with_outage, "h"],
+          ["Au moins une ligne coupée (part du temps)", pct(k.hours_with_outage), "%"], ["Au moins un poste isolé", k.hours_with_isolation, "h"],
+          ["Au moins un poste isolé (part du temps)", pct(k.hours_with_isolation), "%"], ["Postes isolés au moins une fois", k.stations_isolated, ""],
+          ["Coupures simultanées (max.)", k.max_simultaneous, ""], ["Premier instant du maximum", (k.max_simultaneous_at || "").replace("T", " "), ""],
+          ["Lignes critiques en moyenne", k.mean_critical_lines, ""]],
+        [["Mois", "Heures avec une ligne coupée", "Heures avec un poste isolé", "Coupures commencées", "Heures-lignes coupées"],
+          ...d.monthly.map((m) => [m.month, m.hours_with_outage, m.hours_with_isolation, m.episodes, m.line_hours_out])],
+        [["Ligne", "Identifiant", "Coupures", "Heures coupée", "Plus longue (h)", "Début de la plus longue"],
+          ...d.lines.map((x) => [ligne(x.line_id), x.line_id, x.episodes, x.hours, x.longest_h, (x.longest_start || "").replace("T", " ")])],
+        [["Poste isolé", "Identifiant", "Fois isolé", "Heures isolé"], ...d.stations.map((x) => [nom(x.station), x.station, x.times_isolated, x.hours_isolated])],
+        [["Ligne critique", "Identifiant", "Heures critique", "Part du temps (%)"],
+          ...d.critical_lines.map((x) => [ligne(x.line_id), x.line_id, x.hours_critical, pct(x.hours_critical)])],
+        [["Reprise N-2 : poste", "Identifiant", "Semaines en déficit", "Semaines étudiées", `Déficit max. (${power})`, "Semaine du max."],
+          ...d.backup.map((x) => [nom(x.station), x.station, x.weeks_deficit, d.weeks, x.max_deficit_mw, x.week_of_max])],
+      ];
+      const csv = "\ufeff" + sections.map((rows) => rows.map(csvRow).join("\r\n")).join("\r\n\r\n") + "\r\n";
+      download(new Blob([csv], { type: "text/csv;charset=utf-8" }), `tableau-de-bord-${d.start.slice(0, 10)}-au-${d.end.slice(0, 10)}.csv`);
+    },
+
     svg(map, t) { download(map.exportSvg(`Réseau HTB Corse — ${HTB.time.label(t)}`), `reseau-htb-${stamp(t)}.svg`, "image/svg+xml"); },
 
     async png(map, t) {

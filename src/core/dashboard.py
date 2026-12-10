@@ -37,9 +37,14 @@ def build_dashboard(
     """Indicateurs de la période [start, end] (heures incluses).
 
     episodes : sortie de src.core.events.outage_episodes (start et end inclus, au format ISO).
+    Une coupure à cheval sur une borne est tronquée à la période : seules ses heures dans [start, end] comptent.
     """
     stations, lines = list(stations), list(lines)
-    eps = [{**e, "_s": datetime.fromisoformat(e["start"]), "_e": datetime.fromisoformat(e["end"])} for e in episodes]
+    eps = []
+    for e in episodes:
+        s, f = max(datetime.fromisoformat(e["start"]), start), min(datetime.fromisoformat(e["end"]), end)
+        if s <= f:
+            eps.append({**e, "start": s.strftime(ISO), "end": f.strftime(ISO), "hours": int((f - s) / HOUR) + 1, "_s": s, "_e": f})
     stop = end + HOUR
     cuts = {start, stop, *_month_starts(start, end)}
     for e in eps:
@@ -91,6 +96,7 @@ def build_dashboard(
         "start": start.strftime(ISO),
         "end": end.strftime(ISO),
         "hours": total_hours,
+        "weeks": len(_weeks_in(start.year, start, end)),
         "kpis": {
             "episodes": len(eps),
             "line_hours_out": sum(e["hours"] for e in eps),
@@ -111,18 +117,38 @@ def build_dashboard(
         "critical_lines": sorted(
             ({"line_id": k, "hours_critical": h} for k, h in line_critical.items()), key=lambda x: (-x["hours_critical"], x["line_id"])
         ),
-        "backup": backup_deficits(antenna or {}, start.year, winter_months),
+        "backup": backup_deficits(antenna or {}, start.year, winter_months, start, end),
     }
 
 
-def backup_deficits(antenna: Mapping[str, Mapping], year: int, winter_months: Iterable[int]) -> list[dict]:
-    """Postes dont la charge hebdomadaire dépasse la limite de reprise N-2 de la saison."""
+def _weeks_in(year: int, start: datetime | None, end: datetime | None) -> list[int]:
+    """Numéros (0 à 51) des semaines de l'année qui recoupent [start, end] ; toutes sans bornes."""
+    out = []
+    for w in range(WEEKS):
+        first = datetime(year, 1, 1) + timedelta(days=7 * w)
+        last = first + timedelta(days=7) - HOUR
+        if (start is None or last >= start) and (end is None or first <= end):
+            out.append(w)
+    return out
+
+
+def backup_deficits(
+    antenna: Mapping[str, Mapping], year: int, winter_months: Iterable[int],
+    start: datetime | None = None, end: datetime | None = None,
+) -> list[dict]:
+    """Postes dont la charge hebdomadaire dépasse la limite de reprise N-2 de la saison.
+
+    Avec start et end, seules les semaines qui recoupent la période comptent.
+    """
     winter = set(winter_months)
+    weeks_in = set(_weeks_in(year, start, end))
     out = []
     for station, data in antenna.items():
         loads = data.get("weekly_load") or []
         weeks, worst = 0, (0.0, None)
         for w, load in enumerate(loads[:WEEKS]):
+            if w not in weeks_in:
+                continue
             month = (datetime(year, 1, 1) + timedelta(days=7 * w + 3)).month
             limit = data.get("winter_limit" if month in winter else "summer_limit")
             if load is None or limit is None or load <= limit:

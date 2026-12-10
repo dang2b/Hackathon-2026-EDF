@@ -290,3 +290,31 @@ def test_dashboard_summarises_a_period():
     assert d["start"].startswith("2027") and len(d["monthly"]) == 12
     assert d["kpis"]["hours_with_isolation"] <= d["kpis"]["hours_with_outage"] <= d["hours"]
     assert client.get("/dashboard", params={"period": "x"}).status_code == 422
+
+
+def test_dashboard_limited_to_a_period():
+    june = {"period": "forecast", "start": "2027-06-01T00:00:00", "end": "2027-06-30T23:00:00"}
+    d = client.get("/dashboard", params=june).json()
+    assert (d["start"], d["end"], d["hours"]) == ("2027-06-01T00:00:00", "2027-06-30T23:00:00", 720)
+    assert all(m["month"] == "2027-06" for m in d["monthly"])
+    assert all(june["start"] <= x["longest_start"] <= june["end"] for x in d["lines"])
+    assert d["kpis"]["episodes"] < 66
+
+
+def test_dashboard_rejects_invalid_bounds():
+    for bad in ({"start": "2027-07-01T00:00", "end": "2027-06-01T00:00"}, {"start": "2025-06-01T00:00"}, {"end": "pas une date"}):
+        assert client.get("/dashboard", params={"period": "forecast", **bad}).status_code == 422
+
+
+def test_export_dashboard_gives_a_workbook_of_the_period():
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    r = client.get("/export/dashboard", params={"period": "forecast", "start": "2027-06-01T00:00:00", "end": "2027-06-30T23:00:00"})
+    assert r.status_code == 200
+    assert 'filename="tableau-de-bord-2027-06-01-au-2027-06-30.xlsx"' in r.headers["content-disposition"]
+    wb = load_workbook(BytesIO(r.content))
+    assert wb.sheetnames == ["Synthèse", "Mois", "Lignes coupées", "Postes isolés", "Lignes critiques", "Reprise N-2"]
+    assert wb["Synthèse"]["B5"].value == 720
+    assert client.get("/export/dashboard", params={"period": "x"}).status_code == 422

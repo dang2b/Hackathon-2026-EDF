@@ -162,9 +162,15 @@ window.HTB = window.HTB || {};
    * Tableau de bord d'une période : même calcul que src/core/dashboard.py. L'état ne change qu'au début
    * ou à la fin d'une coupure : analyse N-1 une fois par intervalle (et par mois), pondérée par sa durée.
    */
-  function dashboard(period) {
-    const H = 3600000, [a0, b0] = D.periods[period], start = toMs(a0), stop = toMs(b0) + H;
-    const eps = events(period).map((e) => ({ ...e, s: toMs(e.start), e: e.end === null ? stop - H : toMs(e.end) }));
+  function dashboard(period, from = null, to = null) {
+    const H = 3600000, [p0, p1] = D.periods[period];
+    const a0 = from ? HTB.time.floorHour(HTB.time.clamp(from, p0, p1)) : p0, b0 = to ? HTB.time.floorHour(HTB.time.clamp(to, a0, p1)) : p1;
+    const start = toMs(a0), stop = toMs(b0) + H;
+    // Coupures tronquées à la période : seules leurs heures dans [début, fin] comptent.
+    const eps = events(period)
+      .map((e) => ({ ...e, s: Math.max(toMs(e.start), start), e: Math.min(e.end === null ? stop - H : toMs(e.end), stop - H) }))
+      .filter((e) => e.s <= e.e)
+      .map((e) => ({ ...e, start: HTB.time.fromMs(e.s), end: HTB.time.fromMs(e.e), hours: (e.e - e.s) / H + 1 }));
     const cuts = new Set([start, stop]);
     const y0 = new Date(start).getUTCFullYear();
     for (let m = 1; m < 12; m++) { const t = Date.UTC(y0, m, 1); if (t > start && t < stop) cuts.add(t); }
@@ -197,7 +203,7 @@ window.HTB = window.HTB || {};
     const total = Math.round((stop - start) / H), sum = eps.reduce((s, e) => s + e.hours, 0);
     const byDesc = (k) => (x, y) => y[k] - x[k] || (x.line_id || x.station).localeCompare(y.line_id || y.station);
     return {
-      start: a0, end: b0, hours: total,
+      start: a0, end: b0, hours: total, weeks: weeksIn(y0, start, stop).length,
       kpis: { episodes: eps.length, line_hours_out: sum, mean_episode_h: eps.length ? Math.round((sum / eps.length) * 10) / 10 : 0,
         hours_with_outage: hoursOut, hours_with_isolation: hoursIso, stations_isolated: Object.keys(stH).length,
         max_simultaneous: peak[0], max_simultaneous_at: peak[1], mean_critical_lines: Math.round((critH / total) * 10) / 10 },
@@ -205,16 +211,24 @@ window.HTB = window.HTB || {};
       lines: Object.entries(lines).map(([line_id, v]) => ({ line_id, ...v })).sort(byDesc("hours")),
       stations: Object.entries(stH).map(([station, h]) => ({ station, hours_isolated: h, times_isolated: stRuns[station] })).sort(byDesc("hours_isolated")),
       critical_lines: Object.entries(crit).map(([line_id, h]) => ({ line_id, hours_critical: h })).sort(byDesc("hours_critical")),
-      backup: backupDeficits(y0),
+      backup: backupDeficits(y0, weeksIn(y0, start, stop)),
     };
   }
 
+  /** Semaines (0 à 51) de l'année qui recoupent [start, stop[ (millisecondes). */
+  function weeksIn(year, start, stop) {
+    const out = [];
+    for (let w = 0; w < 52; w++) { const a = Date.UTC(year, 0, 1 + 7 * w); if (a + 7 * 86400000 > start && a < stop) out.push(w); }
+    return out;
+  }
+
   /** Postes dont la charge hebdomadaire dépasse la limite de reprise N-2 de la saison (hiver : 1-3 et 10-12). */
-  function backupDeficits(year) {
-    const winter = [1, 2, 3, 10, 11, 12], out = [];
+  function backupDeficits(year, semaines) {
+    const winter = [1, 2, 3, 10, 11, 12], out = [], garde = new Set(semaines);
     for (const [station, d] of Object.entries(D.antenna_stations)) {
       let weeks = 0, worst = [0, null];
       (d.weekly_load || []).slice(0, 52).forEach((load, w) => {
+        if (!garde.has(w)) return;
         const month = new Date(Date.UTC(year, 0, 1 + 7 * w + 3)).getUTCMonth() + 1;
         const limit = winter.includes(month) ? d.winter_limit : d.summer_limit;
         if (load == null || limit == null || load <= limit) return;

@@ -230,3 +230,12 @@ def test_comparer_a_et_b_sur_le_meme_curseur():
     assert 'keys: ["a", "b"]' in comparer and "data-cible" not in comparer   # plus de sélection A / B
     assert 'curseur.set(C.a, "a"); curseur.set(C.b, "b");' in comparer
     assert "rs-poignee" in ui and "nearest(" in ui
+
+
+def test_tableau_de_bord_periode_au_curseur_et_export():
+    tableau = (WEB / "js" / "pages" / "tableau.js").read_text(encoding="utf-8")
+    ui = (WEB / "js" / "ui.js").read_text(encoding="utf-8")
+    assert "HTB.periodSlider(" in tableau and "api.dashboard(period, debut, fin)" in tableau
+    assert "HTB.periodSlider = function" in ui and 'data-b="lo"' in ui and 'data-b="hi"' in ui and "setRange(" in ui
+    assert "dashboardXlsxUrl" in (WEB / "js" / "api.js").read_text(encoding="utf-8")
+    assert "dashboardCsv(" in (WEB / "js" / "exports.js").read_text(encoding="utf-8")

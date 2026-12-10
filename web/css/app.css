@@ -943,3 +943,17 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 :root[data-theme="sombre"] .rs-poignee.a { background: #1057C8; }
 :root[data-theme="sombre"] .rs-curseur.double input[data-k="a"]::-webkit-slider-thumb { background: #1057C8; box-shadow: 0 0 0 1px #1057C8; }
 .rs-curseur.double .rs-curseur-info output { font-size: 12px; }
+
+/* Tableau de bord : période choisie au curseur à deux poignées */
+.tb-periode { padding: 10px 14px 6px; }
+.tb-periode-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.tb-actions { display: flex; gap: 8px; }
+.rs-curseur-plage .rs-glissieres { position: relative; height: 18px; margin-top: 1px; }
+.rs-curseur-plage .rs-glissieres input[type="range"] { position: absolute; inset: 0; width: 100%; height: 18px; margin: 0; background: none; pointer-events: none; accent-color: var(--accent-ink); -webkit-appearance: none; appearance: none; }
+.rs-curseur-plage .rs-glissieres input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: transparent; }
+.rs-curseur-plage .rs-glissieres input[type="range"]::-moz-range-track { height: 4px; background: transparent; }
+.rs-curseur-plage .rs-glissieres input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent-ink); cursor: ew-resize; box-shadow: var(--shadow-sm); }
+.rs-curseur-plage .rs-glissieres input[type="range"]::-moz-range-thumb { pointer-events: auto; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent-ink); cursor: ew-resize; }
+.rs-curseur-plage .rs-glissieres input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.rs-curseur-plage .rs-glissieres::before { content: ""; position: absolute; left: 7px; right: 7px; top: 7px; height: 4px; border-radius: 2px; background: var(--surface-3); }
+.rs-curseur-plage .rs-glissieres .rs-bande { position: absolute; top: 7px; height: 4px; border-radius: 2px; background: var(--accent-ink); margin-left: 0; }

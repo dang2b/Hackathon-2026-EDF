@@ -8,7 +8,7 @@ Briques utilisées, versions, et formats d'entrée et de sortie. Les versions Py
 |---|---|---|
 | Python | 3.11 minimum | Langage de l'import, du calcul, de l'API et des exports. Testé sous 3.13 (Linux) et 3.15 (macOS). |
 | pandas | 3.1.2 | Lecture du classeur Excel et des CSV, mise en forme des données à l'import. |
-| openpyxl | 3.1.5 | Lecture des fichiers `.xlsx` par pandas. |
+| openpyxl | 3.1.5 | Lecture des fichiers `.xlsx` par pandas ; export du tableau de bord en Excel. |
 | PyYAML | 6.0.4 | Lecture de `config/config.yaml`. |
 | SQLite | inclus dans Python | Base locale, sans serveur (`data/htb.db`). |
 | FastAPI | 0.166.0 | API JSON entre le calcul et l'interface. |
@@ -41,6 +41,8 @@ Aucune brique n'appelle de service externe : tout fonctionne hors ligne.
 | SVG | Interface web | Schéma affiché, avec les couches visibles. |
 | Word `.doc` (MHTML) | Interface web, mode démo sans API | Document de la journée composé dans le navigateur, ouvert par Word. |
 | PDF, PNG | Interface web | Schéma affiché, prêt à imprimer ou en image. |
+| Excel `.xlsx` | `src/exports/dashboard_xlsx.py` | Tableau de bord d'une période choisie : une feuille par tableau, noms des postes affichés. |
+| CSV (UTF-8, séparateur point-virgule) | Interface web, mode démo sans API | Même tableau de bord, une section par tableau, lisible par Excel. |
 | Word `.docx` | `src/exports/` | Document de la journée ou d'une simulation : schéma, état des lignes et transits, alertes N-1 décrites, capacités de reprise, contraintes. |
 
 ## Open data
