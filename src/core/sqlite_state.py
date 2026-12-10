@@ -120,7 +120,7 @@ def get_constraints_from_db(line_id: str, db_path: Path) -> list[dict]:
 def get_all_constraints_from_db(db_path: Path) -> list[dict]:
     if not db_path.exists():
         raise FileNotFoundError(db_path)
-    with connect(db_path) as conn:
+    with closing(connect(db_path)) as conn:
         rows = conn.execute(
             "SELECT line, number, text FROM line_constraints ORDER BY line, number"
         ).fetchall()

@@ -73,7 +73,7 @@ def analyze_n1(
         line_id = line["line_id"]
         remaining = [item for item in available_lines if item["line_id"] != line_id]
         remaining_largest = largest_component(station_ids, remaining)
-        affected = station_ids - remaining_largest
+        affected = largest - remaining_largest
         if affected:
             risks.append({"line_id": line_id, "isolated_stations": sorted(affected)})
 
