@@ -4,6 +4,34 @@ from pathlib import Path
 
 from src.db import connect
 
+SETUP_HINT = "lancez python scripts/create_db.py puis python scripts/import_data.py"
+
+
+class DatabaseNotReady(FileNotFoundError):
+    """Base absente ou vide : l'API doit le dire, jamais servir d'autres données."""
+
+
+def require_database(db_path: Path) -> None:
+    if not db_path.exists():
+        raise DatabaseNotReady(f"Base introuvable ({db_path}) : {SETUP_HINT}.")
+
+
+# Périodes couvertes par source, mises en cache par (chemin, date de modification) :
+# calculées une fois, recalculées seulement si la base est réimportée.
+_coverage_cache: dict[tuple[str, int], dict[str, tuple[str, str]]] = {}
+
+
+def get_coverage(conn, db_path: Path) -> dict[str, tuple[str, str]]:
+    """{source: (premier horodatage, dernier horodatage)} de line_availability."""
+    key = (str(db_path.resolve()), db_path.stat().st_mtime_ns)
+    if key not in _coverage_cache:
+        rows = conn.execute(
+            "SELECT source, MIN(timestamp), MAX(timestamp) FROM line_availability GROUP BY source"
+        ).fetchall()
+        _coverage_cache.clear()
+        _coverage_cache[key] = {source: (first, last) for source, first, last in rows}
+    return _coverage_cache[key]
+
 
 def parse_timestamp(value: str) -> datetime:
     normalized = value.strip()
@@ -17,23 +45,12 @@ def sqlite_timestamp(value: str) -> str:
 
 
 def get_network_state_from_db(timestamp: str, db_path: Path) -> dict:
-    if not db_path.exists():
-        raise FileNotFoundError(db_path)
+    require_database(db_path)
 
-    instant_datetime = parse_timestamp(timestamp)
     instant = sqlite_timestamp(timestamp)
 
     with closing(connect(db_path)) as conn:
-        coverage = dict(conn.execute(
-            "SELECT source, COUNT(*) FROM line_availability GROUP BY source"
-        ).fetchall())
-        bounds = {
-            source: conn.execute(
-                "SELECT MIN(timestamp), MAX(timestamp) FROM line_availability WHERE source = ?",
-                (source,),
-            ).fetchone()
-            for source in coverage
-        }
+        coverage = get_coverage(conn, db_path)
         stations = conn.execute(
             "SELECT name, latitude, longitude FROM stations ORDER BY name"
         ).fetchall()
@@ -42,37 +59,17 @@ def get_network_state_from_db(timestamp: str, db_path: Path) -> dict:
         ).fetchall()
 
         if not coverage:
-            return {
-                "timestamp": instant,
-                "source": "none",
-                "stations": [
-                    {"id": name, "name": name, "latitude": latitude, "longitude": longitude}
-                    for name, latitude, longitude in stations
-                ],
-                "lines": [
-                    {
-                        "id": name,
-                        "line_id": name,
-                        "name": name,
-                        "from": station_a,
-                        "to": station_b,
-                        "circuit": circuit,
-                        "state": "unknown",
-                        "source": "none",
-                        "record_id": None,
-                    }
-                    for name, station_a, station_b, circuit in lines
-                ],
-            }
+            raise DatabaseNotReady(f"Base vide ({db_path}) : {SETUP_HINT}.")
 
         instant_text = instant
         matching_sources = []
-        for source_name, (minimum, maximum) in bounds.items():
+        for source_name, (minimum, maximum) in coverage.items():
             if minimum is not None and maximum is not None and minimum <= instant_text <= maximum:
                 matching_sources.append(source_name)
 
         if not matching_sources:
-            raise ValueError("Date hors des plages couvertes par la base (historique 2025, prévisionnel 2027)")
+            periods = ", ".join(f"{name} du {first} au {last}" for name, (first, last) in sorted(coverage.items()))
+            raise ValueError(f"Date hors des périodes couvertes par la base ({periods})")
         source = matching_sources[0]
 
         availability = conn.execute(
@@ -147,8 +144,7 @@ def get_network_state_from_db(timestamp: str, db_path: Path) -> dict:
 
 
 def get_constraints_from_db(line_id: str, db_path: Path) -> list[dict]:
-    if not db_path.exists():
-        raise FileNotFoundError(db_path)
+    require_database(db_path)
     with closing(connect(db_path)) as conn:
         rows = conn.execute(
             "SELECT number, text FROM line_constraints WHERE line = ? ORDER BY number",
@@ -161,8 +157,7 @@ def get_constraints_from_db(line_id: str, db_path: Path) -> list[dict]:
 
 
 def get_all_constraints_from_db(db_path: Path) -> list[dict]:
-    if not db_path.exists():
-        raise FileNotFoundError(db_path)
+    require_database(db_path)
     with closing(connect(db_path)) as conn:
         rows = conn.execute(
             "SELECT line, number, text FROM line_constraints ORDER BY line, number"
@@ -174,8 +169,7 @@ def get_all_constraints_from_db(db_path: Path) -> list[dict]:
 
 
 def get_network_topology_from_db(db_path: Path) -> dict:
-    if not db_path.exists():
-        raise FileNotFoundError(db_path)
+    require_database(db_path)
     with closing(connect(db_path)) as conn:
         stations = conn.execute(
             "SELECT name, latitude, longitude FROM stations ORDER BY name"
