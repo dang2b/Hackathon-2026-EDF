@@ -16,7 +16,7 @@ window.HTB.pages = window.HTB.pages || {};
   HTB.pages.comparer = function (root, ctx) {
     const { config, network } = ctx;
     const nom = (id) => network.stations.find((s) => s.id === id)?.name || id;
-    const C = { a: ctx.t, b: clampB(time.addHours(ctx.t, 168)), mode: "difference" };
+    const C = { a: ctx.t, b: clampB(time.addHours(ctx.t, 168)), mode: "difference", fond: "hors-ligne", decoupage: "aucun" };
     function clampB(t) { const p = api.periods()[ctx.t < "2026" ? "historical" : "forecast"]; return time.clamp(t, p[0], p[1]); }
     root.innerHTML = `
       <div class="rs-page">
@@ -29,6 +29,10 @@ window.HTB.pages = window.HTB.pages || {};
           <div class="rs-instant b"><span class="rs-lettre b">B</span><div id="tb"></div></div>
         </div>
         <div class="rs-synthese" id="synthese"></div>
+        <div class="rs-options-carte">
+          <label>Fond de carte <select id="fond">${Object.entries(HTB.NetworkMap.BASEMAPS).map(([id, b]) => `<option value="${id}">${esc(b.label)}</option>`).join("")}</select></label>
+          <label>Découpage <select id="decoupage"><option value="aucun">Aucun</option><option value="communes">Communes</option><option value="epci">Intercommunalités (EPCI)</option></select></label>
+        </div>
         <div id="cartes"></div>
         <div class="rs-duo">
           <section class="card rs-tableau-carte"><h4>Changements d'état</h4><div id="changements"></div></section>
@@ -41,6 +45,8 @@ window.HTB.pages = window.HTB.pages || {};
     $("#inverser").onclick = () => { [C.a, C.b] = [C.b, C.a]; ta.set(C.a); tb.set(C.b); refresh(); };
     $("#raccourcis").onclick = (e) => { if (e.target.dataset.h) { C.b = time.addHours(C.a, +e.target.dataset.h); tb.set(C.b); refresh(); } };
     let maps = [];
+    $("#fond").onchange = (e) => { C.fond = e.target.value; maps.forEach((m) => { m.setBasemap(C.fond); m.draw(); m.drawAreas(); }); };
+    $("#decoupage").onchange = (e) => { C.decoupage = e.target.value; maps.forEach((m) => m.setDecoupage(C.decoupage)); };
 
     function layout() {
       const layers = new Set(["lines", "stations", "station_names"]);
@@ -54,7 +60,7 @@ window.HTB.pages = window.HTB.pages || {};
           <div class="rs-legende-diff">${Object.values(EVO).map((e) => `<span><i style="background:${e.couleur}"></i>${e.libelle}</span>`).join("")}<span><i style="background:#B8C2D8"></i>Inchangée</span></div></section>`;
         maps = [new HTB.NetworkMap($("#carte-D"), { config, network, contour: HTB.CONTOUR })];
       }
-      maps.forEach((m) => (m.opts.layers = layers));
+      maps.forEach((m) => { m.opts.layers = layers; m.setBasemap(C.fond); m.setDecoupage(C.decoupage); });
     }
 
     // Seule la réponse à la dernière demande est affichée (changements rapides de A ou de B).

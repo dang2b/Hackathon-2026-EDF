@@ -61,7 +61,7 @@ window.HTB = window.HTB || {};
       if (b) { b.textContent = timer ? "❚❚" : "▶"; b.classList.toggle("on", !!timer); b.setAttribute("aria-pressed", String(!!timer)); }
     }
     const onKey = (e) => {
-      if (!keys || !el.isConnected || e.target.closest("input, textarea, select")) return;
+      if (!keys || !el.isConnected || e.target.closest?.("input, textarea, select")) return;
       if (e.key === "ArrowRight") { e.preventDefault(); set(time.addHours(cur, e.shiftKey ? 24 : 1)); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); set(time.addHours(cur, e.shiftKey ? -24 : -1)); }
       else if (e.key === " ") { e.preventDefault(); play(); }

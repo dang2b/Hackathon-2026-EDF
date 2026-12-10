@@ -73,3 +73,26 @@ def test_les_reponses_perimees_sont_ignorees():
     assert reseau.index('const box = el.querySelector("#ctr")') < reseau.index("await api.constraints(sel.id)"), \
         "la zone des contraintes doit être prise avant l'attente"
     assert "box?.isConnected" in reseau
+
+
+def test_carte_hors_ligne_par_defaut():
+    """Le fond de carte par défaut ne charge rien d'internet ; les fonds en ligne sont des options."""
+    text = (WEB / "js" / "map.js").read_text(encoding="utf-8")
+    fonds = re.search(r"const BASEMAPS = \{(.*?)\n  \};", text, re.S).group(1)
+    hors_ligne = re.search(r'"hors-ligne": \{([^}]*)\}', fonds).group(1)
+    assert "url" not in hors_ligne, "le fond hors ligne ne doit avoir aucune adresse"
+    assert 'this.basemap = "hors-ligne";' in text, "le fond affiché au chargement doit être le fond hors ligne"
+    assert 'this.setBasemap("hors-ligne");' in text
+
+
+def test_bibliotheque_de_carte_copiee_dans_vendor():
+    for name in ("leaflet.js", "leaflet.css", "LICENSE.txt"):
+        assert (WEB / "vendor" / "leaflet" / name).exists(), name
+
+
+def test_communes_et_epci_embarques():
+    text = (WEB / "js" / "corse-communes.js").read_text(encoding="utf-8")
+    data = json.loads(text[text.index("window.HTB.COMMUNES = ") + len("window.HTB.COMMUNES = "):].rstrip().rstrip(";"))
+    assert len(data["communes"]["features"]) == 360
+    assert len(data["epcis"]["features"]) == 19
+    assert all(f["properties"]["nom"] and f["properties"]["epci"] for f in data["communes"]["features"])

@@ -36,7 +36,12 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 - **Calculs faits par l'interface.** La frise de risque, les conflits de travaux, l'import d'un programme et la météo sont calculés dans le navigateur sur les données de démonstration, y compris en mode API (l'API n'a pas encore de route pour eux). Un programme importé n'est pas enregistré : il remplace celui de démo jusqu'au rechargement de la page.
 - **Météo figée.** La météo est un extrait 2025 embarqué (`web/js/demo-meteo.js`, Open-Meteo) ; il n'y en a pas pour 2027. La capacité dynamique est une formule simplifiée du bilan thermique d'un conducteur, indicative.
 - **Temps de réponse en mode API.** Sur un ordinateur portable récent, la page Réseau se met à jour en 2 s environ après un changement de date, la page Comparer en 3 s environ (5 appels à l'API). Pendant la démo, attendre l'affichage avant de commenter.
-- **Noms superposés.** À l'échelle par défaut, quelques noms de postes proches se chevauchent ; il faut zoomer pour les lire.
+- **Fonds de carte en ligne.** Le fond par défaut, les communes et les EPCI sont embarqués : la carte fonctionne sans connexion. Les fonds « Plan OpenStreetMap », « Plan IGN » et « Satellite » chargent des images depuis internet (tile.openstreetmap.org, data.geopf.fr) quand l'utilisateur les choisit : c'est la seule exception à la règle « aucune ressource externe ». Sans connexion, un message l'indique et le fond hors ligne reste disponible. Ces services reçoivent la zone regardée (numéros de tuiles), jamais les données du réseau.
+- **Usage des fonds.** OpenStreetMap et la Géoplateforme IGN sont gratuits et sans clé pour un usage modéré ; un déploiement à EDF devrait passer par un serveur de tuiles interne.
+- **Satellite aux petits zooms.** Les photographies aériennes IGN montrent un cadre autour de la Corse aux zooms les plus larges (limite de la mosaïque) ; il disparaît en zoomant.
+- **Communes et EPCI.** Contours simplifiés (environ 30 m), à la date du téléchargement (geo.api.gouv.fr) ; les EPCI sont reconstitués par union de leurs communes. Un poste est rattaché à la commune qui contient ses coordonnées.
+- **Noms des postes.** Un nom qui chevaucherait un autre nom ou un poste n'est pas affiché à ce zoom : il apparaît en zoomant ou au survol du poste.
+- **Exports.** Les exports (SVG, PDF, PNG, Word) contiennent le schéma vectoriel du réseau sur le contour de la Corse, pas le fond de carte ni le découpage affichés à l'écran.
 
 ## Fonctionnement
 

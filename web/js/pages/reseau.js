@@ -38,9 +38,14 @@ window.HTB.pages = window.HTB.pages || {};
             <div class="rs-zone" id="carte"></div>
             <div class="rs-kpis-flottants" id="kpis"></div>
             <div class="rs-simulation" id="bandeau" hidden></div>
+            <div class="rs-recherche-carte" id="recherche">
+              <input type="search" id="recherche-texte" placeholder="Rechercher une commune, un EPCI, un poste…" aria-label="Rechercher une commune, un EPCI ou un poste" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="recherche-liste">
+              <ul class="rs-recherche-liste" id="recherche-liste" role="listbox" hidden></ul>
+            </div>
             <div class="rs-couches-menu">
+              <button class="rs-bouton rs-satellite" id="satellite" aria-pressed="false" title="Basculer entre le fond satellite et le fond choisi">Satellite</button>
               <button class="rs-bouton" id="couches" aria-expanded="false">Couches ▾</button>
-              <div class="rs-menu" id="menu-couches" hidden></div>
+              <div class="rs-menu rs-menu-couches" id="menu-couches" hidden></div>
             </div>
             <div class="rs-legende-flottante" id="legende"><button class="rs-bouton" aria-expanded="false">Légende ▴</button></div>
             <span class="rs-source" id="source"></span>
@@ -58,10 +63,10 @@ window.HTB.pages = window.HTB.pages || {};
       </div>`;
     const $ = (s) => root.querySelector(s);
 
-    const map = new HTB.NetworkMap($("#carte"), { config, network, contour: HTB.CONTOUR, onSelect: choisir });
+    const map = new HTB.NetworkMap($("#carte"), { config, network, contour: HTB.CONTOUR, onSelect: choisir, onArea: (info) => { S.selection = { type: "area", ...info }; S.tab = "selection"; draw(); } });
     const bar = HTB.timeBar($("#temps"), { t: ctx.t, keys: true, onChange: (t) => { ctx.t = t; refresh(); } });
     const onZoomKey = (e) => {
-      if (e.target.closest("input,select,textarea") || !root.isConnected) return;
+      if (e.target.closest?.("input,select,textarea") || !root.isConnected) return;
       if (e.key === "+" || e.key === "=") map.zoom(1.4);
       if (e.key === "-") map.zoom(1 / 1.4);
       if (e.key === "0") map.fit();
@@ -70,10 +75,58 @@ window.HTB.pages = window.HTB.pages || {};
     document.addEventListener("keydown", onZoomKey);
 
     // Couches, légende, exports
-    $("#menu-couches").innerHTML = [...config.layers, { id: "meteo", label: "Risques météo" }]
-      .map((l) => `<label><input type="checkbox" value="${l.id}" ${S.layers.has(l.id) ? "checked" : ""}> ${esc(l.label)}</label>`).join("");
-    $("#couches").onclick = () => { $("#menu-couches").hidden = !$("#menu-couches").hidden; };
-    $("#menu-couches").onchange = (e) => { e.target.checked ? S.layers.add(e.target.value) : S.layers.delete(e.target.value); draw(); };
+    // Couches : fond de carte, découpage administratif, éléments du réseau.
+    const B = HTB.NetworkMap.BASEMAPS;
+    let fondPrecedent = "hors-ligne";
+    const menuCouches = () => {
+      $("#menu-couches").innerHTML = `<p class="rs-menu-titre">Fond de carte</p>
+        ${Object.entries(B).map(([id, b]) => `<label><input type="radio" name="fond" value="${id}" ${map.basemap === id ? "checked" : ""}><span>${esc(b.label)}<small>${esc(b.detail)}${b.url ? " · en ligne" : ""}</small></span></label>`).join("")}
+        <p class="rs-menu-titre">Découpage administratif</p>
+        ${[["aucun", "Aucun"], ["communes", "Communes (360)"], ["epci", "Intercommunalités (EPCI, 19)"]].map(([id, l]) => `<label><input type="radio" name="decoupage" value="${id}" ${map.decoupage === id ? "checked" : ""}><span>${l}</span></label>`).join("")}
+        <p class="rs-menu-titre">Réseau</p>
+        ${[...config.layers, { id: "meteo", label: "Risques météo" }].map((l) => `<label><input type="checkbox" value="${l.id}" ${S.layers.has(l.id) ? "checked" : ""}><span>${esc(l.label)}</span></label>`).join("")}`;
+      $("#satellite").classList.toggle("on", map.basemap === "satellite");
+      $("#satellite").setAttribute("aria-pressed", String(map.basemap === "satellite"));
+    };
+    const setFond = (id) => { if (id !== "satellite") fondPrecedent = id; map.setBasemap(id); map.draw(); map.drawAreas(); menuCouches(); };
+    $("#satellite").onclick = () => setFond(map.basemap === "satellite" ? fondPrecedent : "satellite");
+    menuCouches();
+    $("#menu-couches").onchange = (e) => {
+      const t = e.target;
+      if (t.name === "fond") return setFond(t.value);
+      if (t.name === "decoupage") { map.setDecoupage(t.value); if (t.value === "aucun" && S.selection?.type === "area") { S.selection = null; } draw(); return; }
+      t.checked ? S.layers.add(t.value) : S.layers.delete(t.value);
+      draw();
+    };
+
+    // Recherche d'une commune, d'un EPCI ou d'un poste : liste au fil de la frappe, ↑ ↓ Entrée, Échap.
+    const rIn = $("#recherche-texte"), rList = $("#recherche-liste");
+    let rHits = [], rIdx = -1;
+    const KIND = { commune: "Commune", epci: "EPCI", station: "Poste" };
+    const rRender = () => {
+      rList.hidden = !rHits.length && !rIn.value.trim();
+      rIn.setAttribute("aria-expanded", String(!rList.hidden));
+      rList.innerHTML = rHits.length ? rHits.map((h, i) => `<li role="option" data-i="${i}" aria-selected="${i === rIdx}"><span class="k ${h.kind}">${KIND[h.kind]}</span><b>${esc(h.nom)}</b><small>${esc(h.sub)}</small></li>`).join("")
+        : `<li class="vide">Aucun résultat pour « ${esc(rIn.value)} »</li>`;
+    };
+    const rChoose = (h) => {
+      if (!h) return;
+      rIn.value = h.nom; rHits = []; rList.hidden = true; rIn.setAttribute("aria-expanded", "false");
+      if (h.kind === "station") { map.showStation(h.code); choisir({ type: "station", id: h.code }); }
+      else { map.showArea(h.kind, h.code); menuCouches(); }
+    };
+    rIn.addEventListener("input", () => { rHits = map.search(rIn.value); rIdx = rHits.length ? 0 : -1; rRender(); });
+    rIn.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); rIdx = Math.min(rHits.length - 1, rIdx + 1); rRender(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); rIdx = Math.max(0, rIdx - 1); rRender(); }
+      else if (e.key === "Enter") { e.preventDefault(); rChoose(rHits[rIdx]); }
+      else if (e.key === "Escape") { rHits = []; rList.hidden = true; rIn.blur(); }
+    });
+    rList.addEventListener("mousedown", (e) => { const li = e.target.closest("li[data-i]"); if (li) { e.preventDefault(); rChoose(rHits[+li.dataset.i]); } });
+    rIn.addEventListener("blur", () => setTimeout(() => { rList.hidden = true; }, 120));
+    L.DomEvent.disableClickPropagation($("#recherche"));
+    L.DomEvent.disableScrollPropagation($("#recherche"));
+
     $("#legende button").onclick = () => {
       const box = $("#legende"), open = !box.classList.contains("ouverte");
       box.classList.toggle("ouverte", open);
@@ -118,6 +171,7 @@ window.HTB.pages = window.HTB.pages || {};
     }));
 
     function choisir(sel) {
+      if (S.selection?.type === "area" && sel?.type !== "area") map.clearArea();
       if (sel?.type === "line" && S.simulation && lineState(sel.id) !== "out_of_service") basculer(sel.id);
       S.selection = sel;
       if (sel) S.tab = "selection";
@@ -175,15 +229,18 @@ window.HTB.pages = window.HTB.pages || {};
       const sel = S.selection;
       if (!sel) { el.innerHTML = `<div class="rs-vide">Aucun ouvrage sélectionné</div>`; return; }
       const ctxSub = { network, state: S.state, config, virtual: S.virtual, transits: S.transits };
+      if (sel.type === "area") { el.innerHTML = zoneHtml(sel); bindZone(el, sel); return; }
       if (sel.type === "station") {
         const ant = HTB.antennaInfo(sel.id, ctx.t);
         const isolated = S.n1.isolated_stations.includes(sel.id);
         el.innerHTML = `<div class="rs-detail"><span class="rs-kicker">Poste${nom(sel.id) !== sel.id ? ` · ${esc(sel.id)}` : ""}</span><h3>${esc(nom(sel.id))}</h3>
           ${isolated ? `<span class="rs-badge" style="background:${config.n1.isolated_station.color}">Isolé — plus relié au réseau principal</span>` : ""}
+          ${(() => { const c = map.communeOf(sel.id); return c ? `<p class="rs-commune-poste">Commune : <button class="rs-lien" data-commune="${esc(c.code)}">${esc(c.nom)}</button>${map.areas ? ` · ${esc(map.areas.epciName.get(map.areas.byCode.get(c.code).properties.epci) || "")}` : ""}</p>` : ""; })()}
           ${ant && ant.load != null ? `<dl><dt>Charge (semaine)</dt><dd>${ant.load.toLocaleString("fr-FR")} ${esc(config.units.power)}</dd><dt>Reprise N-2</dt><dd>${ant.limit ?? "—"} ${esc(config.units.power)} (${ant.season})</dd></dl>
             ${ant.limit != null && ant.load > ant.limit ? `<p class="rs-alerte-texte">Déficit de reprise : ${(ant.load - ant.limit).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ${esc(config.units.power)}</p>` : ""}` : ""}
           ${capaciteHtml(api.capacity(sel.id))}
           ${HTB.substationSvg(sel.id, ctxSub)}</div>`;
+        el.querySelector("[data-commune]")?.addEventListener("click", (e) => map.showArea("commune", e.currentTarget.dataset.commune));
         return;
       }
       const l = network.lines.find((x) => x.id === sel.id);
@@ -224,6 +281,30 @@ window.HTB.pages = window.HTB.pages || {};
         <dt>File d'attente HTA</dt><dd>${mw(c.file_attente_hta_mw)}</dd>
         <dt>Réservée S3REnR</dt><dd>${mw(c.capacite_reservee_mw)}</dd></dl>
         <p class="note">Open data EDF Corse, mise à jour du ${esc(c.date_mise_a_jour)} (Licence Ouverte 2.0)</p>`;
+    }
+
+    // Fiche d'une commune ou d'un EPCI : population, postes situés dans la zone et leur état, lignes concernées.
+    function zoneHtml(z) {
+      const iso = new Set(S.n1.isolated_stations);
+      const crit = new Set(S.n1.risks.map((r) => r.line_id));
+      const ids = new Set(z.stations);
+      const lignes = network.lines.filter((l) => ids.has(l.from) || ids.has(l.to));
+      const etat = (id) => (S.virtual.includes(id) ? "virtual_outage" : S.state.lines.find((x) => (x.id || x.line_id) === id)?.state || "unknown");
+      const nbIso = z.stations.filter((s) => iso.has(s)).length;
+      return `<div class="rs-detail"><span class="rs-kicker">${z.kind === "epci" ? "Intercommunalité (EPCI)" : `Commune · ${esc(z.code)}`}</span><h3>${esc(z.nom)}</h3>
+        ${nbIso ? `<span class="rs-badge" style="background:${config.n1.isolated_station.color}">${nbIso} poste${nbIso > 1 ? "s" : ""} isolé${nbIso > 1 ? "s" : ""} dans la zone</span>` : ""}
+        <dl>${z.epci ? `<dt>EPCI</dt><dd><button class="rs-lien" data-epci="${esc(z.epci.code)}">${esc(z.epci.nom)}</button></dd>` : `<dt>Communes</dt><dd>${z.communes}</dd>`}
+        <dt>Population</dt><dd>${z.population != null ? z.population.toLocaleString("fr-FR") + " hab." : "—"}</dd>
+        <dt>Postes HTB</dt><dd>${z.stations.length}</dd><dt>Lignes raccordées</dt><dd>${lignes.length}</dd></dl>
+        <h4 class="rs-sous">Postes de la zone</h4>
+        ${z.stations.length ? `<ul class="rs-zone-postes">${z.stations.map((s) => `<li><button data-station="${esc(s)}"><i class="${iso.has(s) ? "iso" : ""}"></i>${esc(nom(s))}<small>${iso.has(s) ? "isolé" : "alimenté"}</small></button></li>`).join("")}</ul>` : `<p class="note">Aucun poste HTB dans ${z.kind === "epci" ? "cet EPCI" : "cette commune"}.</p>`}
+        ${lignes.length ? `<h4 class="rs-sous">Lignes raccordées</h4><ul class="rs-zone-lignes">${lignes.map((l) => { const st = config.line_states[etat(l.id)] || config.line_states.unknown; return `<li><button data-line="${esc(l.id)}"><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" stroke="${st.color}" stroke-width="3" ${st.dash ? `stroke-dasharray="${st.dash}"` : ""}/></svg>${esc(nom(l.from))} — ${esc(nom(l.to))}<small>${esc(st.label)}${crit.has(l.id) ? " · critique N-1" : ""}</small></button></li>`; }).join("")}</ul>` : ""}
+        <p class="note">${esc(HTB.COMMUNES.source)}</p></div>`;
+    }
+    function bindZone(el, z) {
+      el.querySelector("[data-epci]")?.addEventListener("click", (e) => map.showArea("epci", e.currentTarget.dataset.epci));
+      el.querySelectorAll("[data-station]").forEach((b) => (b.onclick = () => { map.showStation(b.dataset.station); choisir({ type: "station", id: b.dataset.station }); }));
+      el.querySelectorAll("[data-line]").forEach((b) => (b.onclick = () => { map.focusLine(b.dataset.line); choisir({ type: "line", id: b.dataset.line }); }));
     }
 
     function meteo(el) {

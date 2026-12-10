@@ -131,7 +131,7 @@ Si la base n'a pas été préparée, chaque route répond une erreur 503 qui rap
 
 ## Interface
 
-L'interface est dans `web/` : HTML, CSS et JavaScript sans outil de construction ni dépendance externe. Elle fonctionne hors ligne.
+L'interface est dans `web/` : HTML, CSS et JavaScript sans outil de construction. Sa seule bibliothèque, Leaflet (carte), est copiée dans `web/vendor/leaflet/`. Elle fonctionne hors ligne : le fond de carte par défaut, les communes et les EPCI sont embarqués. Les fonds en ligne (plan OpenStreetMap, plan IGN, satellite IGN) sont des options qui demandent une connexion.
 
 ### Lancer l'interface
 
@@ -149,7 +149,8 @@ L'interface reprend la charte **EDF Horizon** : barre latérale à quatre pages,
 
 | Page | Fonctions |
 |---|---|
-| **Réseau à l'instant** | Barre du temps (Historique 2025 / Prévisionnel 2027, ‹ › une heure, « » un jour, saisie directe, lecture ▶, bascule d'année) ; carte SVG du réseau sur le contour de la Corse, lignes colorées selon l'état (`config/config.yaml`, section `display`) ; chiffres clés (coupées, dégradées, contraintes, postes isolés) ; couches (lignes, postes, noms, alertes N-1, transits, risques météo) ; zoom (+ − ⤢, molette, glisser) ; légende ; panneau **Contraintes / Sélection / Météo** ; détail d'une ligne (état, période, transit, risque N-1, « Simuler son ouverture ») ou d'un poste (sous-schéma unifilaire, reprise des postes en antenne) ; **frise de risque** (une barre par jour, rouge si un poste est isolé, violet si conflit de travaux ; clic pour y aller) |
+| **Réseau à l'instant** | Barre du temps (Historique 2025 / Prévisionnel 2027, ‹ › une heure, « » un jour, saisie directe, lecture ▶, bascule d'année) ; **carte interactive** (Leaflet) du réseau, lignes colorées selon l'état (`config/config.yaml`, section `display`) ; chiffres clés (coupées, dégradées, contraintes, postes isolés) ; couches (lignes, postes, noms, alertes N-1, transits, risques météo) ; zoom (+ − ⤢, molette, glisser), échelle ; légende ; panneau **Contraintes / Sélection / Météo** ; détail d'une ligne (état, période, transit, risque N-1, « Simuler son ouverture ») ou d'un poste (sous-schéma unifilaire, reprise des postes en antenne) ; **frise de risque** (une barre par jour, rouge si un poste est isolé, violet si conflit de travaux ; clic pour y aller) |
+| **Carte** | **Fonds** : hors ligne (défaut), plan OpenStreetMap, plan IGN, satellite (photographies aériennes IGN), bouton Satellite en accès direct ; **découpage administratif** : 360 communes ou 19 intercommunalités (EPCI), noms affichés selon le zoom, zone contenant un poste isolé teintée en rouge ; **recherche** d'une commune (nom ou code INSEE), d'un EPCI ou d'un poste, au clavier (↑ ↓ Entrée) ; **fiche d'une zone** : population, EPCI, postes situés dans la zone et leur état, lignes raccordées ; chaque poste est rattaché à sa commune ; noms des postes placés sans chevauchement |
 | Simulation | Interrupteur : chaque clic sur une ligne l'ouvre virtuellement ; postes isolés et lignes critiques recalculés, bandeau pour tout refermer |
 | Météo du réseau | Météo 2025 embarquée (Open-Meteo, CC BY 4.0) au milieu de chaque ligne : capacité dynamique (×0,7 à ×1,5 selon l'air et le vent), risques orage, rafales, chaleur, tendance des jours suivants |
 | **Comparer deux états** | Instants A et B (⇄, +1 j / +1 sem. / +1 mois) ; synthèse (lignes qui changent, coupées, contraintes, postes isolés de A à B) ; vue **Différence** (une carte colorée par évolution) ou **Côte à côte** (deux cartes au zoom lié) ; tableau des changements et contraintes apparues / levées |
@@ -168,7 +169,10 @@ Raccourcis : ← → une heure, Maj + ← → un jour, espace pour la lecture, +
 | `web/js/app.js` | Thème, chargement, routeur des pages |
 | `web/js/pages/` | Les quatre pages : `reseau.js`, `comparer.js`, `programme.js`, `methode.js` |
 | `web/js/ui.js` | Barre du temps, légende, menus |
-| `web/js/map.js` | Carte SVG, couches, zoom, cartes liées, export SVG |
+| `web/js/map.js` | Carte interactive (Leaflet) : fonds, découpage, recherche, réseau, cartes liées |
+| `web/js/schema.js` | Schéma vectoriel autonome du réseau, pour les exports SVG, PDF, PNG et Word |
+| `web/js/corse-communes.js` | Communes et EPCI de Corse (geo.api.gouv.fr, IGN Admin Express, Licence Ouverte 2.0), contours simplifiés |
+| `web/vendor/leaflet/` | Leaflet 1.9.4 (licence BSD 2 clauses), copié tel quel |
 | `web/js/substation.js` | Sous-schémas des postes, capacité de reprise des postes en antenne |
 | `web/js/exports.js` | Exports Word, PDF, SVG et PNG |
 | `web/js/api.js` | Accès aux données : mode démo ou mode API |
