@@ -69,3 +69,23 @@ def test_word_export_returns_docx():
 def test_invalid_datetime_returns_422():
     response = client.get("/state?t=pas-une-date")
     assert response.status_code == 422
+
+
+def test_config_endpoint_returns_display_settings():
+    response = client.get("/config")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["line_states"]["out_of_service"]["color"].startswith("#")
+    assert {layer["id"] for layer in payload["layers"]} >= {"lines", "stations"}
+
+
+def test_config_endpoint_reports_invalid_config(monkeypatch):
+    import src.api.app as api_app
+
+    def broken():
+        raise ValueError("Configuration invalide : display.line_states.energized")
+
+    monkeypatch.setattr(api_app, "load_display", broken)
+    response = client.get("/config")
+    assert response.status_code == 500
+    assert "energized" in response.json()["detail"]
