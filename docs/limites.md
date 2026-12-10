@@ -6,7 +6,7 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 
 - **Données anonymisées.** Les noms de postes et de lignes sont fictifs (`PosteNN`) et les textes de contraintes sont fictifs. Le prototype n'a pas été évalué sur les données réelles en conditions d'exploitation.
 - **Deux états seulement.** La disponibilité d'une ligne vaut 1 (sous tension) ou 0 (consignée). Les états intermédiaires (dégradé, annotations) ne sont pas présents dans les données : ils ne peuvent être affichés que s'ils sont ajoutés à la source.
-- **Périodes couvertes.** Historique et transits : année 2025. Prévisionnel : année 2027. Le mode est choisi d'après la date : passée, historique ; future, prévisionnel. Une date hors de ces périodes (par exemple en 2026) renvoie le dernier état connu de la source, ou toutes les lignes sous tension, sans avertissement.
+- **Périodes couvertes.** Historique et transits : année 2025. Prévisionnel : année 2027. Le mode (historique ou prévisionnel) est choisi d'après la période qui contient la date. Une date hors de ces périodes, par exemple en 2026, est refusée : l'API renvoie une erreur 422 qui indique les périodes couvertes.
 - **Pas horaire.** L'état est connu heure par heure.
 - **Fuseau horaire non confirmé.** Le jeu contient l'heure `2025-03-30 02:00`, qui n'existe pas en heure de Paris. Les horodatages sont traités tels quels, sans conversion.
 - **Pas de transformateurs, disjoncteurs ni jeux de barres.** Le classeur ne les décrit pas. Les sous-schémas des postes et la couche transformateurs restent donc simplifiés.

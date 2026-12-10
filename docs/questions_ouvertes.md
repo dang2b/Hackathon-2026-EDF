@@ -20,7 +20,7 @@ Questions à poser aux organisateurs ou à trancher dans l'équipe. Mettre à jo
 | 4 | Peut-on utiliser l'open data Corsica ? Quelle licence ? | Source et licence à citer dans le README, sinon à noter dans `docs/limites.md`. | Interface, Pitch | |
 | 5 | Les horodatages sont-ils en heure locale, en UTC, ou en heure d'hiver fixe ? | Le jeu contient `2025-03-30 02:00`, heure qui n'existe pas à Paris. Le schéma de la base indique « heure locale ». | Logique | |
 | 6 | Que représente un « état spécial » (dégradé, annotation) dans les données ? | La disponibilité ne vaut que 0 ou 1. | Logique, Interface | |
-| 7 | L'historique couvre 2025 et le prévisionnel 2027 : faut-il gérer 2026 ? | Une date de 2026 ne renvoie aujourd'hui aucune donnée. | Logique | |
+| 7 | L'historique couvre 2025 et le prévisionnel 2027 : faut-il gérer 2026 ? | Une date de 2026 n'a aucune donnée. | Logique | Choix de l'équipe : la date est refusée (erreur 422 avec les périodes couvertes). |
 | 8 | Quelle machine sert à la présentation (OS, Python, Docker, sortie vidéo) ? | Il faut y tester la démo avant 15h30. | Pitch | |
 
 ## À trancher dans l'équipe

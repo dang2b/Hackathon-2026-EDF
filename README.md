@@ -117,7 +117,7 @@ python -m uvicorn src.api.app:app
 
 L'API écoute sur `http://127.0.0.1:8000`, uniquement sur la machine locale. La liste des routes et un formulaire pour les essayer sont sur `http://127.0.0.1:8000/docs`.
 
-**Important :** sans `data/htb.db`, l'API ne signale pas d'erreur. Elle répond avec un petit réseau factice de 3 postes (`src/api/demo_data.py`). Si l'on voit « Poste Alpha » au lieu de `PosteNN`, lancer `create_db.py` puis `import_data.py`.
+Si la base n'a pas été préparée, chaque route répond une erreur 503 qui rappelle les deux commandes à lancer (voir « Préparer la base »).
 
 ## Paramétrage
 

@@ -54,6 +54,8 @@ Tout tourne sur la machine locale : aucun appel réseau au lancement ni pendant 
 | `GET /n1?t=&line_ids=` | Analyse N-1 à l'instant t, avec en option des lignes consignées virtuellement (séparées par des virgules) : postes déjà isolés, et pour chaque ligne restante les postes que sa perte isolerait, de la plus critique à la moins critique. |
 | `GET /export/word?t=` | Document Word de la journée (`rapport-htb.docx`). |
 
+Erreurs : 422 pour une date invalide ou hors des périodes couvertes, ou une ligne inconnue dans `/n1` ; 404 pour une ligne inconnue dans `/constraints` ; 503 si la base est absente ou vide.
+
 Le contrat JSON détaillé est fixé entre les rôles Logique et Interface. Voir `src/api/app.py` ; la documentation interactive est sur `/docs` quand l'API tourne. L'API écoute sur `127.0.0.1` et n'utilise que des requêtes SQL paramétrées (voir [`securite.md`](securite.md)).
 
 ## Modèle de données

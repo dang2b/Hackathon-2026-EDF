@@ -13,10 +13,10 @@ Le prototype manipule des données d'exploitation du réseau HTB, qui sont sensi
 ## Règles pour l'API et la base (à vérifier avant le gel)
 
 - [x] L'API écoute sur `127.0.0.1` par défaut (valeur par défaut d'Uvicorn, vérifiée au lancement).
-- [ ] Les dates et les identifiants de lignes reçus sont validés côté serveur. Dates : oui, une date invalide renvoie 422. Lignes : `/constraints/{line_id}` renvoie 404 pour une ligne inconnue, mais `/n1` accepte sans erreur un identifiant inconnu dans `line_ids`.
+- [x] Les dates et les identifiants de lignes reçus sont validés côté serveur : une date mal écrite ou hors des périodes couvertes renvoie 422, une ligne inconnue renvoie 404 (`/constraints/{line_id}`) ou 422 (`/n1`). Une base absente ou vide renvoie 503, jamais de données de remplacement.
 - [x] Toutes les requêtes SQL sont paramétrées (`?`), jamais construites par concaténation de chaînes (`src/core/sqlite_state.py`).
 
-L'API autorise toutes les origines (CORS `*`) en lecture seule. Sans risque tant qu'elle n'écoute qu'en local ; à restreindre en cas de déploiement.
+Seules les pages servies en local (`localhost` et `127.0.0.1`, port par défaut ou 5500) peuvent appeler l'API depuis un navigateur (CORS), et seulement en lecture (`GET`).
 
 ## Point ouvert
 
