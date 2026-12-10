@@ -117,6 +117,14 @@ python -m uvicorn src.api.app:app
 
 L'API écoute sur `http://127.0.0.1:8000`, uniquement sur la machine locale. La liste des routes et un formulaire pour les essayer sont sur `http://127.0.0.1:8000/docs`.
 
+**Si le port 8000 est déjà pris** (message `address already in use` au lancement), choisir un autre port, par exemple 8001 :
+
+```bash
+python -m uvicorn src.api.app:app --port 8001
+```
+
+et utiliser ce même port partout ensuite (`http://127.0.0.1:8001/docs`, et `?api=http://127.0.0.1:8001` pour l'interface). Attention : si un autre programme occupe déjà le port 8000, ouvrir `http://127.0.0.1:8000` interroge ce programme et non notre API ; les erreurs 404 obtenues alors ne viennent pas du prototype.
+
 Si la base n'a pas été préparée, chaque route répond une erreur 503 qui rappelle les deux commandes à lancer (voir « Préparer la base »).
 
 ## Interface
@@ -126,7 +134,12 @@ L'interface est dans `web/` : HTML, CSS et JavaScript sans outil de construction
 ### Lancer l'interface
 
 - **Mode démo (sans API ni base)** : ouvrir `web/index.html` dans un navigateur (double-clic). Les données viennent de `web/js/demo-data.js`, un extrait **fictif** du jeu anonymisé `data/demo/`.
-- **Mode API** : lancer l'API (`uvicorn src.api.app:app`), servir `web/` sur le port 5500 autorisé par l'API (`python -m http.server 5500 -d web`, ou Live Server de VS Code), puis ouvrir `http://127.0.0.1:5500/?api=http://127.0.0.1:8000`. L'interface lit alors `/config`, `/network`, `/state`, `/diff`, `/constraints/{line_id}` et `/n1`, et le bouton Export Word télécharge le document de `/export/word`.
+- **Mode API** (celui à montrer en démonstration) : dans un premier terminal, lancer l'API (`python -m uvicorn src.api.app:app`) ; dans un second, servir `web/` sur le port 5500 (`python -m http.server 5500 -b 127.0.0.1 -d web`, ou Live Server de VS Code), puis ouvrir `http://127.0.0.1:5500/?api=http://127.0.0.1:8000`. Le badge en haut de la page doit indiquer « Mode API ». L'interface lit alors `/config`, `/network`, `/state`, `/diff`, `/constraints/{line_id}`, `/n1`, `/transits` et `/antenna`, et le bouton Export Word télécharge le document de `/export/word`.
+
+| Port | Rôle | Modifiable ? |
+|---|---|---|
+| 8000 | API (FastAPI) | Oui : `--port` au lancement d'uvicorn, et le même port dans `?api=` |
+| 5500 | Interface (`web/`) | Non sans modifier l'API : c'est l'origine autorisée par l'API (CORS, `src/api/app.py`) |
 
 ### Ce que fait l'interface
 
