@@ -16,6 +16,7 @@ from src.core.sqlite_state import (
     get_constraints_from_db,
     get_network_state_from_db,
     get_network_topology_from_db,
+    get_outage_events_from_db,
     parse_timestamp,
 )
 
@@ -87,6 +88,17 @@ def transits(t: str = Query(..., description="Instant ISO 8601")):
         return get_transits_from_db(t, DB_PATH)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=f"Instant invalide: {error}") from error
+
+
+EVENT_SOURCES = {"historical": "histo", "forecast": "prev"}
+
+
+@app.get("/events")
+def outage_events(period: str = Query(..., description="« historical » (2025) ou « forecast » (2027)")):
+    """Épisodes de coupure de la période, avec les postes isolés à leur début (repères du curseur)."""
+    if period not in EVENT_SOURCES:
+        raise HTTPException(status_code=422, detail="Période inconnue : historical ou forecast")
+    return {"period": period, "events": get_outage_events_from_db(EVENT_SOURCES[period], DB_PATH)}
 
 
 @app.get("/antenna")

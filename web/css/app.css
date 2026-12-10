@@ -138,6 +138,7 @@ code { font: 500 12.5px var(--mono); background: var(--surface-3); border: 1px s
 #nav a.on::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: -16px; height: 3px; border-radius: 3px 3px 0 0; background: var(--orange); }
 .entete-droite { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .pastille-mode { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 15px; background: var(--accent-soft); color: var(--accent-ink); font: 600 12.5px var(--titre); white-space: nowrap; }
+.pastille-mode[hidden] { display: none; }
 .pastille-mode i { width: 8px; height: 8px; border-radius: 50%; background: #12B76A; }
 .rond { width: 36px; height: 36px; display: inline-grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); transition: background .15s; }
 .rond:hover { background: var(--surface-3); }
@@ -448,18 +449,7 @@ button.ct:hover .ct-fl, button.ct:focus-visible .ct-fl { opacity: 1; }
 .rs-contraintes li small { font-size: 12px; color: var(--ink-3); line-height: 1.35; }
 .rs-contraintes li > i { font-style: normal; width: 17px; text-align: center; color: var(--warn-mark); }
 
-.rs-frise-carte { padding: 10px 14px 8px; }
 .rs-temps-ligne { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
-.rs-frise-tete { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin-bottom: 6px; font-size: 12px; color: var(--ink-3); }
-.rs-frise-tete b { font: 700 13px var(--titre); color: var(--ink); }
-.rs-frise-tete i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; }
-.rs-frise-tete .k-r { background: var(--fr-iso); }
-.rs-frise-tete .k-c { background: var(--violet-mark); opacity: .5; }
-.rs-frise-info { margin-left: auto; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-.rs-frise svg { display: block; width: 100%; height: 44px; cursor: pointer; border-radius: 6px; }
-.rs-frise svg rect:first-child { fill: var(--fr-fond); }
-.rs-frise-axe { position: relative; display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-3); margin-top: 3px; height: 15px; }
-.rs-frise-axe .bascule { position: absolute; transform: translateX(-50%); font-weight: 600; white-space: nowrap; }
 
 /* Fiche de sélection (compléments) */
 .rs-kicker { font: 500 10.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
@@ -623,7 +613,7 @@ ul.prose li::before { content: ""; position: absolute; left: 0; top: .62em; widt
 .rs-surcouche > .rs-outils-barre, .rs-surcouche > .rs-comparateur { grid-column: 1 / -1; grid-row: 1; }
 .rs-surcouche > .rs-gauche { grid-column: 1; grid-row: 2; align-self: start; max-height: 100%; }
 .rs-surcouche > .rs-panneau { grid-column: 3; grid-row: 2; align-self: start; max-height: 100%; }
-.rs-surcouche > .rs-frise-carte { grid-column: 1 / -1; grid-row: 3; }
+.rs-surcouche > .rs-curseur-carte { grid-column: 1 / -1; grid-row: 3; }
 .rs-scene.carte-seule .rs-surcouche { display: none; }
 .rs-etat-tete { gap: 8px; }
 .rs-etat-tete .etq { margin-right: auto; }
@@ -640,7 +630,11 @@ ul.prose li::before { content: ""; position: absolute; left: 0; top: .62em; widt
 .rs-scene .rs-zoom { top: calc(var(--m-top) + 48px); right: var(--m-right); }
 .rs-scene .rs-legende-flottante { left: var(--m-left); bottom: var(--m-bottom); }
 .rs-scene .rs-legende-diff { left: var(--m-left); bottom: var(--m-bottom); }
-.rs-scene .rs-simulation { top: var(--m-top); left: var(--m-left); transform: none; max-width: calc(100% - var(--m-left) - var(--m-right) - 150px); }
+/* Bandeau d'édition : dans la grille des panneaux (colonne centrale), il ne peut plus passer sous l'état du réseau. */
+.rs-surcouche > .rs-simulation { grid-column: 2; grid-row: 2; align-self: start; justify-self: start; position: static; transform: none; max-width: calc(100% - 150px); }
+/* Panneau de droite fermé : le bandeau prend aussi sa colonne (le bouton Couches garde sa place). */
+.rs-scene:not(.panneau-ouvert) .rs-surcouche > .rs-simulation { grid-column: 2 / -1; }
+.rs-surcouche > .rs-simulation[hidden] { display: none; }
 .rs-scene .rs-titre-carte { top: var(--m-top); }
 .rs-scene .leaflet-bottom.leaflet-right { bottom: calc(var(--m-bottom) - 12px); right: calc(var(--m-right) - 12px); transition: bottom .15s, right .15s; }
 .rs-scene.carte-seule .rs-couches-menu { top: 12px; right: 12px; }
@@ -649,6 +643,8 @@ ul.prose li::before { content: ""; position: absolute; left: 0; top: .62em; widt
 
 /* Menu Couches : bascules et grille des fonds */
 .rs-menu-couches { min-width: 300px; padding: 10px; }
+/* Le menu des couches s'arrête au-dessus de la barre de date du bas, et défile s'il est plus long. */
+.rs-scene .rs-menu-couches { max-height: calc(var(--scene-h, 100vh) - var(--m-top) - var(--m-bottom) - 56px); overflow-y: auto; flex-wrap: nowrap; }
 .rs-bascule { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 8px; border-radius: 8px; font: 600 13.5px var(--titre); color: var(--ink); cursor: pointer; }
 .rs-bascule:hover { background: var(--surface-3); }
 .rs-bascule input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -669,8 +665,14 @@ ul.prose li::before { content: ""; position: absolute; left: 0; top: .62em; widt
 .rs-fond-cartes { position: absolute; inset: 0; }
 .rs-fond-cartes .rs-duo-cartes { height: 100%; gap: 2px; background: var(--line-strong); }
 .rs-fond-cartes .rs-carte { height: 100%; border: 0; border-radius: 0; --m-top: 12px; --m-left: 12px; --m-right: 12px; --m-bottom: 12px; }
-.rs-scene-comparer .rs-surcouche { grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: auto minmax(0, 1fr); }
-.rs-scene-comparer .rs-surcouche > .rs-panneau { grid-column: 2; }
+.rs-scene-comparer .rs-surcouche { grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: minmax(0, 1fr) auto; }
+.rs-scene-comparer .rs-surcouche > .rs-panneau { grid-column: 2; grid-row: 1; }
+.rs-scene-comparer .rs-surcouche > .rs-bas-comparer { grid-column: 1 / -1; grid-row: 2; }
+.rs-bas-comparer .rs-comparateur { padding: 0; margin-bottom: 6px; background: none; border: 0; box-shadow: none; }
+.rs-bas-tete { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.rs-cible { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--ink-3); }
+.rs-cible button { width: 26px; height: 22px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font: 700 12px var(--titre); color: var(--ink-3); cursor: pointer; }
+.rs-cible button[aria-pressed="true"] { background: var(--accent-ink); border-color: var(--accent-ink); color: #fff; }
 .rs-ecarts-tete { display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 12px 16px; border-bottom: 1px solid var(--line); flex: none; }
 .rs-ecarts-tete h3 { font: 700 15px var(--titre); color: var(--ink); }
 .rs-ecarts.replie .rs-onglet { display: none; }
@@ -743,12 +745,13 @@ h2, h3, h4 { font-family: var(--titre); }
   .rs-surcouche { grid-template-columns: minmax(0, 1fr); }
   .rs-surcouche > .rs-gauche { grid-column: 1; max-height: 40%; }
   .rs-surcouche > .rs-panneau { grid-column: 1; align-self: end; max-height: 55%; }
+  .rs-surcouche > .rs-simulation { grid-column: 1; max-width: 100%; }
   .rs-gauche .rs-liste-contraintes { display: none; }
   .entete { gap: 12px; padding: 0 12px; }
   .brand { padding-right: 12px; }
   .pied { display: none; }
 }
-@media (max-height: 800px) { .rs-frise svg { height: 28px; } .tuile b { font-size: 22px; } .tuile small { display: none; } .rs-frise-tete { display: none; } .pied { display: none; } }
+@media (max-height: 800px) { .tuile b { font-size: 22px; } .tuile small { display: none; } .pied { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media print { .entete, .pied, .rs-outils-barre, .rs-zoom, .rs-couches-menu { display: none; } .shell { display: block; height: auto; } }
 
@@ -798,14 +801,13 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 @media (min-width: 1680px) { :root { --col-g: 380px; } }
 @media (max-width: 1480px) { :root { --col-g: 316px; } }
 @media (max-width: 1250px) { :root { --col-g: 284px; } }
-.rs-outils-barre .grp-temps { flex: none; }
-.rs-outils-barre .grp-temps .rs-temps { height: var(--ctl-h); }
-.rs-outils-barre .grp-temps .rs-nav { height: var(--ctl-h); border-radius: var(--r); border-color: var(--line); }
-.rs-outils-barre .grp-temps .rs-nav input { font: 600 14px var(--titre); width: 186px; color: var(--ink); }
-.rs-outils-barre .grp-temps .rs-lire { border-radius: var(--r); }
+.rs-curseur-carte .grp-temps { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.rs-curseur-carte .grp-temps .rs-temps { height: var(--ctl-h); }
+.rs-curseur-carte .grp-temps .rs-nav { height: var(--ctl-h); border-radius: var(--r); border-color: var(--line); }
+.rs-curseur-carte .grp-temps .rs-nav input { font: 600 14px var(--titre); width: 186px; color: var(--ink); }
+.rs-curseur-carte .grp-temps .rs-lire { border-radius: var(--r); }
 .rs-outils-barre .grp-recherche { flex: 1 1 180px; min-width: 150px; }
 .rs-outils-barre .grp-fin { margin-left: 0; }
-.rs-frise-carte { padding: 8px 14px 6px; }
 .rs-etat .rs-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .rs-etat .tuile { padding: 8px 8px 7px; }
 .rs-etat .tuile span { font-size: 11.5px; min-height: 2.5em; }
@@ -851,7 +853,6 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .rs-meteo-calme .ic { margin-top: 1px; }
 .rs-prochain { width: 100%; margin-top: 10px; height: auto; min-height: 36px; padding: 7px 12px; white-space: normal; text-align: left; justify-content: flex-start; color: var(--accent-ink); }
 .rs-meteo .rs-contraintes li { padding: 7px 8px; }
-.rs-frise-carte[hidden] { display: none; }
 
 /* ---------- Projet de réseau (postes et lignes virtuels de la simulation) ---------- */
 .rs-simulation { flex-wrap: wrap; }
@@ -876,3 +877,24 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .rs-projet-champ { margin: 10px 0; }
 .rs-projet-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .rs-danger { color: #B42318 !important; border-color: #F2B8B5 !important; }
+
+/* Curseur temporel compact, en bas de la carte, et repères des coupures */
+.rs-curseur-carte { padding: 8px 12px 4px; }
+.rs-curseur { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.rs-curseur-piste { min-width: 0; }
+.rs-reperes { position: relative; height: 8px; margin: 0 8px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.rs-repere { position: absolute; top: 0; bottom: 0; min-width: 3px; padding: 0; border: 0; border-radius: 2px; background: var(--coupure); opacity: .55; cursor: pointer; }
+.rs-repere.grave { background: var(--isole); opacity: .9; z-index: 1; }
+.rs-repere:hover, .rs-repere:focus-visible { opacity: 1; outline: 2px solid var(--accent-ink); outline-offset: 1px; z-index: 2; }
+.rs-curseur input[type="range"] { display: block; width: 100%; height: 16px; margin: 1px 0 0; accent-color: var(--accent-ink); cursor: pointer; }
+.rs-curseur-mois { position: relative; height: 13px; margin: 0 8px; overflow: hidden; font-size: 10.5px; color: var(--ink-3); }
+.rs-curseur-mois span { position: absolute; white-space: nowrap; }
+.rs-curseur-zoom { display: inline-grid; grid-template-columns: auto auto; gap: 1px; padding: 2px; border-radius: 7px; background: var(--surface-3); }
+.rs-curseur-zoom button { border: 0; background: none; padding: 1px 8px; border-radius: 5px; font: 600 10.5px var(--titre); color: var(--ink-3); cursor: pointer; text-align: left; }
+.rs-curseur-zoom button[aria-pressed="true"] { background: var(--surface); color: var(--accent-ink); }
+.rs-curseur-info { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; white-space: nowrap; }
+.rs-curseur-info output { font: 600 12.5px var(--titre); color: var(--ink); }
+.rs-curseur-legende { display: flex; gap: 10px; font-size: 10.5px; color: var(--ink-3); }
+.rs-curseur-legende i { display: inline-block; width: 10px; height: 7px; border-radius: 2px; vertical-align: middle; margin-right: 3px; }
+.rs-curseur-legende i.c { background: var(--coupure); opacity: .55; }
+.rs-curseur-legende i.g { background: var(--isole); }

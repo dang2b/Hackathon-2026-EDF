@@ -119,6 +119,118 @@ window.HTB = window.HTB || {};
     };
   };
 
+  /**
+   * Curseur temporel : un glisser parcourt, heure par heure (souris ou clavier), la fenêtre visible de la
+   * période affichée (historique 2025 ou prévisionnel 2027). La molette zoome sur la fenêtre, autour du
+   * pointeur (année → mois → semaine → jour) ; Maj + molette, ou un défilement horizontal, la déplace.
+   * Au-dessus, un repère par épisode de coupure (largeur = durée), rouge quand des postes sont isolés à
+   * ce moment ; un clic y amène. `onPick(t)` reçoit l'instant choisi ; `set(t)` suit les autres commandes.
+   */
+  HTB.timeSlider = function (el, { onPick, lineLabel = (x) => x, stationName = (x) => x }) {
+    const periods = HTB.api.periods();
+    const H = 3600000, DAY = 24, MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+    const JOURS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+    const NIVEAUX = [["Année", Infinity], ["Mois", 31 * DAY], ["Semaine", 7 * DAY], ["Jour", DAY]];
+    const cache = {};
+    let period = null, cur = null, start = 0, span = 1, vStart = 0, vSpan = 1, events = [];
+    el.classList.add("rs-curseur");
+    const cfg = HTB.CONFIG || HTB.DEMO_CONFIG; // couleurs de config.yaml : ligne consignée, poste isolé
+    el.style.setProperty("--coupure", cfg.line_states.out_of_service.color);
+    el.style.setProperty("--isole", cfg.n1.isolated_station.color);
+    el.innerHTML = `<div class="rs-curseur-zoom" role="group" aria-label="Échelle du curseur">${NIVEAUX.map(([n], i) => `<button type="button" data-z="${i}">${n}</button>`).join("")}</div>
+      <div class="rs-curseur-piste" title="Molette : zoom · Maj + molette : défiler · clic sur un repère : aller à la coupure">
+        <div class="rs-reperes" role="list" aria-label="Coupures de la période"></div>
+        <input type="range" min="0" step="1" aria-label="Curseur de date et heure (molette : zoom)">
+        <div class="rs-curseur-mois" aria-hidden="true"></div>
+      </div>
+      <div class="rs-curseur-info"><output></output><span class="rs-curseur-legende"><span><i class="c"></i>coupure</span><span><i class="g"></i>postes isolés</span></span></div>`;
+    const range = el.querySelector("input"), reperes = el.querySelector(".rs-reperes"), out = el.querySelector("output");
+    const hourOf = (t) => Math.round((time.toMs(t) - start) / H);
+    const at = (h) => time.fromMs(start + h * H);
+    const pct = (h) => ((h - vStart) / vSpan) * 100;
+    const show = (t) => { out.textContent = time.label(t); range.setAttribute("aria-valuetext", time.label(t)); };
+
+    /** Fenêtre visible : au moins un jour, au plus la période, toujours dans la période. */
+    function view(s, w) {
+      vSpan = Math.max(DAY, Math.min(span, Math.round(w)));
+      vStart = Math.max(0, Math.min(span - vSpan, Math.round(s)));
+      draw();
+    }
+    /** Graduations : le pas le plus fin qui laisse au plus ~14 étiquettes. */
+    function graduations() {
+      const pas = [1, 3, 6, 12, DAY, 2 * DAY, 7 * DAY].find((p) => vSpan / p <= 14);
+      const marks = [];
+      if (!pas) { // pas mensuel
+        for (let m = 0; m < 12; m++) {
+          const h = hourOf(`${at(0).slice(0, 4)}-${String(m + 1).padStart(2, "0")}-01T00:00:00`);
+          if (h >= vStart && h <= vStart + vSpan) marks.push([h, MOIS[m]]);
+        }
+        return marks;
+      }
+      const first = Math.ceil((vStart + (time.toMs(at(0)) / H) % pas) / pas) * pas - (time.toMs(at(0)) / H) % pas;
+      for (let h = first; h <= vStart + vSpan; h += pas) {
+        const d = new Date(start + h * H);
+        const jour = `${pas >= 7 * DAY ? "" : JOURS[d.getUTCDay()] + " "}${d.getUTCDate()} ${MOIS[d.getUTCMonth()]}`;
+        marks.push([h, pas >= DAY || d.getUTCHours() === 0 ? jour : `${String(d.getUTCHours()).padStart(2, "0")}h`]);
+      }
+      return marks;
+    }
+    function draw() {
+      range.max = String(vSpan);
+      if (cur) range.value = String(Math.max(0, Math.min(vSpan, hourOf(cur) - vStart)));
+      el.querySelector(".rs-curseur-mois").innerHTML = graduations().map(([h, l]) => `<span style="left:${pct(h)}%">${esc(l)}</span>`).join("");
+      const niveau = NIVEAUX.reduce((best, [, w], i) => (Math.abs(Math.log(Math.min(w, span) / vSpan)) < Math.abs(Math.log(Math.min(NIVEAUX[best][1], span) / vSpan)) ? i : best), 0);
+      el.querySelectorAll("[data-z]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.z === niveau)));
+      const [, b] = periods[period];
+      reperes.innerHTML = events.map((e) => {
+        const end = e.end || b, h0 = hourOf(e.start), h1 = hourOf(end) + 1;
+        if (h1 < vStart || h0 > vStart + vSpan) return "";
+        const left = Math.max(0, pct(h0)), width = Math.max(0.25, Math.min(100, pct(h1)) - left);
+        const iso = e.isolated_stations || [];
+        const titre = `${lineLabel(e.line_id)} : coupée du ${time.label(e.start)} au ${time.label(end)}${iso.length ? ` · postes isolés : ${iso.map(stationName).join(", ")}` : ""}`;
+        return `<button type="button" role="listitem" class="rs-repere${iso.length ? " grave" : ""}" style="left:${left}%;width:${width}%" data-t="${esc(e.start)}" title="${esc(titre)}" aria-label="${esc(titre)}"></button>`;
+      }).join("");
+    }
+    async function load(p) {
+      period = p; events = [];
+      const [a, b] = periods[p];
+      start = time.toMs(a); span = Math.round((time.toMs(b) - start) / H);
+      view(0, span);
+      const list = await (cache[p] ||= HTB.api.events(p).catch(() => []));
+      if (period === p) { events = list; draw(); }
+    }
+    reperes.addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (b) onPick(b.dataset.t); });
+    range.addEventListener("input", () => show(at(vStart + +range.value)));
+    range.addEventListener("change", () => onPick(at(vStart + +range.value)));
+    el.querySelector(".rs-curseur-zoom").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-z]"); if (!b) return;
+      const w = NIVEAUX[+b.dataset.z][1], c = cur ? hourOf(cur) : vStart + vSpan / 2;
+      view(c - Math.min(w, span) / 2, w);
+    });
+    // Molette : zoom autour du pointeur ; Maj + molette ou défilement horizontal : déplacement.
+    el.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const R = range.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - R.left) / R.width));
+      const pan = e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY);
+      if (pan) return view(vStart + Math.sign(e.deltaX || e.deltaY) * vSpan * 0.15, vSpan);
+      const w = vSpan * (e.deltaY < 0 ? 1 / 1.5 : 1.5);
+      const w2 = Math.max(DAY, Math.min(span, w));
+      view(vStart + f * vSpan - f * w2, w2);
+    }, { passive: false });
+    return {
+      set(t) {
+        cur = t;
+        const p = t < "2026" ? "historical" : "forecast";
+        if (p !== period) load(p);
+        const h = hourOf(t);
+        if (h < vStart || h > vStart + vSpan) view(h - vSpan / 2, vSpan); // garde l'instant visible
+        else draw();
+        show(t);
+      },
+      get: () => cur,
+    };
+  };
+
   /** Légende des états des lignes (couleurs et traits de la configuration). */
   HTB.legendHtml = function (config, extra = []) {
     const line = (c, label, dash) => `<span><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke="${c}" stroke-width="3" ${dash ? `stroke-dasharray="${dash}"` : ""}/></svg>${esc(label)}</span>`;

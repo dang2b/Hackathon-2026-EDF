@@ -32,7 +32,10 @@
   document.documentElement.style.setProperty("--alerte-n1", config.n1.isolated_station.color);
   // Chaque poste est nommé d'après sa commune (les identifiants PosteNN restent visibles dans le détail).
   HTB.NetworkMap.nameByCommune(network, HTB.COMMUNES);
-  document.getElementById("mode-label").textContent = api.mode === "api" ? "Mode API" : "Mode démo · données fictives";
+  // Seul le mode démo est signalé (données fictives) ; en mode API, aucune pastille.
+  const pastille = document.getElementById("mode-label");
+  if (api.mode === "api") pastille.closest(".pastille-mode").hidden = true;
+  else pastille.textContent = "Mode démo · données fictives";
   const ctx = { config, network, t: "2025-03-11T10:00:00" };
 
   let cleanup = null;

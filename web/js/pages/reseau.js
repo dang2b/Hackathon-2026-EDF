@@ -1,6 +1,6 @@
 // Page « Réseau à l'instant » : la carte à la date et l'heure choisies, les contraintes (postes isolés,
 // lignes critiques N-1), le détail d'un ouvrage, la simulation (consignation virtuelle), la météo du
-// réseau, les exports et la frise de risque.
+// réseau et les exports.
 window.HTB = window.HTB || {};
 window.HTB.pages = window.HTB.pages || {};
 (function (HTB) {
@@ -29,7 +29,6 @@ window.HTB.pages = window.HTB.pages || {};
       <div class="rs-page rs-scene" id="scene">
         <section class="rs-carte rs-carte-fond" aria-label="Carte du réseau">
           <div class="rs-zone" id="carte"></div>
-          <div class="rs-simulation" id="bandeau" hidden></div>
           <div class="rs-couches-menu">
             <button type="button" class="rs-bouton" id="couches" aria-expanded="false">${ic("layers", 16)}<span>Couches</span><em class="compte" id="nb-couches"></em></button>
             <div class="rs-menu rs-menu-couches" id="menu-couches" hidden></div>
@@ -38,7 +37,6 @@ window.HTB.pages = window.HTB.pages || {};
         </section>
         <div class="rs-surcouche">
           <div class="rs-outils-barre card" id="outils">
-            <div class="grp grp-temps"><span class="etq">Date et heure de l'état affiché</span><div id="temps"></div></div>
             <div class="grp grp-recherche"><span class="etq">Recherche</span>
               <div class="rs-recherche-carte" id="recherche">
                 ${ic("search", 16)}
@@ -48,7 +46,7 @@ window.HTB.pages = window.HTB.pages || {};
             </div>
             <div class="grp"><span class="etq">Analyse</span>
               <div class="rs-ligne-boutons">
-                <button type="button" class="rs-interrupteur etsi" id="simulation" aria-pressed="false" title="Ouvrir virtuellement des lignes en cliquant dessus, pour voir leurs impacts"><i></i> Simulation</button>
+                <button type="button" class="rs-interrupteur etsi" id="simulation" aria-pressed="false" title="Ouvrir virtuellement des lignes en cliquant dessus, pour voir leurs impacts"><i></i> Éditer</button>
                 <button type="button" class="rs-bouton" id="ouvrir-meteo" aria-pressed="false" title="Météo du réseau : capacité dynamique et risques">${ic("cloud", 16)}<span>Météo</span></button>
               </div></div>
             <div class="grp grp-fin"><span class="etq">Comparer, exporter</span>
@@ -81,6 +79,7 @@ window.HTB.pages = window.HTB.pages || {};
               <div id="contraintes"></div>
             </section>
           </aside>
+          <div class="rs-simulation" id="bandeau" hidden></div>
           <aside class="rs-panneau" id="droite" hidden>
             <div class="rs-onglets" role="tablist">
               <button role="tab" data-tab="selection">Sélection</button>
@@ -89,7 +88,10 @@ window.HTB.pages = window.HTB.pages || {};
             </div>
             <div class="rs-onglet" id="onglet"></div>
           </aside>
-          <section class="card rs-frise-carte" id="bas" hidden><div class="rs-frise" id="frise"></div></section>
+          <section class="card rs-curseur-carte" id="curseur-carte" aria-label="Date, heure et curseur temporel">
+            <div class="grp grp-temps"><span class="etq">Date et heure de l'état affiché</span><div id="temps"></div></div>
+            <div id="curseur"></div>
+          </section>
         </div>
       </div>`;
     const $ = (s) => root.querySelector(s);
@@ -103,7 +105,7 @@ window.HTB.pages = window.HTB.pages || {};
       if (!scene.isConnected) return;
       const R = scene.getBoundingClientRect(), box = (id) => { const e = $(id); return e && !e.hidden && e.offsetParent ? e.getBoundingClientRect() : null; };
       const seule = scene.classList.contains("carte-seule"), etroit = R.width < 900;
-      const o = box("#outils"), g = box("#gauche"), d = box("#droite"), b = box("#bas");
+      const o = box("#outils"), g = box("#gauche"), d = box("#droite"), b = box("#curseur-carte");
       const pad = {
         top: !seule && o ? o.bottom - R.top + 8 : 12,
         left: !seule && !etroit && g && !$("#gauche").classList.contains("replie") ? g.right - R.left + 8 : 12,
@@ -111,6 +113,7 @@ window.HTB.pages = window.HTB.pages || {};
         bottom: !seule && b ? R.bottom - b.top + 8 : 12,
       };
       for (const [k, v] of Object.entries(pad)) scene.style.setProperty(`--m-${k}`, `${Math.round(v)}px`);
+      scene.style.setProperty("--scene-h", `${Math.round(R.height)}px`);
       map.setPadding(pad);
     }
     function carteSeule(force) {
@@ -120,7 +123,7 @@ window.HTB.pages = window.HTB.pages || {};
       placer();
     }
     const ro = new ResizeObserver(placer);
-    ["#outils", "#gauche", "#droite", "#bas", "#scene"].forEach((id) => ro.observe($(id)));
+    ["#outils", "#gauche", "#droite", "#curseur-carte", "#scene"].forEach((id) => ro.observe($(id)));
     $("#replier").onclick = () => {
       const r = $("#gauche").classList.toggle("replie");
       $("#replier").setAttribute("aria-expanded", String(!r));
@@ -132,6 +135,11 @@ window.HTB.pages = window.HTB.pages || {};
     const ouvrirMeteo = () => { if (!S.meteoVue) { S.meteoVue = true; S.meteoOn = true; } S.tab = "meteo"; };
     $("#ouvrir-meteo").onclick = () => { if (S.tab === "meteo") S.tab = "selection"; else ouvrirMeteo(); draw(); };
     const bar = HTB.timeBar($("#temps"), { t: ctx.t, keys: true, onChange: (t) => { ctx.t = t; refresh(); } });
+    // Curseur de l'année, avec un repère par coupure (rouge si des postes sont isolés à ce moment).
+    const curseur = HTB.timeSlider($("#curseur"), {
+      onPick: (t) => { ctx.t = t; bar.set(t); refresh(); },
+      lineLabel: (id) => etiquetteLigne(id), stationName: (id) => nom(id),
+    });
     const onZoomKey = (e) => {
       if (e.target.closest?.("input,select,textarea") || !root.isConnected) return;
       if (e.key === "+" || e.key === "=") map.zoom(1.4);
@@ -174,7 +182,6 @@ window.HTB.pages = window.HTB.pages || {};
       t.checked ? S.layers.add(t.value) : S.layers.delete(t.value);
       menuCouches();
       draw();
-      if (t.value === "risk_timeline") frise();
     };
 
     // Recherche d'une commune, d'un EPCI ou d'un poste : liste au fil de la frappe, ↑ ↓ Entrée, Échap.
@@ -320,6 +327,7 @@ window.HTB.pages = window.HTB.pages || {};
     async function refresh() {
       const seq = ++refreshSeq;
       const t = ctx.t;
+      curseur.set(t);
       // Projet refusé par l'API (poste hors de la zone du réseau, nom invalide…) : l'analyse est refaite
       // sans le projet et la raison s'affiche dans le bandeau, pour pouvoir corriger ou supprimer l'élément.
       const p = projetActif(), avecProjet = p.stations.length || p.lines.length;
@@ -333,7 +341,6 @@ window.HTB.pages = window.HTB.pages || {};
       if (seq !== refreshSeq || t !== ctx.t) return;
       Object.assign(S, { state, n1, transits, erreurProjet, meteo: api.meteo(t) });
       draw();
-      frise();
     }
 
     function draw() {
@@ -361,6 +368,7 @@ window.HTB.pages = window.HTB.pages || {};
       const ouvert = !!S.selection || S.tab === "meteo";
       if ($("#droite").hidden === ouvert) {
         $("#droite").hidden = !ouvert;
+        scene.classList.toggle("panneau-ouvert", ouvert);
         placer();
       }
       $("#ouvrir-meteo").setAttribute("aria-pressed", String(S.tab === "meteo"));
@@ -498,7 +506,7 @@ window.HTB.pages = window.HTB.pages || {};
         : "cliquez sur une ligne pour l'ouvrir";
       const effet = rf ? `<span class="rs-effet" title="Lignes critiques sans puis avec le projet">Projet : <b>${rf.risks_before} → ${rf.risks_after}</b> ${pl(rf.risks_after, "ligne")} ${pl(rf.risks_after, "critique")}</span>` : "";
       const refus = S.erreurProjet ? `<span class="rs-projet-refuse" role="alert">Projet ignoré par l'analyse : ${esc(S.erreurProjet)}. Déplacez ou supprimez l'élément en cause.</span>` : "";
-      b.innerHTML = `<b>Simulation</b>${etat}${effet}${refus}
+      b.innerHTML = `<b>Édition</b>${etat}${effet}${refus}
         <span class="rs-outils">
           <button class="${S.mode === "poste" ? "primaire" : "ghost"}" id="outil-poste" title="Ajouter un poste virtuel">+ Poste</button>
           <button class="${S.mode === "ligne" ? "primaire" : "ghost"}" id="outil-ligne" title="Ajouter une ligne virtuelle entre deux postes">+ Ligne</button>
@@ -554,7 +562,7 @@ window.HTB.pages = window.HTB.pages || {};
       const badge = item.physical ? `<span class="rs-badge" style="background:${config.line_states.planned_line.color}">Physique</span>` : `<span class="rs-badge" style="background:#fff;color:${config.line_states.virtual_addition.color};border:2px dashed ${config.line_states.virtual_addition.color}">Virtuel</span>`;
       el.innerHTML = `<div class="rs-detail"><span class="rs-kicker">${isSt ? `Poste du projet · ${esc(item.id)}` : "Ligne du projet"}</span>
         <h3>${esc(isSt ? item.name : projetLabel(item))}</h3>${badge}
-        ${!item.physical && !S.simulation ? `<p class="note">Élément virtuel : il ne compte qu'en mode Simulation.</p>` : ""}
+        ${!item.physical && !S.simulation ? `<p class="note">Élément virtuel : il ne compte qu'en mode Éditer.</p>` : ""}
         ${isSt ? `<label class="rs-projet-champ">Nom<input id="p-nom" maxlength="60" value="${esc(item.name)}"></label>
           <dl><dt>Latitude</dt><dd>${item.lat.toLocaleString("fr-FR")}</dd><dt>Longitude</dt><dd>${item.lon.toLocaleString("fr-FR")}</dd><dt>Lignes raccordées</dt><dd>${raccords}</dd></dl>
           ${iso ? `<p class="rs-alerte-texte">Poste isolé : raccordez-le avec « + Ligne ».</p>` : ""}
@@ -668,34 +676,6 @@ window.HTB.pages = window.HTB.pages || {};
       el.querySelector("#sur-carte").onchange = (e) => { S.meteoOn = e.target.checked; draw(); };
       el.querySelector("#prochain")?.addEventListener("click", () => { ctx.t = `${suivant.day}T12:00:00`; bar.set(ctx.t); refresh(); });
       el.querySelectorAll("li[data-line]").forEach((li) => { li.onclick = () => { map.focusLine(li.dataset.line); choisir({ type: "line", id: li.dataset.line }, true); }; li.onkeydown = (e) => { if (e.key === "Enter") li.click(); }; });
-    }
-
-    // Frise de risque : une barre par jour (lignes ouvertes), rouge si un poste est isolé ; conflits en violet.
-    let friseCache = {};
-    function frise() {
-      // Couche « Frise de risque » (config/config.yaml, display.layers) : masquée, rien à calculer.
-      const bas = $("#bas"), on = S.layers.has("risk_timeline");
-      if (bas.hidden === on) { bas.hidden = !on; placer(); }
-      if (!on) return;
-      const period = ctx.t < "2026" ? "historical" : "forecast";
-      const pts = (friseCache[period] ||= api.frise(period));
-      const conflits = period === "forecast" ? api.conflicts() : [];
-      const [a, b] = api.periods()[period], ms0 = time.toMs(a), ms1 = time.toMs(b), Wd = 1000, H = 54;
-      const x = (t) => ((time.toMs(t) - ms0) / (ms1 - ms0)) * Wd;
-      const max = Math.max(4, ...pts.map((p) => p.open)), bw = Wd / pts.length;
-      $("#frise").innerHTML = `<div class="rs-frise-tete"><b>Frise de risque</b><span>lignes ouvertes par jour · <i class="k-r"></i> jour avec poste isolé${conflits.length ? ` · <i class="k-c"></i> conflit de travaux` : ""}</span><span class="rs-frise-info" id="frise-info"></span></div>
-        <svg viewBox="0 0 ${Wd} ${H}" preserveAspectRatio="none">
-          <rect x="0" y="0" width="${Wd}" height="${H}" fill="${period === "historical" ? "#F3F5FA" : "#FFF6F1"}"/>
-          ${conflits.map((c) => `<rect x="${x(c.start)}" y="0" width="${Math.max(2, x(c.end) - x(c.start))}" height="${H}" fill="#7A4FC8" opacity=".16"/>`).join("")}
-          ${pts.map((p, i) => { const h = (p.open / max) * (H - 14); return `<rect x="${i * bw}" y="${H - 4 - h}" width="${Math.max(1, bw - 0.6)}" height="${h}" fill="${p.isolated ? "#D92D20" : "#9DB6E4"}"/>`; }).join("")}
-          <line x1="${x(ctx.t)}" x2="${x(ctx.t)}" y1="0" y2="${H}" stroke="#FE5815" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
-        </svg>
-        <div class="rs-frise-axe"><span>${esc(time.short(a))}</span><span class="bascule" style="left:50%">${period === "historical" ? "historique 2025" : "prévisionnel 2027"}</span><span>${esc(time.short(b))}</span></div>`;
-      const svg = $("#frise svg");
-      const at = (e) => { const r = svg.getBoundingClientRect(); return Math.min(pts.length - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * pts.length))); };
-      svg.onclick = (e) => { const p = pts[at(e)]; ctx.t = p.t; bar.set(p.t); refresh(); };
-      svg.onmousemove = (e) => { const p = pts[at(e)]; $("#frise-info").textContent = `${time.short(p.t).replace(/ \d+h$/, "")} — ${p.open} ouverte(s)${p.isolated ? `, ${p.isolated} poste(s) isolé(s)` : ""}`; };
-      svg.onmouseleave = () => { $("#frise-info").textContent = ""; };
     }
 
     refresh();

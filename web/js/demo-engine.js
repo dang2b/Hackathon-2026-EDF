@@ -126,19 +126,6 @@ window.HTB = window.HTB || {};
     return serie ? serie[d.getUTCMonth() * 24 + d.getUTCHours()] : null;
   }
 
-  // ── Frise de risque : une valeur par jour (à midi), lignes ouvertes et postes isolés ─────────────
-  function frise(period) {
-    const [a, b] = D.periods[period];
-    const out = [];
-    for (let ms = toMs(a.slice(0, 10) + "T12:00:00"); ms <= toMs(b); ms += 86400000) {
-      const t = HTB.time.fromMs(ms);
-      const st = state(t);
-      const open = st.lines.filter((l) => l.state !== "energized").length;
-      out.push({ t, open, isolated: n1(t, []).isolated_stations.length });
-    }
-    return out;
-  }
-
   // ── Conflits du programme : deux travaux qui se recouvrent et qui, ensemble, isolent un poste
   //    qu'aucun n'isole seul (analyse topologique, comme src/core/n1.py) ─────────────────────────
   function conflicts() {
@@ -158,6 +145,17 @@ window.HTB = window.HTB || {};
       if (isolated.length) out.push({ start, end, works: [a.id, b.id], lines: [a.line_id, b.line_id], isolated_stations: isolated.sort() });
     }
     return out;
+  }
+
+  /** Épisodes de coupure d'une période, avec les postes isolés à leur début : même règle que src/core/events.py. */
+  function events(period) {
+    const hist = period === "historical";
+    return (hist ? D.history : D.works)
+      .filter((r) => r.state === "out_of_service")
+      // Historique : « end » est la première heure rétablie ; programme : la dernière heure consignée.
+      .map((r) => ({ line_id: r.line_id, start: r.start, end: r.end === null ? null : hist ? HTB.time.addHours(r.end, -1) : r.end }))
+      .sort((a, b) => a.start.localeCompare(b.start) || a.line_id.localeCompare(b.line_id))
+      .map((e) => ({ ...e, hours: e.end ? (toMs(e.end) - toMs(e.start)) / 3600000 + 1 : null, isolated_stations: n1(e.start, []).isolated_stations }));
   }
 
   /** Remplace le programme prévisionnel par un fichier d'export (CSV evenements_prev ou JSON). */
@@ -228,7 +226,7 @@ window.HTB = window.HTB || {};
   }
 
   HTB.demoEngine = {
-    state, diff, constraints, n1, transit, frise, conflicts, importWorks, meteo,
+    state, diff, constraints, n1, transit, conflicts, events, importWorks, meteo,
     works: () => D.works.filter((w) => w.state === "out_of_service"),
     periods: () => D.periods,
     network: () => D.network, config: () => HTB.DEMO_CONFIG, antenna: (id) => D.antenna_stations[id] || null,

@@ -274,3 +274,11 @@ def test_cors_allows_local_origins_and_rejects_others():
     assert local.headers.get("access-control-allow-origin") == "http://127.0.0.1:5500"
     other = client.get("/config", headers={"Origin": "http://exemple.invalid"})
     assert "access-control-allow-origin" not in other.headers
+
+
+def test_events_lists_outage_episodes_with_isolated_stations():
+    events = client.get("/events", params={"period": "forecast"}).json()["events"]
+    assert len(events) == 66                      # un épisode par chantier du programme 2027
+    assert all(e["start"].startswith("2027") and e["end"] >= e["start"] for e in events)
+    assert any(e["isolated_stations"] for e in events)
+    assert client.get("/events", params={"period": "2026"}).status_code == 422
