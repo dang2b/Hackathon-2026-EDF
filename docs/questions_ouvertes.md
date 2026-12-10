@@ -16,7 +16,7 @@ Questions à poser aux organisateurs ou à trancher dans l'équipe. Mettre à jo
 |---|---|---|---|---|
 | 1 | Le document Word doit-il suivre un modèle imposé (logo, rubriques, mise en page) ? | Sinon on choisit notre propre structure pour `src/exports/word.py`. | Logique (J2 matin) | |
 | 2 | Unités des transits et des consommations : MW ? | Les unités doivent être affichées (exigence UX). | Interface, Logique | |
-| 3 | Comment définir un poste « alimenté » pour le N-1 : relié au plus grand ensemble du réseau, ou à des postes sources précis ? | Change la liste des postes en alerte. Sans postes sources, on prend le plus grand ensemble connexe. | Logique | |
+| 3 | Comment définir un poste « alimenté » pour le N-1 : relié au plus grand ensemble du réseau, ou à des postes sources précis ? | Change la liste des postes en alerte. Sans postes sources, on prend le plus grand ensemble connexe. | Logique | Choix provisoire de l'équipe : plus grand ensemble connexe (`src/core/n1.py`). À confirmer avec EDF. |
 | 4 | Peut-on utiliser l'open data Corsica ? Quelle licence ? | Source et licence à citer dans le README, sinon à noter dans `docs/limites.md`. | Interface, Pitch | |
 | 5 | Les horodatages sont-ils en heure locale, en UTC, ou en heure d'hiver fixe ? | Le jeu contient `2025-03-30 02:00`, heure qui n'existe pas à Paris. Le schéma de la base indique « heure locale ». | Logique | |
 | 6 | Que représente un « état spécial » (dégradé, annotation) dans les données ? | La disponibilité ne vaut que 0 ou 1. | Logique, Interface | |

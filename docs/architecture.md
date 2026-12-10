@@ -51,9 +51,10 @@ Tout tourne sur la machine locale : aucun appel réseau au lancement ni pendant 
 | `GET /diff?t1=&t2=` | Lignes dont l'état change entre t1 et t2. |
 | `GET /constraints/{line_id}` | Contraintes de la ligne, et charges des postes concernés. |
 | `GET /config` | Paramètres d'affichage de `config/config.yaml` (section `display`) : couleurs, libellés et traits des états, couches, unités. Relus à chaque appel. |
-| Route N-1 (à définir) | Pour un instant t et une liste de lignes consignées virtuellement : postes déjà isolés, et postes qui le seraient après la perte de chaque ligne restante. |
+| `GET /n1?t=&line_ids=` | Analyse N-1 à l'instant t, avec en option des lignes consignées virtuellement (séparées par des virgules) : postes déjà isolés, et pour chaque ligne restante les postes que sa perte isolerait, de la plus critique à la moins critique. |
+| `GET /export/word?t=` | Document Word de la journée (`rapport-htb.docx`). |
 
-Le contrat JSON détaillé est fixé entre les rôles Logique et Interface. Voir `src/api/` une fois écrit. L'API écoute sur `127.0.0.1` et n'utilise que des requêtes SQL paramétrées (voir [`securite.md`](securite.md)).
+Le contrat JSON détaillé est fixé entre les rôles Logique et Interface. Voir `src/api/app.py` ; la documentation interactive est sur `/docs` quand l'API tourne. L'API écoute sur `127.0.0.1` et n'utilise que des requêtes SQL paramétrées (voir [`securite.md`](securite.md)).
 
 ## Modèle de données
 
@@ -65,7 +66,7 @@ Défini dans [`src/db/schema.sql`](../src/db/schema.sql). Les horodatages sont s
 
 ## Qualité
 
-- Tests : `tests/core/` (cas limites du calcul), `tests/api/` (réponses JSON), `tests/exports/` (SVG et Word), `tests/scripts/` (import, jeu de démo, vérification d'installation), `tests/test_demo_scenario.py` (le jeu de démo contient bien ce que montre la démo).
+- Tests : `tests/core/` (cas limites du calcul), `tests/api/` (réponses JSON), `tests/exports/` (SVG et Word), `tests/scripts/` (import, jeu de démo, vérification d'installation), `tests/test_demo_scenario.py` (test de bout en bout : joue chaque étape de la démo à travers l'API).
 - `scripts/check_install.py` vérifie l'installation sur chaque machine (OS, Python, dépendances, données réelles et documents EDF hors de Git, tests).
 
 Les briques, leurs versions et les formats d'entrée et de sortie sont détaillés dans [`ecosysteme.md`](ecosysteme.md).

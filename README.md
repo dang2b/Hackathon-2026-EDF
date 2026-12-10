@@ -105,6 +105,18 @@ Ne jamais committer le classeur ni une base remplie avec les données réelles.
 
 Horodatages au format texte `YYYY-MM-DD HH:MM:SS`. Le découpage des noms de lignes (`PosteA-PosteB_X`) est dans `src/naming.py`.
 
+## Lancer l'application
+
+Après avoir préparé la base (voir plus haut), avec l'environnement virtuel activé :
+
+```bash
+python -m uvicorn src.api.app:app
+```
+
+L'API écoute sur `http://127.0.0.1:8000`, uniquement sur la machine locale. La liste des routes et un formulaire pour les essayer sont sur `http://127.0.0.1:8000/docs`.
+
+**Important :** sans `data/htb.db`, l'API ne signale pas d'erreur. Elle répond avec un petit réseau factice de 3 postes (`src/api/demo_data.py`). Si l'on voit « Poste Alpha » au lieu de `PosteNN`, lancer `create_db.py` puis `import_data.py`.
+
 ## Paramétrage
 
 Tout le paramétrage est dans `config/config.yaml`, modifiable sans toucher au code. Recharger la page (ou relancer l'API) suffit pour voir le changement.

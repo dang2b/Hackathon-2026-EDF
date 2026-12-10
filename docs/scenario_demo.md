@@ -31,7 +31,7 @@ Toujours le 8 mars 2027, 10h00.
 - **Consignation virtuelle** : consigner `Poste21-Poste44` d'un clic, et voir ces 6 postes passer en alerte.
 - Message : « avant de valider une fenêtre de travaux, on sait quels postes on met en danger ».
 
-Ces résultats supposent qu'un poste est « alimenté » s'il reste relié au plus grand ensemble connexe du réseau. À recaler sur la définition retenue dans `src/core` dès qu'elle existe.
+Ces résultats supposent qu'un poste est « alimenté » s'il reste relié au plus grand ensemble connexe du réseau, comme le calcule `src/core/n1.py` (route `/n1`).
 
 ## Étape 4 : comparaison de deux états (≈ 30 s)
 
@@ -54,4 +54,4 @@ Ces résultats supposent qu'un poste est « alimenté » s'il reste relié au pl
 - [ ] Les fichiers SVG et Word s'ouvrent sur la machine de présentation.
 - [ ] La vidéo de secours montre exactement ce parcours.
 
-`tests/test_demo_scenario.py` vérifie automatiquement les lignes ouvertes des étapes 1, 2 et 4. Si le jeu de démo est régénéré (`scripts/make_demo.py`) et que ce test échoue, refaire la recherche des dates.
+`tests/test_demo_scenario.py` joue automatiquement les 5 étapes à travers l'API. Si le jeu de démo est régénéré (`scripts/make_demo.py`) et que ce test échoue, refaire la recherche des dates.
