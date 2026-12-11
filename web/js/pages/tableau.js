@@ -25,12 +25,17 @@ window.HTB.pages = window.HTB.pages || {};
           <div class="tb-actions"><button type="button" class="rs-bouton" id="toute">Toute l'année</button>
             <button type="button" class="rs-bouton primaire" id="exporter" title="Exporter les données du tableau de bord sur la période choisie">${ic("download", 16)}<span></span></button></div></div>
         <div id="curseur"></div></section>
+      <section class="card tb-retenir" aria-labelledby="titre-retenir"><h3 id="titre-retenir">À retenir sur la période</h3><ul id="retenir"></ul></section>
       <div class="tb-tuiles" id="tuiles"></div>
-      <section class="card tb-carte"><h3>Heures par mois avec au moins une ligne coupée, et avec un poste isolé</h3>
-        <div class="tb-legende"><span><i style="background:${esc(couleurCoupure)}"></i>au moins une ligne coupée</span><span><i style="background:${esc(couleurIsole)}"></i>au moins un poste isolé</span></div>
+      <section class="card tb-carte tb-calendrier-carte"><div class="tb-carte-tete"><h3>Jour par jour : lignes coupées et postes isolés</h3>
+          <div class="tb-legende" id="cal-legende"></div></div>
+        <p class="tb-note">Une case par jour. Sa teinte dit combien de lignes sont coupées ce jour-là ; le point rouge signale qu'une coupure en cours ce jour-là isole un poste, même quelques heures. Cliquer un jour l'ouvre sur la carte.</p>
+        <div class="tb-calendrier" id="calendrier"></div></section>
+      <section class="card tb-carte"><div class="tb-carte-tete"><h3>Mois par mois : heures avec une ligne coupée, dont heures avec un poste isolé</h3>
+        <div class="tb-legende"><span><i class="tb-teinte-coupure"></i>au moins une ligne coupée</span><span><i style="background:${esc(couleurIsole)}"></i>dont au moins un poste isolé</span></div></div>
         <div class="tb-graphe" id="graphe"></div></section>
       <div class="tb-grille">
-        <section class="card tb-carte"><h3>Lignes les plus coupées</h3><div id="lignes"></div></section>
+        <section class="card tb-carte"><h3>Lignes les plus coupées</h3><p class="tb-note">Cliquer une ligne ouvre la carte au début de sa plus longue coupure.</p><div id="lignes"></div></section>
         <section class="card tb-carte"><h3>Postes les plus souvent isolés</h3><div id="postes"></div></section>
         <section class="card tb-carte"><h3>Lignes critiques le plus longtemps</h3><p class="tb-note">Heures pendant lesquelles la perte de la ligne isolerait un poste. Les lignes d'un poste en antenne sont critiques en permanence.</p><div id="critiques"></div></section>
         <section class="card tb-carte"><h3>Déficits de reprise N-2</h3><p class="tb-note">Semaines où la charge du poste dépasse sa limite de reprise de la saison (hiver ou été).</p><div id="reprise"></div></section>
@@ -48,39 +53,112 @@ window.HTB.pages = window.HTB.pages || {};
     function table(rows, cols, max, couleur) {
       if (!rows.length) return `<p class="tb-vide">Aucun cas sur la période.</p>`;
       return `<table class="tb-table"><thead><tr>${cols.map((c) => `<th${c.num ? ' class="num"' : ""}>${esc(c.titre)}</th>`).join("")}</tr></thead><tbody>
-        ${rows.map((r) => `<tr${r.t ? ` data-t="${esc(r.t)}" tabindex="0" title="Voir sur la carte"` : ""}>${cols.map((c) => c.barre
+        ${rows.map((r, i) => `<tr${r.t ? ` data-t="${esc(r.t)}" tabindex="0" title="Voir sur la carte"` : ""}>${cols.map((c, j) => j === 0
+          ? `<td><span class="tb-rang">${i + 1}</span>${esc(c.format(r))}${r.t ? ic("chevron-right", 14, "tb-voir") : ""}</td>` : c.barre
           ? `<td class="tb-barre-cell"><span class="tb-barre" style="width:${Math.max(2, (r[c.cle] / max) * 100)}%;background:${esc(couleur)}"></span><b>${esc(c.format(r))}</b></td>`
           : `<td${c.num ? ' class="num"' : ""}>${esc(c.format(r))}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
     }
 
-    /** Barres groupées par mois, un seul axe (heures) ; survol : valeurs du mois. */
+    /**
+     * Barres emboîtées par mois, un seul axe (heures) : la barre large et claire compte les heures avec au
+     * moins une ligne coupée, la barre étroite et vive, dedans, celles avec un poste isolé (elles en font
+     * partie). La valeur « poste isolé » est écrite sur chaque mois ; le mois le plus exposé est marqué.
+     */
     function graphe(monthly) {
-      const W = 960, Hh = 220, pad = { l: 44, r: 8, t: 10, b: 26 };
+      const W = 960, Hh = 200, pad = { l: 44, r: 8, t: 18, b: 26 };
       const max = Math.max(24, ...monthly.map((m) => m.hours_with_outage));
       const pas = [24, 48, 100, 200, 250, 500].find((p) => max / p <= 5) || 1000;
       const top = Math.ceil(max / pas) * pas, y = (v) => pad.t + (1 - v / top) * (Hh - pad.t - pad.b);
-      const bw = (W - pad.l - pad.r) / monthly.length, bar = Math.min(26, (bw - 10) / 2);
+      const bw = (W - pad.l - pad.r) / monthly.length, large = Math.min(46, bw - 14), etroite = Math.max(8, large * 0.42);
+      const pire = monthly.reduce((a, m) => (m.hours_with_isolation > a.hours_with_isolation ? m : a), monthly[0] || { hours_with_isolation: 0 });
       const grille = [];
       for (let v = 0; v <= top; v += pas) grille.push(`<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}" class="tb-grille-ligne"/><text x="${pad.l - 6}" y="${y(v) + 4}" text-anchor="end" class="tb-axe">${nf(v)} h</text>`);
       const barres = monthly.map((m, i) => {
-        const x0 = pad.l + i * bw + bw / 2 - bar - 1, mois = MOIS[+m.month.slice(5) - 1];
-        const r = (x, v, c) => (v > 0 ? `<rect x="${x}" y="${y(v)}" width="${bar}" height="${y(0) - y(v)}" rx="3" fill="${esc(c)}"/>` : "");
-        return `<g class="tb-mois" data-i="${i}">${r(x0, m.hours_with_outage, couleurCoupure)}${r(x0 + bar + 2, m.hours_with_isolation, couleurIsole)}
+        const cx = pad.l + i * bw + bw / 2, mois = MOIS[+m.month.slice(5) - 1], iso = m.hours_with_isolation, max = pire === m && iso > 0;
+        return `<g class="tb-mois${max ? " pire" : ""}" data-i="${i}">
+          ${m.hours_with_outage > 0 ? `<rect class="tb-b-coupure" x="${cx - large / 2}" y="${y(m.hours_with_outage)}" width="${large}" height="${y(0) - y(m.hours_with_outage)}" rx="4"/>` : ""}
+          ${iso > 0 ? `<rect x="${cx - etroite / 2}" y="${y(iso)}" width="${etroite}" height="${y(0) - y(iso)}" rx="3" fill="${esc(couleurIsole)}"/>
+            <text x="${cx}" y="${y(iso) - 5}" text-anchor="middle" class="tb-valeur">${nf(iso)} h</text>` : ""}
           <rect class="tb-cible" x="${pad.l + i * bw}" y="${pad.t}" width="${bw}" height="${Hh - pad.t - pad.b}" fill="transparent"/>
-          <text x="${pad.l + i * bw + bw / 2}" y="${Hh - 8}" text-anchor="middle" class="tb-axe">${mois}</text></g>`;
+          <text x="${cx}" y="${Hh - 8}" text-anchor="middle" class="tb-axe${max ? " fort" : ""}">${mois}</text></g>`;
       }).join("");
-      $("#graphe").innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Heures par mois avec une ligne coupée et avec un poste isolé">${grille.join("")}${barres}</svg><div class="tb-bulle" hidden></div>`;
+      $("#graphe").innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Heures par mois avec une ligne coupée, dont heures avec un poste isolé">${grille.join("")}${barres}</svg><div class="tb-bulle" hidden></div>`;
       const bulle = $("#graphe .tb-bulle");
       $("#graphe svg").querySelectorAll(".tb-mois").forEach((g) => {
-        g.onmouseenter = (e) => {
+        g.onmouseenter = () => {
           const m = monthly[+g.dataset.i], [an, mo] = m.month.split("-");
-          bulle.innerHTML = `<b>${MOIS[+mo - 1]} ${an}</b><span>${nf(m.hours_with_outage)} h avec au moins une ligne coupée</span><span>${nf(m.hours_with_isolation)} h avec un poste isolé</span><span>${nf(m.episodes)} coupure(s) commencée(s), ${nf(m.line_hours_out)} heures-lignes</span>`;
+          bulle.innerHTML = `<b>${MOIS[+mo - 1]} ${an}</b><span>${nf(m.hours_with_outage)} h avec au moins une ligne coupée</span><span>dont ${nf(m.hours_with_isolation)} h avec un poste isolé</span><span>${nf(m.episodes)} coupure(s) commencée(s), ${nf(m.line_hours_out)} heures-lignes</span>`;
           bulle.hidden = false;
           const R = $("#graphe").getBoundingClientRect(), r = g.querySelector(".tb-cible").getBoundingClientRect();
           bulle.style.left = `${Math.min(R.width - 240, Math.max(0, r.left - R.left + r.width / 2 - 120))}px`;
         };
         g.onmouseleave = () => { bulle.hidden = true; };
       });
+    }
+
+    /**
+     * Calendrier de la période : une case par jour, une colonne par semaine (lundi en haut). Mise en forme des
+     * épisodes de coupure fournis par l'API (/events) : nombre de lignes coupées ce jour-là (teinte), et point
+     * rouge si l'un des épisodes en cours isole un poste. Les jours hors de la période étudiée sont estompés.
+     */
+    const JOUR = 86400000, evCache = {};
+    const evenements = (p) => (evCache[p] ||= api.events(p).catch(() => []));
+    async function calendrier(d, s) {
+      const ev = await evenements(period);
+      if (s !== seq || !root.isConnected) return;
+      const [pa, pb] = api.periods()[period];
+      const j0 = Date.UTC(+pa.slice(0, 4), +pa.slice(5, 7) - 1, +pa.slice(8, 10)), j1 = Date.UTC(+pb.slice(0, 4), +pb.slice(5, 7) - 1, +pb.slice(8, 10));
+      const n = Math.round((j1 - j0) / JOUR) + 1, jours = Array.from({ length: n }, () => ({ lignes: new Set(), isoles: new Set() }));
+      const ms = (t) => Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13) || 0);
+      for (const e of ev) {
+        const a = Math.max(0, Math.floor((ms(e.start) - j0) / JOUR)), b = Math.min(n - 1, Math.floor((ms(e.end) - 1 - j0) / JOUR));
+        for (let i = a; i <= b; i++) { jours[i].lignes.add(e.line_id); (e.isolated_stations || []).forEach((x) => jours[i].isoles.add(x)); }
+      }
+      const max = Math.max(1, ...jours.map((x) => x.lignes.size)), niveaux = Math.min(4, max);
+      const niveau = (k) => (k === 0 ? 0 : Math.max(1, Math.ceil((k / max) * niveaux)));
+      const decal = (new Date(j0).getUTCDay() + 6) % 7, semaines = Math.ceil((n + decal) / 7), C = 16, G = 3, L = 26, T = 18;
+      const dansPeriode = (i) => { const t = j0 + i * JOUR; return t + JOUR > ms(d.start) && t <= ms(d.end); };
+      const iso = (i) => new Date(j0 + i * JOUR).toISOString().slice(0, 10);
+      let cases = "", mois = "", dernier = -1;
+      for (let i = 0; i < n; i++) {
+        const col = Math.floor((i + decal) / 7), row = (i + decal) % 7, x = L + col * (C + G), y = T + row * (C + G), j = jours[i], dt = new Date(j0 + i * JOUR);
+        if (dt.getUTCMonth() !== dernier && dt.getUTCDate() <= 7) { dernier = dt.getUTCMonth(); mois += `<text x="${x}" y="11" class="tb-axe">${MOIS[dernier]}</text>`; }
+        cases += `<g class="tb-jour n${niveau(j.lignes.size)}${dansPeriode(i) ? "" : " hors"}" data-i="${i}" tabindex="-1"><rect x="${x}" y="${y}" width="${C}" height="${C}" rx="3"/>${j.isoles.size ? `<circle cx="${x + C / 2}" cy="${y + C / 2}" r="3.4" fill="${esc(couleurIsole)}" stroke="var(--surface)" stroke-width="1.2"/>` : ""}</g>`;
+      }
+      const W = L + semaines * (C + G), Hc = T + 7 * (C + G);
+      $("#calendrier").innerHTML = `<svg viewBox="0 0 ${W} ${Hc}" style="max-width:${W * 1.25}px" role="img" aria-label="Calendrier des lignes coupées et des postes isolés, jour par jour">${mois}
+        ${["L", "M", "M", "J", "V", "S", "D"].map((l, r) => (r % 2 === 0 ? `<text x="${L - 8}" y="${T + r * (C + G) + 12}" text-anchor="end" class="tb-axe">${l}</text>` : "")).join("")}${cases}</svg><div class="tb-bulle" hidden></div>`;
+      $("#cal-legende").innerHTML = `<span class="tb-rampe">0 ${Array.from({ length: niveaux + 1 }, (_, k) => `<i class="tb-jour-ech n${k}"></i>`).join("")} ${max} ligne${max > 1 ? "s" : ""} coupée${max > 1 ? "s" : ""}</span><span><i class="tb-point" style="background:${esc(couleurIsole)}"></i>poste isolé</span>`;
+      const bulle = $("#calendrier .tb-bulle"), svg = $("#calendrier svg");
+      svg.onmousemove = (e) => {
+        const g = e.target.closest(".tb-jour");
+        if (!g) { bulle.hidden = true; return; }
+        const i = +g.dataset.i, j = jours[i];
+        bulle.innerHTML = `<b>${new Date(j0 + i * JOUR).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}</b>
+          <span>${j.lignes.size ? `${j.lignes.size} ligne${j.lignes.size > 1 ? "s" : ""} coupée${j.lignes.size > 1 ? "s" : ""} : ${[...j.lignes].map(ligne).map(esc).join(", ")}` : "Aucune ligne coupée"}</span>
+          ${j.isoles.size ? `<span class="iso">Poste${j.isoles.size > 1 ? "s" : ""} isolé${j.isoles.size > 1 ? "s" : ""} : ${[...j.isoles].map(nom).map(esc).join(", ")}</span>` : ""}`;
+        bulle.hidden = false;
+        const R = $("#calendrier").getBoundingClientRect(), r = g.getBoundingClientRect();
+        bulle.style.left = `${Math.min(R.width - 280, Math.max(0, r.left - R.left - 130))}px`;
+        bulle.style.top = `${r.bottom - R.top + 6}px`;
+      };
+      svg.onmouseleave = () => { bulle.hidden = true; };
+      svg.onclick = (e) => { const g = e.target.closest(".tb-jour"); if (g) voir(`${iso(+g.dataset.i)}T12:00:00`); };
+    }
+
+    /** Les faits marquants de la période, en phrases : simple lecture des chiffres du tableau de bord. */
+    function retenir(d) {
+      const k = d.kpis, out = [], pc = (h) => nf((h / d.hours) * 100);
+      const prevu = period !== "historical";   // le prévisionnel se dit au conditionnel
+      out.push(k.hours_with_isolation
+        ? ["isolated", "alerte", `Au moins un poste ${prevu ? "serait" : "a été"} isolé pendant <b>${nf(k.hours_with_isolation)} h</b>, soit <b>${pc(k.hours_with_isolation)} % du temps</b> ; ${nf(k.stations_isolated)} poste${k.stations_isolated > 1 ? "s" : ""} sur ${nf(network.stations.length)} ${prevu ? "le serai" + (k.stations_isolated > 1 ? "ent" : "t") : "l'" + (k.stations_isolated > 1 ? "ont" : "a") + " été"} au moins une fois.`]
+        : ["check", "ok", `<b>Aucun poste isolé</b> sur la période${prevu ? ", d'après le programme" : ""}.`]);
+      const pire = d.monthly.reduce((a, m) => (m.hours_with_isolation > (a?.hours_with_isolation || 0) ? m : a), null);
+      if (pire) out.push(["calendar", "", `Mois le plus exposé : <b>${MOIS[+pire.month.slice(5) - 1]} ${pire.month.slice(0, 4)}</b>, avec ${nf(pire.hours_with_isolation)} h de poste isolé.`]);
+      if (d.stations[0]) out.push(["station", "", `Poste le plus touché : <b>${esc(nom(d.stations[0].station))}</b>, isolé ${nf(d.stations[0].times_isolated)} fois pour ${nf(d.stations[0].hours_isolated)} h au total.`]);
+      if (d.lines[0]) out.push(["line", "", `Ligne la plus coupée : <b>${esc(ligne(d.lines[0].line_id))}</b>, ${nf(d.lines[0].hours)} h en ${nf(d.lines[0].episodes)} coupure${d.lines[0].episodes > 1 ? "s" : ""}.`]);
+      if (d.backup[0]) out.push(["warning", "attention", `${nf(d.backup.length)} poste${d.backup.length > 1 ? "s" : ""} en déficit de reprise N-2 ; le plus exposé : <b>${esc(nom(d.backup[0].station))}</b>, ${nf(d.backup[0].weeks_deficit)} semaine${d.backup[0].weeks_deficit > 1 ? "s" : ""} sur ${nf(d.weeks)}.`]);
+      $("#retenir").innerHTML = out.map(([icone, cls, html]) => `<li class="${cls}">${ic(icone, 18)}<span>${html}</span></li>`).join("");
     }
 
     async function charger() {
@@ -100,13 +178,15 @@ window.HTB.pages = window.HTB.pages || {};
       $("#sous-titre").textContent = `${period === "historical" ? "Historique des consignations" : "Programme prévisionnel des travaux"} · du ${time.label(d.start)} au ${time.label(d.end)} · ${api.mode === "api" ? "calculé par l'API" : "mode démo"}`;
       const tuile = (titre, valeur, detail, cls = "", t = null) => `<div class="tuile ${cls}"${t ? ` data-t="${esc(t)}" tabindex="0" title="Voir sur la carte"` : ""}><span>${esc(titre)}</span><b>${valeur}</b><small>${esc(detail)}</small></div>`;
       $("#tuiles").innerHTML = [
-        tuile("Coupures de lignes", nf(k.episodes), `${nf(k.mean_episode_h, 1)} h en moyenne, ${nf(k.line_hours_out)} heures-lignes`),
-        tuile("Au moins une ligne coupée", `${nf(k.hours_with_outage)} h`, pct(k.hours_with_outage)),
         tuile("Au moins un poste isolé", `${nf(k.hours_with_isolation)} h`, pct(k.hours_with_isolation), k.hours_with_isolation ? "alerte" : ""),
         tuile("Postes isolés au moins une fois", nf(k.stations_isolated), `sur ${nf(network.stations.length)} postes`, k.stations_isolated ? "alerte" : ""),
+        tuile("Lignes critiques en moyenne", nf(k.mean_critical_lines, 1), "leur perte isolerait un poste"),
+        tuile("Coupures de lignes", nf(k.episodes), `${nf(k.mean_episode_h, 1)} h en moyenne`),
+        tuile("Au moins une ligne coupée", `${nf(k.hours_with_outage)} h`, pct(k.hours_with_outage)),
         tuile("Coupures simultanées (max.)", nf(k.max_simultaneous), k.max_simultaneous_at ? `dès le ${time.label(k.max_simultaneous_at)}` : "", "", k.max_simultaneous_at),
-        tuile("Lignes critiques en moyenne", nf(k.mean_critical_lines, 1), "perte d'une ligne de plus isolant un poste"),
       ].join("");
+      retenir(d);
+      calendrier(d, s);
       graphe(d.monthly);
       const lignes = d.lines.slice(0, 8), postes = d.stations.slice(0, 8), crit = d.critical_lines.slice(0, 8), rep = d.backup.slice(0, 8);
       $("#lignes").innerHTML = table(lignes.map((l) => ({ ...l, t: l.longest_start })), [
