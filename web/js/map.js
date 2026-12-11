@@ -405,7 +405,7 @@ window.HTB = window.HTB || {};
         const mid = L.point((p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
         const tr = o.transits?.[l.id];
         if (show("transits") && tr != null && key === "energized" && !o.compact && len > 70)
-          L.marker(LL(L.point(mid.x + (dy / len) * 11, mid.y - (dx / len) * 11)), { pane: "noms", interactive: false, keyboard: false, icon: L.divIcon({ className: "rs-transit-ic", html: `<span>${Math.round(tr)}</span>`, iconSize: null }) }).addTo(this.net);
+          L.marker(LL(L.point(mid.x + (dy / len) * 11, mid.y - (dx / len) * 11)), { pane: "noms", interactive: false, keyboard: false, icon: L.divIcon({ className: "rs-transit-ic", html: `<span>${Math.round(tr)} ${esc(this.config.units?.power || "MW")}</span>`, iconSize: null }) }).addTo(this.net);
         const mt = meteo.get(l.id);
         // Météo affichée : coefficient de capacité dynamique de la ligne (vert au-dessus de 1, orange en dessous).
         if (show("meteo") && mt && mt.factor != null && !o.compact && len > 64)
@@ -452,7 +452,8 @@ window.HTB = window.HTB || {};
       if (show("lines")) for (const l of p.lines) {
         const a = pos(l.from), b = pos(l.to);
         if (!a || !b) continue;
-        const st = l.physical ? ls.planned_line || ls.virtual_addition : ls.virtual_addition;
+        const coupee = (o.virtual || []).includes(HTB.projet.lineId(l)); // ligne physique consignée dans la simulation
+        const st = coupee ? ls.virtual_outage : l.physical ? ls.planned_line || ls.virtual_addition : ls.virtual_addition;
         const ep = T.line * k, base = { renderer: R.halos, interactive: false, lineCap: "round" };
         if (sel("pline", l.key)) L.polyline([a, b], { ...base, pane: "halos", color: "#0B1533", opacity: 0.35, weight: ep + 8 }).addTo(this.net);
         if (show("n1_alerts") && risky.has(HTB.projet.lineId(l))) L.polyline([a, b], { ...base, pane: "halos", className: "rs-halo", color: this.config.n1.critical_line.color, opacity: 0.42, weight: ep + 10 }).addTo(this.net);

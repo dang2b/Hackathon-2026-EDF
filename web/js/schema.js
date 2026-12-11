@@ -146,7 +146,7 @@ window.HTB = window.HTB || {};
         s += `<line class="rs-trait" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${ep}" ${dash ? `stroke-dasharray="${dash}"` : 'stroke-linecap="round"'}/>`;
         const tr = o.transits?.[l.id];
         if (show("transits") && tr != null && key === "energized" && !o.compact && len / u > 70)
-          s += `<text class="rs-transit" x="${(x1 + x2) / 2 + (dy / len) * 10 * u}" y="${(y1 + y2) / 2 - (dx / len) * 10 * u}" font-size="${T.transit * u}" stroke-width="${3 * u}" text-anchor="middle" dominant-baseline="middle">${Math.round(tr)}</text>`;
+          s += `<text class="rs-transit" x="${(x1 + x2) / 2 + (dy / len) * 10 * u}" y="${(y1 + y2) / 2 - (dx / len) * 10 * u}" font-size="${T.transit * u}" stroke-width="${3 * u}" text-anchor="middle" dominant-baseline="middle">${Math.round(tr)} ${esc(this.config.units?.power || "MW")}</text>`;
         const m = meteo.get(l.id);
         if (show("meteo") && m && m.risks.length && !o.compact) s += picto((x1 + x2) / 2 - (dy / len) * 16 * u, (y1 + y2) / 2 + (dx / len) * 16 * u, m.risks, u);
         if (o.labels?.has(l.id)) s += `<g transform="translate(${(x1 + x2) / 2 + (dy / len) * 15 * u},${(y1 + y2) / 2 - (dx / len) * 15 * u}) scale(${u})" class="rs-etiquette"><rect x="-36" y="-10" width="72" height="20" rx="10" fill="${color}" stroke="#fff" stroke-width="2"/><text text-anchor="middle" y="4" font-size="10.5" font-weight="700" fill="#fff">${esc(l.id.replace(/Poste/g, "P"))}</text></g>`;
