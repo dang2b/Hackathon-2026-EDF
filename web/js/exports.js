@@ -39,7 +39,7 @@ window.HTB = window.HTB || {};
 
   HTB.exports = {
     /**
-     * Tableau de bord en CSV (mode démo ; l'API produit un classeur Excel) : une section par tableau,
+     * Statistiques en CSV (mode démo ; l'API produit un classeur Excel) : une section par tableau,
      * séparées par une ligne vide. nom(id) et ligne(id) donnent les libellés affichés.
      */
     dashboardCsv(d, { nom, ligne, power = "MW" }) {
@@ -65,7 +65,7 @@ window.HTB = window.HTB || {};
           ...d.backup.map((x) => [nom(x.station), x.station, x.weeks_deficit, d.weeks, x.max_deficit_mw, x.week_of_max])],
       ];
       const csv = "\ufeff" + sections.map((rows) => rows.map(csvRow).join("\r\n")).join("\r\n\r\n") + "\r\n";
-      download(new Blob([csv], { type: "text/csv;charset=utf-8" }), `tableau-de-bord-${d.start.slice(0, 10)}-au-${d.end.slice(0, 10)}.csv`);
+      download(new Blob([csv], { type: "text/csv;charset=utf-8" }), `statistiques-${d.start.slice(0, 10)}-au-${d.end.slice(0, 10)}.csv`);
     },
 
     svg(map, t) { download(map.exportSvg(`Réseau HTB Corse — ${HTB.time.label(t)}`), `reseau-htb-${stamp(t)}.svg`, "image/svg+xml"); },

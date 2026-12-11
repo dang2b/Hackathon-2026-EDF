@@ -2,7 +2,7 @@
 // les pages (#/reseau, #/comparer, #/programme, #/tableau, #/methode), mode clair ou sombre.
 (async function (HTB) {
   const { api } = HTB;
-  const PAGES = { reseau: "Réseau à l'instant", comparer: "Comparer deux états", programme: "Programme de travaux", tableau: "Tableau de bord", methode: "Méthode & paramétrage" };
+  const PAGES = { reseau: "Réseau à l'instant", comparer: "Comparer deux états", tableau: "Statistiques", programme: "Programme de travaux", methode: "Méthode & paramétrage" };
   const page = document.getElementById("page");
 
   // Mode clair ou sombre, retenu d'une visite à l'autre.
