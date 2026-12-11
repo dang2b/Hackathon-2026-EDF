@@ -631,7 +631,7 @@ ul.prose li::before { content: ""; position: absolute; left: 0; top: .62em; widt
 .rs-scene .rs-legende-flottante { left: var(--m-left); bottom: var(--m-bottom); }
 .rs-scene .rs-legende-diff { left: var(--m-left); bottom: var(--m-bottom); }
 /* Bandeau d'édition : dans la grille des panneaux (colonne centrale), il ne peut plus passer sous l'état du réseau. */
-.rs-surcouche > .rs-simulation { grid-column: 2; grid-row: 2; align-self: start; justify-self: start; position: static; transform: none; max-width: calc(100% - 150px); }
+.rs-surcouche > .rs-simulation { grid-column: 2; grid-row: 2; align-self: start; justify-self: start; position: relative; left: auto; top: auto; transform: none; max-width: calc(100% - 150px); }
 /* Panneau de droite fermé : le bandeau prend aussi sa colonne (le bouton Couches garde sa place). */
 .rs-scene:not(.panneau-ouvert) .rs-surcouche > .rs-simulation { grid-column: 2 / -1; }
 .rs-surcouche > .rs-simulation[hidden] { display: none; }
