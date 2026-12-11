@@ -262,3 +262,8 @@ def test_page_methode_a_jour():
     assert "m.gust_alert_kmh" in methode and "m.heat_alert_mean_c" in methode   # seuils lus dans la configuration
     for mot in ("Capacité de reprise", "Statistiques", "projet", "Exports", "pédagogique"):
         assert mot in methode
+
+
+def test_bouton_editer_orange_quand_actif():
+    css = (WEB / "css" / "app.css").read_text(encoding="utf-8")
+    assert ".rs-interrupteur#simulation.on { background: var(--orange);" in css

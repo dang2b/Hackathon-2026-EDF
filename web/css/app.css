@@ -957,3 +957,8 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .rs-curseur-plage .rs-glissieres input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 .rs-curseur-plage .rs-glissieres::before { content: ""; position: absolute; left: 7px; right: 7px; top: 7px; height: 4px; border-radius: 2px; background: var(--surface-3); }
 .rs-curseur-plage .rs-glissieres .rs-bande { position: absolute; top: 7px; height: 4px; border-radius: 2px; background: var(--accent-ink); margin-left: 0; }
+
+/* Bouton « Éditer » activé : orange, comme les actions principales */
+.rs-interrupteur#simulation.on { background: var(--orange); border-color: var(--orange); color: #fff; }
+.rs-interrupteur#simulation.on i { background: #C23E00; }
+.rs-interrupteur#simulation.on:hover { filter: brightness(1.05); }
