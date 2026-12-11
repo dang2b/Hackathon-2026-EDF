@@ -45,7 +45,7 @@ window.HTB.pages = window.HTB.pages || {};
       </section></div>`;
     const $ = (s) => root.querySelector(s);
     const voir = (t) => { ctx.t = t; location.hash = "#/reseau"; };
-    $("#exporter span").textContent = api.mode === "api" ? "Exporter (Excel)" : "Exporter (CSV)";
+    $("#exporter span").textContent = "Exporter (Excel)";
     const curseur = HTB.periodSlider($("#curseur"), {
       onPick: voir,
       onRange: (a, b) => { debut = a; fin = b; charger(); },
@@ -231,7 +231,7 @@ window.HTB.pages = window.HTB.pages || {};
       if (!data) return;
       const url = api.dashboardXlsxUrl(period, data.start, data.end);
       if (url) location.href = url;
-      else HTB.exports.dashboardCsv(data, { nom, ligne, power: config.units.power });
+      else HTB.exports.dashboardXlsx(data, { nom, ligne, power: config.units.power });
     };
     charger();
     return () => { seq++; };

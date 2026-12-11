@@ -53,7 +53,7 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 - **Plan hors ligne.** Ses routes sont les routes principales et secondaires d'OpenStreetMap, simplifiées et figées à la date du téléchargement (`web/js/corse-routes.js`) ; les petites routes et le relief n'y figurent pas. Il imite le style d'un plan grand public sans en reprendre les données.
 - **Fonds CARTO écartés.** Les plans clair et sombre de CARTO demandent désormais une clé d'accès : ils sont remplacés par le plan OpenStreetMap filtré à l'affichage.
 - **Noms des postes.** Un nom qui chevaucherait un autre nom ou un poste n'est pas affiché à ce zoom : il apparaît en zoomant ou au survol du poste.
-- **Exports.** Les exports (SVG, PDF, PNG, Word) contiennent le schéma vectoriel du réseau sur le contour de la Corse, pas le fond de carte ni le découpage affichés à l'écran.
+- **Exports.** La planche et les rapports montrent le réseau sur le contour de la Corse, pas le fond de carte ni le découpage affichés à l'écran. Le rapport PDF passe par la boîte d'impression du navigateur (« Enregistrer au format PDF »). En mode démo, le rapport Word est un fichier `.doc` au format MHTML, que Word ouvre directement, et le classeur Excel est écrit dans le navigateur. En mode API, le Word du serveur garde son propre schéma, plus simple que la planche (sans contour ni échelle).
 
 ## Fonctionnement
 

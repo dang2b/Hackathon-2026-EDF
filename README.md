@@ -179,7 +179,7 @@ L'interface suit la **charte graphique d'EDF** (bleu foncé `#001A70`, bleu moye
 | **Statistiques** | Bilan d'une période (historique 2025 ou prévisionnel 2027) : nombre de coupures, heures avec une ligne coupée ou un poste isolé, coupures simultanées, lignes critiques en moyenne ; **graphique mensuel** ; lignes les plus coupées, postes les plus souvent isolés, lignes critiques le plus longtemps, **déficits de reprise N-2** par semaine. Un **curseur à deux poignées** (le même que celui de la carte : molette pour zoomer, repères des coupures) limite l'étude à une période, début et fin à l'heure près ; « Toute l'année » revient à la période entière. **Exporter** télécharge les données de la période choisie : classeur Excel (une feuille par tableau) en mode API, CSV en mode démo. Un clic sur une ligne ou sur la tuile du maximum ouvre la carte à cet instant. Présentation sobre, en trois blocs : un bandeau de quatre chiffres avec les faits marquants (mois le plus exposé, poste le plus touché, ligne la plus coupée) ; « Dans le temps », au choix **par jour** (calendrier : une case par jour, bleu clair = ligne coupée, bleu foncé = poste isolé, clic = carte ce jour-là) ou **par mois** (heures avec poste isolé emboîtées dans les heures avec coupure) ; « Classements », un tableau à la fois (lignes coupées, postes isolés, lignes critiques, reprise N-2) |
 | **Programme de travaux** | Synthèse du prévisionnel 2027 (chantiers, période, lignes, durée cumulée, conflits) ; **planning** de Gantt ou **liste** triable ; **conflits** (deux chantiers simultanés qui isolent ensemble un poste) ; import d'un programme (CSV ou JSON) contrôlé ligne par ligne |
 | **Méthode & paramétrage** | Origine des données, calcul des impacts, paramétrage par `config/config.yaml`, limites |
-| Exports | Menu Exporter : Word (document du jour, ou de la simulation en cours : alertes N-1 décrites, capacités de reprise, transits en 2025), PDF (impression), SVG et PNG du schéma entier |
+| Exports | Menu Exporter, quatre documents à la charte EDF : **Carte SVG** et **Carte PNG** (planche A4 : bandeau de titre, date et régime, chiffres clés, carte aux noms sans chevauchement, lignes hors tension numérotées, légende, échelle, nord, pied de page) ; **Rapport PDF** et **Rapport Word** (synthèse, carte, tableau des lignes hors tension et de leurs contraintes aux mêmes numéros que la carte, risques N-1, météo). Statistiques : classeur **Excel** (une feuille par tableau, en-têtes figés et filtrables). En mode API, Word et Excel viennent du serveur (`src/exports/`), mis à la même charte |
 
 Raccourcis : ← → une heure, Maj + ← → un jour, espace pour la lecture, + − 0 pour le zoom.
 
@@ -193,13 +193,14 @@ Raccourcis : ← → une heure, Maj + ← → un jour, espace pour la lecture, +
 | `web/js/pages/` | Les quatre pages : `reseau.js`, `comparer.js`, `programme.js`, `methode.js` |
 | `web/js/ui.js` | Barre du temps, légende, menus |
 | `web/js/map.js` | Carte interactive (Leaflet) : fonds, découpage, recherche, réseau, cartes liées |
-| `web/js/schema.js` | Schéma vectoriel autonome du réseau, pour les exports SVG, PDF, PNG et Word |
+| `web/js/planche.js` | Planche cartographique des exports (SVG, PNG, carte des rapports) |
+| `web/js/schema.js` | Ancien schéma vectoriel, gardé pour `exportSvg` de la carte |
 | `web/js/corse-routes.js` | Routes principales de Corse pour le plan hors ligne (© les contributeurs d'OpenStreetMap, ODbL), tracés simplifiés |
 | `web/js/noms-postes.js` | Copie de `config/noms_postes.csv` pour l'interface |
 | `web/js/corse-communes.js` | Communes et EPCI de Corse (geo.api.gouv.fr, IGN Admin Express, Licence Ouverte 2.0), contours simplifiés |
 | `web/vendor/leaflet/` | Leaflet 1.9.4 (licence BSD 2 clauses), copié tel quel |
 | `web/js/substation.js` | Sous-schémas des postes, capacité de reprise des postes en antenne |
-| `web/js/exports.js` | Exports Word, PDF, SVG et PNG |
+| `web/js/exports.js` | Exports : planche SVG et PNG, rapport PDF et Word, classeur Excel des statistiques |
 | `web/js/api.js` | Accès aux données : mode démo ou mode API |
 | `web/js/demo-engine.js`, `web/js/demo-data.js` | Réponses du mode démo au format du contrat de l'API ; conflits, repères du curseur, import et météo |
 | `web/js/demo-meteo.js`, `web/js/corse-contour.js` | Météo 2025 des lignes (Open-Meteo) et contour de la Corse (Licence ouverte) |
