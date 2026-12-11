@@ -106,7 +106,8 @@ window.HTB.pages = window.HTB.pages || {};
       const seule = scene.classList.contains("carte-seule"), etroit = R.width < 900;
       const o = box("#outils"), g = box("#gauche"), d = box("#droite"), b = box("#curseur-carte");
       const pad = {
-        top: !seule && o ? o.bottom - R.top + 8 : 12,
+        // Écran étroit : le panneau d'état est sous la barre d'outils, les boutons de la carte passent dessous.
+        top: !seule && etroit && g ? g.bottom - R.top + 8 : !seule && o ? o.bottom - R.top + 8 : 12,
         left: !seule && !etroit && g && !$("#gauche").classList.contains("replie") ? g.right - R.left + 8 : 12,
         right: !seule && !etroit && d ? R.right - d.left + 8 : 12,
         bottom: !seule && b ? R.bottom - b.top + 8 : 12,
@@ -734,6 +735,8 @@ window.HTB.pages = window.HTB.pages || {};
     }
 
     refresh();
+    // Sur téléphone, le panneau d'état s'ouvre replié : la carte d'abord.
+    if (window.innerWidth <= 720 && !$("#gauche").classList.contains("replie")) $("#replier").click();
     placer();
     return () => {
       bar.destroy(); ro.disconnect(); document.removeEventListener("keydown", onZoomKey);
