@@ -239,3 +239,12 @@ def test_tableau_de_bord_periode_au_curseur_et_export():
     assert "HTB.periodSlider = function" in ui and 'data-b="lo"' in ui and 'data-b="hi"' in ui and "setRange(" in ui
     assert "dashboardXlsxUrl" in (WEB / "js" / "api.js").read_text(encoding="utf-8")
     assert "dashboardCsv(" in (WEB / "js" / "exports.js").read_text(encoding="utf-8")
+
+
+def test_menu_projet_positionne_et_refermable():
+    css = (WEB / "css" / "app.css").read_text(encoding="utf-8")
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    # Le bandeau Édition sert de repère au menu, sans reprendre ses anciens décalages (left: 50 %).
+    assert ".rs-surcouche > .rs-simulation { grid-column: 2; grid-row: 2; align-self: start; justify-self: start; position: relative; left: auto; top: auto;" in css
+    assert "function menuProjet(ouvert)" in reseau and 'e.key !== "Escape"' in reseau
+    assert 'document.removeEventListener("mousedown", fermerMenuProjet)' in reseau

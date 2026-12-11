@@ -17,6 +17,7 @@ window.HTB.pages = window.HTB.pages || {};
       .replace(/\bposte (Poste\d+)/gi, (m, a) => `poste ${nom(a)}`)
       .replace(/Poste\d+/g, (a) => nom(a));
     const S = {
+      menuProjet: false,
       layers: new Set(config.layers.filter((l) => l.visible).map((l) => l.id).concat("meteo")),
       selection: null, simulation: false, virtual: [], tab: "selection", vue: "ouvertes", meteoOn: false,
       mode: null, pick: [],   // outil du projet en cours : « poste », « ligne » (S.pick = postes choisis) ou « deplacer »
@@ -249,6 +250,7 @@ window.HTB.pages = window.HTB.pages || {};
 
     // Simulation (consignation virtuelle)
     $("#simulation").onclick = () => {
+      S.menuProjet = false;
       S.simulation = !S.simulation;
       S.virtual = [];
       outil(null);
@@ -498,6 +500,23 @@ window.HTB.pages = window.HTB.pages || {};
       if (box?.isConnected) box.outerHTML = (r.constraints || []).length ? `<ol class="rs-liste-ctr">${r.constraints.map((c) => `<li>${esc(lisible(c.text))}</li>`).join("")}</ol>` : `<p class="note">Aucune contrainte enregistrée.</p>`;
     }
 
+    // Menu « Projet ▾ » : son état survit aux redessins du bandeau ; clic ailleurs ou Échap le ferment.
+    function menuProjet(ouvert) {
+      S.menuProjet = ouvert;
+      const m = $("#menu-projet"), b = $("#outil-projet");
+      if (m) m.hidden = !ouvert;
+      b?.setAttribute("aria-expanded", String(ouvert));
+      if (ouvert) m?.querySelector("button")?.focus();
+    }
+    const fermerMenuProjet = (e) => {
+      if (!S.menuProjet || (e.type === "keydown" && e.key !== "Escape")) return;
+      if (e.type === "mousedown" && (e.target.closest?.("#menu-projet") || e.target.closest?.("#outil-projet"))) return;
+      menuProjet(false);
+      if (e.type === "keydown") $("#outil-projet")?.focus();
+    };
+    document.addEventListener("mousedown", fermerMenuProjet);
+    document.addEventListener("keydown", fermerMenuProjet);
+
     // Bandeau de la simulation : lignes ouvertes, outils du projet, effet du projet sur les risques N-1.
     function bandeau(pl) {
       const b = $("#bandeau"), nv = S.virtual.length, rf = S.n1.reinforcement;
@@ -510,9 +529,9 @@ window.HTB.pages = window.HTB.pages || {};
         <span class="rs-outils">
           <button class="${S.mode === "poste" ? "primaire" : "ghost"}" id="outil-poste" title="Ajouter un poste virtuel">+ Poste</button>
           <button class="${S.mode === "ligne" ? "primaire" : "ghost"}" id="outil-ligne" title="Ajouter une ligne virtuelle entre deux postes">+ Ligne</button>
-          <button class="ghost" id="outil-projet" aria-haspopup="true" title="Exporter, importer ou vider le projet">Projet ▾</button>
+          <button class="ghost" id="outil-projet" aria-haspopup="menu" aria-expanded="${S.menuProjet}" aria-controls="menu-projet" title="Exporter, importer ou vider le projet">Projet ▾</button>
         </span>
-        <div class="rs-menu-projet" id="menu-projet" hidden>
+        <div class="rs-menu-projet" id="menu-projet" role="menu"${S.menuProjet ? "" : " hidden"}>
           <button id="projet-exporter">Exporter le projet (JSON)</button>
           <button id="projet-importer">Importer un projet…</button>
           <button id="projet-vider">Supprimer les éléments virtuels</button>
@@ -521,20 +540,21 @@ window.HTB.pages = window.HTB.pages || {};
       $("#tout")?.addEventListener("click", () => { S.virtual = []; refresh(); });
       $("#outil-poste").onclick = () => { outil(S.mode === "poste" ? null : "poste"); draw(); };
       $("#outil-ligne").onclick = () => { outil(S.mode === "ligne" ? null : "ligne"); draw(); };
-      $("#outil-projet").onclick = (e) => { e.stopPropagation(); $("#menu-projet").hidden = !$("#menu-projet").hidden; };
+      $("#outil-projet").onclick = (e) => { e.stopPropagation(); menuProjet(!S.menuProjet); };
       $("#projet-exporter").onclick = () => {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([HTB.projet.toFile()], { type: "application/json" }));
         a.download = "ajouts_reseau.json"; a.click(); URL.revokeObjectURL(a.href);
-        $("#menu-projet").hidden = true;
+        menuProjet(false);
       };
-      $("#projet-importer").onclick = () => $("#projet-fichier").click();
+      $("#projet-importer").onclick = () => { menuProjet(false); $("#projet-fichier").click(); };
       $("#projet-fichier").onchange = async (e) => {
         const f = e.target.files[0];
         if (!f) return;
         try { HTB.projet.importFile(await f.text()); S.selection = null; refresh(); } catch (err) { alert(`Import impossible : ${err.message}`); }
       };
       $("#projet-vider").onclick = () => {
+        menuProjet(false);
         if (!confirm("Supprimer tous les postes et lignes virtuels du projet ? Les éléments physiques sont gardés.")) return;
         HTB.projet.clearVirtual();
         if (S.selection?.type?.startsWith("p") && !HTB.projet.station(S.selection.id) && !HTB.projet.line(S.selection.id)) S.selection = null;
@@ -680,6 +700,9 @@ window.HTB.pages = window.HTB.pages || {};
 
     refresh();
     placer();
-    return () => { bar.destroy(); ro.disconnect(); document.removeEventListener("keydown", onZoomKey); };
+    return () => {
+      bar.destroy(); ro.disconnect(); document.removeEventListener("keydown", onZoomKey);
+      document.removeEventListener("mousedown", fermerMenuProjet); document.removeEventListener("keydown", fermerMenuProjet);
+    };
   };
 })(window.HTB);
