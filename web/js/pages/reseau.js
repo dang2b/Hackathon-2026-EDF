@@ -48,7 +48,6 @@ window.HTB.pages = window.HTB.pages || {};
             <div class="grp"><span class="etq">Analyse</span>
               <div class="rs-ligne-boutons">
                 <button type="button" class="rs-interrupteur etsi" id="simulation" aria-pressed="false" title="Ouvrir virtuellement des lignes en cliquant dessus, pour voir leurs impacts"><i></i> Éditer</button>
-                <button type="button" class="rs-bouton" id="ouvrir-meteo" aria-pressed="false" title="Météo du réseau : capacité dynamique et risques">${ic("cloud", 16)}<span>Météo</span></button>
               </div></div>
             <div class="grp grp-fin"><span class="etq">Exporter</span>
               <div class="rs-ligne-boutons">
@@ -133,7 +132,6 @@ window.HTB.pages = window.HTB.pages || {};
     $("#fermer-droite").onclick = () => { if (S.selection?.type === "area") map.clearArea(); S.selection = null; S.tab = "selection"; draw(); };
     // La météo s'affiche sur la carte à la première ouverture du panneau ; ensuite, c'est la case qui décide.
     const ouvrirMeteo = () => { if (!S.meteoVue) { S.meteoVue = true; S.meteoOn = true; } S.tab = "meteo"; };
-    $("#ouvrir-meteo").onclick = () => { if (S.tab === "meteo") S.tab = "selection"; else ouvrirMeteo(); draw(); };
     const bar = HTB.timeBar($("#temps"), { t: ctx.t, keys: true, onChange: (t) => { ctx.t = t; refresh(); } });
     // Curseur de l'année, avec un repère par coupure (rouge si des postes sont isolés à ce moment).
     const curseur = HTB.timeSlider($("#curseur"), {
@@ -157,6 +155,7 @@ window.HTB.pages = window.HTB.pages || {};
       const all = [...config.layers, { id: "meteo", label: "Risques météo" }];
       $("#menu-couches").innerHTML = `<p class="rs-menu-titre">Couches</p>
         ${all.map((l) => `<label class="rs-bascule"><span>${esc(l.label)}</span><input type="checkbox" value="${l.id}" ${S.layers.has(l.id) ? "checked" : ""}><i aria-hidden="true"></i></label>`).join("")}
+        <button type="button" class="rs-menu-lien" id="couches-meteo">Météo du réseau (capacité dynamique, risques)…</button>
         <p class="rs-menu-titre">Découpage administratif</p>
         <div class="rs-fonds trois" role="group" aria-label="Découpage administratif">${DECOUPAGES.map(([id, l]) => `<button type="button" data-decoupage="${id}" aria-pressed="${map.decoupage === id}">${l}</button>`).join("")}</div>
         <p class="rs-menu-titre">Fond de carte</p>
@@ -169,6 +168,7 @@ window.HTB.pages = window.HTB.pages || {};
       const f = e.target.closest("[data-fond]")?.dataset.fond, d = e.target.closest("[data-decoupage]")?.dataset.decoupage;
       if (f) setFond(f);
       if (d) setDecoupage(d);
+      if (e.target.closest("#couches-meteo")) { $("#menu-couches").hidden = true; $("#couches").setAttribute("aria-expanded", "false"); ouvrirMeteo(); draw(); }
     };
     const setDecoupage = (v) => {
       map.setDecoupage(v);
@@ -383,8 +383,6 @@ window.HTB.pages = window.HTB.pages || {};
         scene.classList.toggle("panneau-ouvert", ouvert);
         placer();
       }
-      $("#ouvrir-meteo").setAttribute("aria-pressed", String(S.tab === "meteo"));
-      $("#ouvrir-meteo").classList.toggle("on", S.meteoOn);
       $("#nb-ouvertes").textContent = lignesOuvertes().length || "";
       root.querySelectorAll(".rs-impacts-onglets button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.vue === S.vue)));
       (S.vue === "n1" ? contraintes : ouvertes)($("#contraintes"));
