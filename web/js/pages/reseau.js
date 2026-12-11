@@ -50,9 +50,8 @@ window.HTB.pages = window.HTB.pages || {};
                 <button type="button" class="rs-interrupteur etsi" id="simulation" aria-pressed="false" title="Ouvrir virtuellement des lignes en cliquant dessus, pour voir leurs impacts"><i></i> Éditer</button>
                 <button type="button" class="rs-bouton" id="ouvrir-meteo" aria-pressed="false" title="Météo du réseau : capacité dynamique et risques">${ic("cloud", 16)}<span>Météo</span></button>
               </div></div>
-            <div class="grp grp-fin"><span class="etq">Comparer, exporter</span>
+            <div class="grp grp-fin"><span class="etq">Exporter</span>
               <div class="rs-ligne-boutons">
-                <button type="button" class="rs-bouton" id="comparer" title="Comparer cet état avec un autre instant">${ic("swap", 16)}<span>Comparer</span></button>
                 <div class="rs-exporter">
                   <button type="button" class="rs-bouton" id="exporter" aria-expanded="false">${ic("download", 16)}<span>Exporter</span></button>
                   <div class="rs-menu" id="menu-export" role="menu" hidden>
@@ -227,7 +226,6 @@ window.HTB.pages = window.HTB.pages || {};
     let legendeOuverte = false;
     try { legendeOuverte = localStorage.getItem("htb-legende") === "ouverte"; } catch { /* stockage indisponible */ }
     legende(legendeOuverte);
-    $("#comparer").onclick = () => { location.hash = "#/comparer"; };
     root.querySelectorAll(".rs-impacts-onglets button").forEach((b) => (b.onclick = () => { S.vue = b.dataset.vue; draw(); }));
     $("#exporter").onclick = () => { $("#menu-export").hidden = !$("#menu-export").hidden; };
     $("#menu-export").onclick = async (e) => {
