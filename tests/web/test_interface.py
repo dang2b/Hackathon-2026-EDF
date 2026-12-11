@@ -248,3 +248,17 @@ def test_menu_projet_positionne_et_refermable():
     assert ".rs-surcouche > .rs-simulation { grid-column: 2; grid-row: 2; align-self: start; justify-self: start; position: relative; left: auto; top: auto;" in css
     assert "function menuProjet(ouvert)" in reseau and 'e.key !== "Escape"' in reseau
     assert 'document.removeEventListener("mousedown", fermerMenuProjet)' in reseau
+
+
+def test_onglet_statistiques_entre_comparer_et_programme():
+    index = (WEB / "index.html").read_text(encoding="utf-8")
+    assert ">Statistiques</a>" in index and "Tableau de bord</a>" not in index
+    assert index.index('data-page="comparer"') < index.index('data-page="tableau"') < index.index('data-page="programme"')
+
+
+def test_page_methode_a_jour():
+    methode = (WEB / "js" / "pages" / "methode.js").read_text(encoding="utf-8")
+    assert "jeu anonymisé" not in methode                       # noms officiels autorisés par EDF
+    assert "m.gust_alert_kmh" in methode and "m.heat_alert_mean_c" in methode   # seuils lus dans la configuration
+    for mot in ("Capacité de reprise", "Statistiques", "projet", "Exports", "pédagogique"):
+        assert mot in methode

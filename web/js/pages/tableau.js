@@ -1,4 +1,4 @@
-// Page « Tableau de bord » : ce que disent les données d'une période (historique 2025 ou programme 2027) :
+// Page « Statistiques » : ce que disent les données d'une période (historique 2025 ou programme 2027) :
 // coupures, temps passé avec un poste isolé, postes et lignes les plus exposés, déficits de reprise N-2.
 // Le curseur à deux poignées limite l'étude à une période (début et fin) ; l'export suit cette période.
 window.HTB = window.HTB || {};
@@ -17,13 +17,13 @@ window.HTB.pages = window.HTB.pages || {};
     const V = { temps: "jour", classement: "lignes" };   // ce que montrent les deux blocs
 
     root.innerHTML = `<div class="rs-page rs-tableau">
-      <div class="rs-entete-page"><div><h2>Tableau de bord</h2><p id="sous-titre"></p></div>
+      <div class="rs-entete-page"><div><h2>Statistiques</h2><p id="sous-titre"></p></div>
         <div class="rs-segment" id="periode" role="group" aria-label="Période">
           <button type="button" data-p="historical">Historique 2025</button><button type="button" data-p="forecast">Prévisionnel 2027</button></div></div>
       <section class="card tb-periode" aria-label="Période étudiée">
         <div class="tb-periode-tete"><span class="etq" title="Faites glisser les deux poignées : début et fin de la période (heures incluses)">Période étudiée</span>
           <div class="tb-actions"><button type="button" class="rs-bouton" id="toute">Toute l'année</button>
-            <button type="button" class="rs-bouton primaire" id="exporter" title="Exporter les données du tableau de bord sur la période choisie">${ic("download", 16)}<span></span></button></div></div>
+            <button type="button" class="rs-bouton primaire" id="exporter" title="Exporter les statistiques de la période choisie">${ic("download", 16)}<span></span></button></div></div>
         <div id="curseur"></div></section>
       <section class="card tb-bande" aria-label="Chiffres clés de la période">
         <div class="tb-chiffres" id="tuiles"></div>
