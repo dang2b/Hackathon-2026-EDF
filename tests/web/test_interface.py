@@ -162,7 +162,7 @@ def test_projet_refuse_par_l_api_signale_sans_bloquer_l_interface():
     api = (WEB / "js" / "api.js").read_text(encoding="utf-8")
     reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
     assert "typeof b.detail" in api and "err.status = r.status" in api
-    assert "err.status !== 422" in reseau and "api.n1(t, S.virtual, null)" in reseau
+    assert "err.status !== 422" in reseau and "api.n1(t, S.virtual.filter((id) => !estProjet(id)), null)" in reseau
     assert "rs-projet-refuse" in reseau
 
 
@@ -239,3 +239,78 @@ def test_tableau_de_bord_periode_au_curseur_et_export():
     assert "HTB.periodSlider = function" in ui and 'data-b="lo"' in ui and 'data-b="hi"' in ui and "setRange(" in ui
     assert "dashboardXlsxUrl" in (WEB / "js" / "api.js").read_text(encoding="utf-8")
     assert "dashboardCsv(" in (WEB / "js" / "exports.js").read_text(encoding="utf-8")
+
+
+def test_menu_projet_positionne_et_refermable():
+    css = (WEB / "css" / "app.css").read_text(encoding="utf-8")
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    # Le bandeau Édition sert de repère au menu, sans reprendre ses anciens décalages (left: 50 %).
+    assert ".rs-surcouche > .rs-simulation { grid-column: 2; grid-row: 2; align-self: start; justify-self: start; position: relative; left: auto; top: auto;" in css
+    assert "function menuProjet(ouvert)" in reseau and 'e.key !== "Escape"' in reseau
+    assert 'document.removeEventListener("mousedown", fermerMenuProjet)' in reseau
+
+
+def test_onglet_statistiques_entre_comparer_et_programme():
+    index = (WEB / "index.html").read_text(encoding="utf-8")
+    assert ">Statistiques</a>" in index and "Tableau de bord</a>" not in index
+    assert index.index('data-page="comparer"') < index.index('data-page="tableau"') < index.index('data-page="programme"')
+
+
+def test_page_methode_a_jour():
+    methode = (WEB / "js" / "pages" / "methode.js").read_text(encoding="utf-8")
+    assert "jeu anonymisé" not in methode                       # noms officiels autorisés par EDF
+    assert "m.gust_alert_kmh" in methode and "m.heat_alert_mean_c" in methode   # seuils lus dans la configuration
+    for mot in ("Capacité de reprise", "Statistiques", "projet", "Exports", "pédagogique"):
+        assert mot in methode
+
+
+def test_exports_professionnels():
+    """Les exports partagent une planche cartographique et un rapport ; les statistiques sortent en Excel."""
+    exports = (WEB / "js" / "exports.js").read_text(encoding="utf-8")
+    planche = (WEB / "js" / "planche.js").read_text(encoding="utf-8")
+    for name in ("dashboardXlsx(", "svg(doc)", "png(doc)", "pdf(doc)", "word(doc)", "function reportBody("):
+        assert name in exports, name
+    # Le rapport a ses rubriques, et la planche ses éléments de carte.
+    for text in ("Carte de situation", "Lignes hors tension et contraintes associées", "Risques N-1"):
+        assert text in exports, text
+    for text in ("LÉGENDE", " km", "numbers.set("):
+        assert text in planche, text
+    # Aucune ressource externe dans les documents produits.
+    assert not re.search(r"https?://(?!www\.w3\.org|schemas\.)", planche), "la planche ne doit rien charger d'internet"
+
+
+def test_bouton_editer_orange_quand_actif():
+    css = (WEB / "css" / "app.css").read_text(encoding="utf-8")
+    assert ".rs-interrupteur#simulation.on { background: var(--orange);" in css
+
+
+def test_ligne_physique_du_projet_consignable():
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    carte = (WEB / "js" / "map.js").read_text(encoding="utf-8")
+    assert "if (!depuisListe && lp?.physical && S.simulation) basculer(HTB.projet.lineId(lp));" in reseau
+    assert 'id="p-ouvrir"' in reseau and "projetAnalyse()" in reseau
+    assert "api.n1(t, virtuelsReseau(), p)" in reseau            # l'API ne reçoit jamais d'identifiant « +A-B »
+    assert "coupee ? ls.virtual_outage" in carte
+
+
+def test_unite_des_transits_sur_la_carte():
+    for f in ("map.js", "schema.js"):
+        assert "units?.power" in (WEB / "js" / f).read_text(encoding="utf-8")
+
+
+def test_bandeau_edition_orange():
+    css = (WEB / "css" / "app.css").read_text(encoding="utf-8")
+    assert '.rs-simulation, :root:not([data-theme="sombre"]) .rs-simulation { background: #FFF3EC; border-color: var(--orange); }' in css
+
+
+def test_touche_suppr_supprime_l_element_du_projet():
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    assert "function supprimerDuProjet(sel)" in reseau and 'e.key !== "Delete"' in reseau
+    assert 'e.target.closest?.("input, select, textarea, [contenteditable]")' in reseau   # pas pendant une saisie
+    assert 'document.removeEventListener("keydown", onSupprKey)' in reseau
+
+
+def test_sans_bouton_meteo_mais_panneau_accessible():
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    assert 'id="ouvrir-meteo"' not in reseau
+    assert 'id="couches-meteo"' in reseau and 'e.target.closest("#couches-meteo")' in reseau

@@ -162,6 +162,8 @@ window.HTB.pages = window.HTB.pages || {};
 
     layout();
     refresh();
+    // Sur téléphone, le panneau des écarts s'ouvre replié : les cartes d'abord.
+    if (window.innerWidth <= 720 && !$("#droite").classList.contains("replie")) $("#replier").click();
     return () => { ta.destroy(); tb.destroy(); ro.disconnect(); };
   };
 })(window.HTB);
