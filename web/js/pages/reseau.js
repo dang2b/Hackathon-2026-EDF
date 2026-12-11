@@ -301,7 +301,8 @@ window.HTB.pages = window.HTB.pages || {};
       else if (S.mode === "deplacer" && S.selection?.type === "pstation") { HTB.projet.updateStation(S.selection.id, { lat: +ll.lat.toFixed(5), lon: +ll.lng.toFixed(5) }); outil(null); }
       refresh();
     }
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && S.mode) { outil(null); draw(); } });
+    const onEchapOutil = (e) => { if (e.key === "Escape" && S.mode) { outil(null); draw(); } };
+    document.addEventListener("keydown", onEchapOutil);
 
     // Onglets
     root.querySelectorAll(".rs-onglets button[data-tab]").forEach((b) => (b.onclick = () => {
@@ -608,7 +609,7 @@ window.HTB.pages = window.HTB.pages || {};
           ${risk ? `<p class="rs-alerte-texte"><b>Ligne critique (N-1)</b> : sa perte isolerait ${risk.isolated_stations.map(nom).map(esc).join(", ")}</p>` : ""}`}
         <div class="rs-projet-actions">
           <button class="primaire" id="p-physique">${item.physical ? "Repasser en virtuel" : "Rendre physique"}</button>
-          <button class="ghost rs-danger" id="p-suppr">Supprimer</button>
+          <button class="ghost rs-danger" id="p-suppr" title="Touche Suppr">Supprimer <kbd>Suppr</kbd></button>
         </div>
         <p class="note">${item.physical ? "Physique : compte aussi hors simulation. Pour l'intégrer à la base, exportez le projet (Projet ▾) dans le fichier paths.network_additions, puis relancez scripts/import_data.py." : "Virtuel : rendez-le physique quand le projet est retenu."}</p></div>`;
       const kind = isSt ? "station" : "line";
@@ -630,14 +631,26 @@ window.HTB.pages = window.HTB.pages || {};
         HTB.projet.lines.filter((l) => !l.physical).forEach((l) => oublier(HTB.projet.lineId(l)));
         refresh();
       };
-      el.querySelector("#p-suppr").onclick = () => {
-        if (item.physical && !confirm("Cet élément est physique. Le supprimer du projet ?")) return;
-        if (isSt) HTB.projet.lines.filter((l) => l.from === item.id || l.to === item.id).forEach((l) => oublier(HTB.projet.lineId(l)));
-        else oublier(lineId);
-        if (isSt) HTB.projet.removeStation(item.id); else HTB.projet.removeLine(item.key);
-        S.selection = null; refresh();
-      };
+      el.querySelector("#p-suppr").onclick = () => supprimerDuProjet(sel);
     }
+
+    /** Supprime le poste ou la ligne du projet sélectionné (confirmation s'il est physique). */
+    function supprimerDuProjet(sel) {
+      const isSt = sel?.type === "pstation", item = isSt ? HTB.projet.station(sel.id) : sel?.type === "pline" ? HTB.projet.line(sel.id) : null;
+      if (!item) return false;
+      if (item.physical && !confirm("Cet élément est physique. Le supprimer du projet ?")) return true;
+      if (isSt) HTB.projet.lines.filter((l) => l.from === item.id || l.to === item.id).forEach((l) => oublier(HTB.projet.lineId(l)));
+      else oublier(HTB.projet.lineId(item));
+      if (isSt) HTB.projet.removeStation(item.id); else HTB.projet.removeLine(item.key);
+      S.selection = null; refresh();
+      return true;
+    }
+    // Touche Suppr (ou Retour arrière) : supprime l'élément du projet sélectionné, hors saisie dans un champ.
+    const onSupprKey = (e) => {
+      if ((e.key !== "Delete" && e.key !== "Backspace") || e.target.closest?.("input, select, textarea, [contenteditable]")) return;
+      if (supprimerDuProjet(S.selection)) e.preventDefault();
+    };
+    document.addEventListener("keydown", onSupprKey);
 
     // Capacité d'accueil du poste source (open data EDF Corse), si le poste y figure.
     function capaciteHtml(c) {
@@ -727,6 +740,7 @@ window.HTB.pages = window.HTB.pages || {};
     return () => {
       bar.destroy(); ro.disconnect(); document.removeEventListener("keydown", onZoomKey);
       document.removeEventListener("mousedown", fermerMenuProjet); document.removeEventListener("keydown", fermerMenuProjet);
+      document.removeEventListener("keydown", onSupprKey); document.removeEventListener("keydown", onEchapOutil);
     };
   };
 })(window.HTB);
