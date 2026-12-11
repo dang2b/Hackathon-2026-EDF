@@ -281,3 +281,8 @@ def test_ligne_physique_du_projet_consignable():
 def test_unite_des_transits_sur_la_carte():
     for f in ("map.js", "schema.js"):
         assert "units?.power" in (WEB / "js" / f).read_text(encoding="utf-8")
+
+
+def test_bandeau_edition_orange():
+    css = (WEB / "css" / "app.css").read_text(encoding="utf-8")
+    assert '.rs-simulation, :root:not([data-theme="sombre"]) .rs-simulation { background: #FFF3EC; border-color: var(--orange); }' in css
