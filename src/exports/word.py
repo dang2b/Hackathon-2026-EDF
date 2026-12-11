@@ -4,16 +4,19 @@ from pathlib import Path
 from typing import Iterable, Mapping
 
 from docx import Document
-from docx.shared import Inches
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Cm, Inches, Pt, RGBColor
 from PIL import Image, ImageDraw, ImageFont
 
 
 # Couleurs par défaut des états (mêmes valeurs que config/config.yaml, section display.line_states).
 COLORS = {
-    "energized": "#009E73",
-    "out_of_service": "#D55E00",
-    "degraded": "#E69F00",
-    "virtual_outage": "#CC79A7",
+    "energized": "#1057C8",
+    "out_of_service": "#FE5815",
+    "degraded": "#E0A000",
+    "virtual_outage": "#8A4FC8",
     "virtual_addition": "#00965E",
     "unknown": "#999999",
 }
@@ -25,7 +28,9 @@ LABELS = {
     "virtual_addition": "Ligne ajoutée (simulation)",
     "unknown": "État inconnu",
 }
-STATION_COLOR = "#0072B2"
+STATION_COLOR = "#001A70"
+# Charte du document : bleu foncé et orange EDF, police Arial.
+NAVY, ORANGE, GREY = "001A70", "FE5815", "5B6779"
 # Police Inter, déjà embarquée pour l'interface (licence OFL) : accents et lisibilité.
 FONT_PATH = Path(__file__).resolve().parents[2] / "web" / "vendor" / "fonts" / "inter-latin-wght.woff2"
 SCALE = 2          # dessin en double résolution puis réduction : traits et textes lissés
@@ -170,6 +175,70 @@ def build_network_png(network: Mapping, line_styles: Mapping | None = None) -> B
     return output
 
 
+def _style_document(document) -> None:
+    """Mise en page du rapport : A4, marges de 2 cm, Arial, titres bleu foncé, pied de page numéroté."""
+    for section in document.sections:
+        section.page_width, section.page_height = Cm(21), Cm(29.7)
+        section.left_margin = section.right_margin = Cm(2)
+        section.top_margin = section.bottom_margin = Cm(1.8)
+        footer = section.footer.paragraphs[0]
+        footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        run = footer.add_run("Réseau HTB Corse · EDF Horizon, prototype pédagogique · page ")
+        run.font.size, run.font.color.rgb = Pt(8), RGBColor.from_string(GREY)
+        number = footer.add_run()
+        number.font.size, number.font.color.rgb = Pt(8), RGBColor.from_string(GREY)
+        for tag, text in (("begin", None), ("instr", " PAGE "), ("end", None)):
+            if tag == "instr":
+                element = OxmlElement("w:instrText")
+                element.set(qn("xml:space"), "preserve")
+                element.text = text
+            else:
+                element = OxmlElement("w:fldChar")
+                element.set(qn("w:fldCharType"), tag)
+            number._r.append(element)
+    sizes = {"Normal": 10, "Title": 22, "Heading 1": 20, "Heading 2": 13, "Heading 3": 11, "List Bullet": 10}
+    for name, size in sizes.items():
+        style = document.styles[name]
+        style.font.name, style.font.size = "Arial", Pt(size)
+        style.element.rPr.rFonts.set(qn("w:eastAsia"), "Arial")
+        for attr in ("w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:cstheme"):
+            style.element.rPr.rFonts.attrib.pop(qn(attr), None)
+        if name.startswith("Heading") or name == "Title":
+            style.font.color.rgb, style.font.bold = RGBColor.from_string(NAVY), True
+    document.styles["Heading 2"].paragraph_format.space_before = Pt(16)
+    document.styles["Heading 2"].paragraph_format.space_after = Pt(6)
+
+
+def _underline(paragraph, color: str = ORANGE, size: int = 12) -> None:
+    """Filet sous un paragraphe (le titre du rapport, souligné en orange)."""
+    borders = OxmlElement("w:pBdr")
+    bottom = OxmlElement("w:bottom")
+    for key, value in (("w:val", "single"), ("w:sz", str(size)), ("w:space", "4"), ("w:color", color)):
+        bottom.set(qn(key), value)
+    borders.append(bottom)
+    paragraph._p.get_or_add_pPr().append(borders)
+
+
+def _style_table(table) -> None:
+    """En-tête blanc sur bleu foncé, répété en haut de chaque page ; texte en 9 points."""
+    header = table.rows[0]
+    repeat = OxmlElement("w:tblHeader")
+    repeat.set(qn("w:val"), "true")
+    header._tr.get_or_add_trPr().append(repeat)
+    for row_index, row in enumerate(table.rows):
+        for cell in row.cells:
+            if row_index == 0:
+                shading = OxmlElement("w:shd")
+                for key, value in (("w:val", "clear"), ("w:color", "auto"), ("w:fill", NAVY)):
+                    shading.set(qn(key), value)
+                cell._tc.get_or_add_tcPr().append(shading)
+            for paragraph in cell.paragraphs:
+                for run in paragraph.runs:
+                    run.font.size = Pt(9)
+                    if row_index == 0:
+                        run.font.bold, run.font.color.rgb = True, RGBColor(0xFF, 0xFF, 0xFF)
+
+
 def _station_label(station_id: str, names: Mapping) -> str:
     name = names.get(station_id, station_id)
     return station_id if name == station_id else f"{name} ({station_id})"
@@ -248,6 +317,7 @@ def _add_n1_section(document, n1: Mapping, backup: list[Mapping], names: Mapping
         row[2].text = "\n".join(
             f"{names.get(s, s)} : {_backup_text(by_station.get(s))}" for s in risk["isolated_stations"]
         )
+    _style_table(table)
 
 
 def build_word_report(
@@ -268,7 +338,8 @@ def build_word_report(
     names = {station["id"]: station.get("name", station["id"]) for station in network.get("stations", [])}
     virtual = list((n1 or {}).get("virtual_outages", []))
     document = Document()
-    document.add_heading("Schéma de fonctionnement HTB", level=1)
+    _style_document(document)
+    _underline(document.add_heading("Schéma de fonctionnement HTB", level=1))
     document.add_paragraph(f"Instant étudié : {timestamp}")
     if virtual:
         document.add_paragraph(
@@ -312,6 +383,7 @@ def build_word_report(
         if transits:
             value = transits.get(line_id)
             row[3].text = "" if value is None else f"{value:.1f}".replace(".", ",")
+    _style_table(table)
 
     if n1 is not None:
         _add_n1_section(document, n1, list(backup or []), names)

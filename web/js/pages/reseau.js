@@ -50,16 +50,15 @@ window.HTB.pages = window.HTB.pages || {};
                 <button type="button" class="rs-interrupteur etsi" id="simulation" aria-pressed="false" title="Ouvrir virtuellement des lignes en cliquant dessus, pour voir leurs impacts"><i></i> Éditer</button>
                 <button type="button" class="rs-bouton" id="ouvrir-meteo" aria-pressed="false" title="Météo du réseau : capacité dynamique et risques">${ic("cloud", 16)}<span>Météo</span></button>
               </div></div>
-            <div class="grp grp-fin"><span class="etq">Comparer, exporter</span>
+            <div class="grp grp-fin"><span class="etq">Exporter</span>
               <div class="rs-ligne-boutons">
-                <button type="button" class="rs-bouton" id="comparer" title="Comparer cet état avec un autre instant">${ic("swap", 16)}<span>Comparer</span></button>
                 <div class="rs-exporter">
                   <button type="button" class="rs-bouton" id="exporter" aria-expanded="false">${ic("download", 16)}<span>Exporter</span></button>
                   <div class="rs-menu" id="menu-export" role="menu" hidden>
-                    <button role="menuitem" data-f="word"><b>Word</b><span>Document du jour : schéma, contraintes, sous-schémas</span></button>
-                    <button role="menuitem" data-f="pdf"><b>PDF</b><span>Schéma vectoriel, prêt à imprimer</span></button>
-                    <button role="menuitem" data-f="svg"><b>SVG</b><span>Schéma vectoriel modifiable</span></button>
-                    <button role="menuitem" data-f="png"><b>PNG</b><span>Image haute définition</span></button>
+                    <button role="menuitem" data-f="word"><b>Rapport Word</b><span>Synthèse, carte, lignes hors tension et contraintes, risques N-1</span></button>
+                    <button role="menuitem" data-f="pdf"><b>Rapport PDF</b><span>Le même rapport, prêt à imprimer</span></button>
+                    <button role="menuitem" data-f="svg"><b>Carte SVG</b><span>Planche A4 vectorielle, modifiable</span></button>
+                    <button role="menuitem" data-f="png"><b>Carte PNG</b><span>Planche A4 en image haute définition</span></button>
                   </div>
                 </div>
               </div>
@@ -227,7 +226,6 @@ window.HTB.pages = window.HTB.pages || {};
     let legendeOuverte = false;
     try { legendeOuverte = localStorage.getItem("htb-legende") === "ouverte"; } catch { /* stockage indisponible */ }
     legende(legendeOuverte);
-    $("#comparer").onclick = () => { location.hash = "#/comparer"; };
     root.querySelectorAll(".rs-impacts-onglets button").forEach((b) => (b.onclick = () => { S.vue = b.dataset.vue; draw(); }));
     $("#exporter").onclick = () => { $("#menu-export").hidden = !$("#menu-export").hidden; };
     $("#menu-export").onclick = async (e) => {
@@ -236,14 +234,19 @@ window.HTB.pages = window.HTB.pages || {};
       $("#menu-export").hidden = true;
       $("#exporter span").textContent = `Export ${f.toUpperCase()}…`;
       try {
-        if (f === "svg") HTB.exports.svg(map, ctx.t);
-        if (f === "png") await HTB.exports.png(map, ctx.t);
-        if (f === "pdf") HTB.exports.pdf(map, ctx.t);
-        if (f === "word") {
-          const open = S.state.lines.filter((l) => l.state !== "energized");
-          const pairs = await Promise.all(open.map(async (l) => [l.id, (await api.constraints(l.id)).constraints || []]));
-          await HTB.exports.word({ map, t: ctx.t, state: S.state, config, n1: S.n1, meteo: S.meteoOn ? S.meteo : null, constraintsByLine: Object.fromEntries(pairs), virtual: virtuels(), projet: projetActif() });
-        }
+        // Le même contenu pour tous les formats : état, analyse N-1, lignes hors tension et leurs contraintes.
+        const open = [...new Set([...S.state.lines.filter((l) => l.state !== "energized").map((l) => l.id || l.line_id), ...virtuels()])];
+        const pairs = f === "svg" || f === "png" ? [] : await Promise.all(open.map(async (id) => [id, (await api.constraints(id).catch(() => ({}))).constraints || []]));
+        const doc = {
+          t: ctx.t, state: S.state, n1: S.n1, config, network, virtual: virtuels(), projet: projetActif(), simulation: S.simulation,
+          meteo: S.meteoOn ? S.meteo : null, constraintsByLine: Object.fromEntries(pairs), stationName: nom, lisible,
+          lineLabel: (id) => { const l = network.lines.find((x) => x.id === id); return l ? map.lineLabel(l) : id; },
+          source: api.mode === "api" ? "Données lues par l'API du prototype." : "Données de démonstration (contraintes fictives).",
+        };
+        if (f === "svg") HTB.exports.svg(doc);
+        if (f === "png") await HTB.exports.png(doc);
+        if (f === "pdf") HTB.exports.pdf(doc);
+        if (f === "word") await HTB.exports.word(doc);
       } catch (err) { alert(`Export impossible : ${err.message}`); }
       $("#exporter span").textContent = "Exporter";
     };

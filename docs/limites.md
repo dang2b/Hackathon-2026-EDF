@@ -49,10 +49,11 @@ Ce que le prototype ne fait pas, ou fait de façon simplifiée. Document à comp
 - **Satellite aux petits zooms.** Les photographies aériennes IGN montrent un cadre autour de la Corse aux zooms les plus larges (limite de la mosaïque) ; il disparaît en zoomant.
 - **Communes et EPCI.** Contours simplifiés (environ 30 m), à la date du téléchargement (geo.api.gouv.fr) ; les EPCI sont reconstitués par union de leurs communes. Un poste est rattaché à la commune qui contient ses coordonnées.
 - **Noms des postes d'après la commune.** Le nom affiché est celui de la commune qui contient les coordonnées du poste ; il peut différer du nom officiel du poste source (un lieu-dit, par exemple), qui reste dans `config/noms_postes.csv`.
+- **Calendrier du tableau de bord.** Il est composé dans l'interface à partir des épisodes de coupure de l'API (`/events`) : un jour est marqué « poste isolé » (bleu foncé) dès qu'un épisode en cours ce jour-là isole un poste, même quelques heures ; le décompte exact en heures reste celui des tuiles et du graphique mensuel (`/dashboard`).
 - **Plan hors ligne.** Ses routes sont les routes principales et secondaires d'OpenStreetMap, simplifiées et figées à la date du téléchargement (`web/js/corse-routes.js`) ; les petites routes et le relief n'y figurent pas. Il imite le style d'un plan grand public sans en reprendre les données.
 - **Fonds CARTO écartés.** Les plans clair et sombre de CARTO demandent désormais une clé d'accès : ils sont remplacés par le plan OpenStreetMap filtré à l'affichage.
 - **Noms des postes.** Un nom qui chevaucherait un autre nom ou un poste n'est pas affiché à ce zoom : il apparaît en zoomant ou au survol du poste.
-- **Exports.** Les exports (SVG, PDF, PNG, Word) contiennent le schéma vectoriel du réseau sur le contour de la Corse, pas le fond de carte ni le découpage affichés à l'écran.
+- **Exports.** La planche et les rapports montrent le réseau sur le contour de la Corse, pas le fond de carte ni le découpage affichés à l'écran. Le rapport PDF passe par la boîte d'impression du navigateur (« Enregistrer au format PDF »). En mode démo, le rapport Word est un fichier `.doc` au format MHTML, que Word ouvre directement, et le classeur Excel est écrit dans le navigateur. En mode API, le Word du serveur garde son propre schéma, plus simple que la planche (sans contour ni échelle).
 
 ## Fonctionnement
 

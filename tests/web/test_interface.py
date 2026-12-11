@@ -264,6 +264,21 @@ def test_page_methode_a_jour():
         assert mot in methode
 
 
+def test_exports_professionnels():
+    """Les exports partagent une planche cartographique et un rapport ; les statistiques sortent en Excel."""
+    exports = (WEB / "js" / "exports.js").read_text(encoding="utf-8")
+    planche = (WEB / "js" / "planche.js").read_text(encoding="utf-8")
+    for name in ("dashboardXlsx(", "svg(doc)", "png(doc)", "pdf(doc)", "word(doc)", "function reportBody("):
+        assert name in exports, name
+    # Le rapport a ses rubriques, et la planche ses éléments de carte.
+    for text in ("Carte de situation", "Lignes hors tension et contraintes associées", "Risques N-1"):
+        assert text in exports, text
+    for text in ("LÉGENDE", " km", "numbers.set("):
+        assert text in planche, text
+    # Aucune ressource externe dans les documents produits.
+    assert not re.search(r"https?://(?!www\.w3\.org|schemas\.)", planche), "la planche ne doit rien charger d'internet"
+
+
 def test_bouton_editer_orange_quand_actif():
     css = (WEB / "css" / "app.css").read_text(encoding="utf-8")
     assert ".rs-interrupteur#simulation.on { background: var(--orange);" in css

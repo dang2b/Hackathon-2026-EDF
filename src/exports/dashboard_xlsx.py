@@ -9,11 +9,16 @@ from datetime import datetime
 from io import BytesIO
 
 from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 PERIODS = {"historical": "Historique des consignations", "forecast": "Programme prévisionnel des travaux"}
-HEADER_FILL = PatternFill("solid", fgColor="E8EDF2")
+# Charte EDF : en-tête blanc sur bleu foncé, texte en Arial, filet fin sous chaque ligne.
+HEADER_FILL = PatternFill("solid", fgColor="001A70")
+HEADER_FONT = Font(name="Arial", bold=True, color="FFFFFF", size=10)
+BODY_FONT = Font(name="Arial", size=10)
+LABEL_FONT = Font(name="Arial", size=10, bold=True)
+ROW_BORDER = Border(bottom=Side(style="thin", color="D5DDEA"))
 
 
 def _date(value: str | None) -> datetime | None:
@@ -25,16 +30,27 @@ def _sheet(wb: Workbook, title: str, headers: list[str], rows: Iterable[list], f
     ws.title = title
     ws.append(headers)
     for cell in ws[1]:
-        cell.font = Font(bold=True)
+        cell.font = HEADER_FONT
         cell.fill = HEADER_FILL
+        cell.alignment = Alignment(vertical="center")
+    ws.row_dimensions[1].height = 22
     for row in rows:
         ws.append(row)
     for i, header in enumerate(headers, start=1):
         width = max([len(str(header))] + [len(str(c.value)) for c in ws[get_column_letter(i)][1:] if c.value is not None])
-        ws.column_dimensions[get_column_letter(i)].width = min(60, width + 2)
+        ws.column_dimensions[get_column_letter(i)].width = min(60, width + 4)
         for c in ws[get_column_letter(i)][1:]:
+            c.font = LABEL_FONT if i == 1 else BODY_FONT
+            c.border = ROW_BORDER
             if isinstance(c.value, datetime):
                 c.number_format = "dd/mm/yyyy hh:mm"
+            elif isinstance(c.value, int) and not isinstance(c.value, bool):
+                c.number_format = "#,##0"
+            elif isinstance(c.value, float):
+                c.number_format = "#,##0.0"
+    ws.sheet_view.showGridLines = False
+    if ws.max_row > 1:
+        ws.auto_filter.ref = f"A1:{get_column_letter(len(headers))}{ws.max_row}"
     ws.freeze_panes = "A2"
     return ws
 

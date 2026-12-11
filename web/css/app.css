@@ -958,6 +958,52 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .rs-curseur-plage .rs-glissieres::before { content: ""; position: absolute; left: 7px; right: 7px; top: 7px; height: 4px; border-radius: 2px; background: var(--surface-3); }
 .rs-curseur-plage .rs-glissieres .rs-bande { position: absolute; top: 7px; height: 4px; border-radius: 2px; background: var(--accent-ink); margin-left: 0; }
 
+/* ---------- Tableau de bord : sobre — un bandeau de chiffres, un bloc « temps », un bloc « classements ».
+   Un camaïeu de bleus EDF, sans rouge : clair pour une ligne coupée, foncé pour un poste isolé. ---------- */
+:root { --tb-neutre: #EEF1F6; --tb-coupure: #B9CAEA; --tb-isole: #001A70; --tb-barre: #C9D5EC; }
+:root[data-theme="sombre"] { --tb-neutre: #0E1D50; --tb-coupure: #3B5AA6; --tb-isole: #C5D8FB; --tb-barre: #2A4590; }
+.rs-tableau { max-width: 1280px; margin: 0 auto; gap: 16px; }
+.rs-tableau .card { box-shadow: none; }
+.tb-bande { padding: 0; }
+.tb-chiffres { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tb-chiffre { display: flex; flex-direction: column; gap: 2px; padding: 18px 22px; }
+.tb-chiffre + .tb-chiffre { border-left: 1px solid var(--line); }
+.tb-chiffre span { font-size: 13px; color: var(--ink-3); }
+.tb-chiffre b { font: 700 30px/1.15 var(--titre); letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tb-chiffre b i { font: 500 16px var(--font); color: var(--ink-3); font-style: normal; letter-spacing: 0; }
+.tb-chiffre small { font-size: 12.5px; color: var(--ink-3); }
+.tb-chiffre.alerte span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--tb-isole); margin-right: 7px; vertical-align: 1px; }
+.tb-faits { display: flex; flex-wrap: wrap; gap: 6px 28px; padding: 12px 22px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-3); }
+.tb-faits b { color: var(--ink); font-weight: 600; margin-left: 4px; }
+.rs-tableau .tb-carte { padding: 18px 22px 20px; }
+.tb-carte-tete { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.tb-carte-tete h3 { font: 700 16px var(--titre); color: var(--ink); margin: 0 auto 0 0; }
+.tb-carte-tete .tb-legende { margin: 0; gap: 14px; font-size: 12.5px; color: var(--ink-3); }
+.tb-carte-tete .rs-segment button { height: 28px; }
+.tb-c-coupure { background: var(--tb-coupure); }
+.tb-c-isole { background: var(--tb-isole); }
+.rs-tableau .tb-note { margin: -6px 0 10px; }
+.tb-calendrier { position: relative; overflow-x: auto; }
+.tb-calendrier svg { display: block; width: 100%; height: auto; min-width: 720px; margin: 0 auto; }
+.tb-jour { fill: var(--tb-neutre); cursor: pointer; stroke: transparent; stroke-width: 1.5; }
+.tb-jour.coupure { fill: var(--tb-coupure); }
+.tb-jour.isole { fill: var(--tb-isole); }
+.tb-jour:hover { stroke: var(--ink); }
+.tb-jour.hors { opacity: .25; }
+.tb-calendrier .tb-bulle { width: 280px; z-index: 5; pointer-events: none; }
+.tb-bulle .iso { color: var(--ink); font-weight: 600; }
+.tb-b-coupure { fill: var(--tb-coupure); }
+.tb-b-isole { fill: var(--tb-isole); }
+.tb-valeur { font: 600 11px var(--titre); fill: var(--ink-2); }
+.tb-axe.fort { font-weight: 700; fill: var(--ink); }
+.tb-barre-cell .tb-barre { background: var(--tb-barre); opacity: 1; height: 6px; margin-top: -3px; border-radius: 3px; }
+.tb-rang { display: inline-block; min-width: 20px; margin-right: 6px; font: 500 12px var(--font); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.tb-voir { display: inline-block; vertical-align: -2px; margin-left: 4px; color: var(--ink-3); opacity: 0; transition: opacity .12s; }
+.tb-table tr[data-t]:hover .tb-voir, .tb-table tr[data-t]:focus-visible .tb-voir { opacity: 1; }
+.rs-tableau .tb-table td { padding: 9px 6px; }
+.rs-tableau .tb-table th { padding-bottom: 8px; }
+@media (max-width: 1000px) { .tb-chiffres { grid-template-columns: 1fr 1fr; } .tb-chiffre:nth-child(3) { border-left: 0; } .tb-chiffre:nth-child(n+3) { border-top: 1px solid var(--line); } }
+
 /* Bouton « Éditer » activé : orange, comme les actions principales */
 .rs-interrupteur#simulation.on { background: var(--orange); border-color: var(--orange); color: #fff; }
 .rs-interrupteur#simulation.on i { background: #C23E00; }
