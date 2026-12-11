@@ -59,8 +59,7 @@ window.HTB = window.HTB || {};
     const clamp = (x) => { const [a, b] = periods[periodOf(x)]; return time.clamp(time.floorHour(x), a, b); };
     el.classList.add("rs-temps");
     if (compact) el.classList.add("compact");
-    el.innerHTML = `<span class="rs-regime"></span>
-      <div class="rs-nav">
+    el.innerHTML = `<div class="rs-nav">
         <button data-h="-24" title="Jour précédent (Maj + ←)" aria-label="Jour précédent">«</button>
         <button data-h="-1" title="Heure précédente (←)" aria-label="Heure précédente">‹</button>
         <input type="datetime-local" step="3600" aria-label="Date et heure">
@@ -73,10 +72,8 @@ window.HTB = window.HTB || {};
     const input = el.querySelector("input");
     const render = () => {
       const p = periodOf(cur);
-      const reg = el.querySelector(".rs-regime");
-      reg.className = `rs-regime ${p === "historical" ? "hist" : "prev"}`;
-      reg.textContent = p === "historical" ? "Historique" : "Prévisionnel";
-      reg.title = p === "historical" ? "État lu dans l'historique 2025" : "État issu du programme prévisionnel 2027";
+      // Le régime (historique ou prévisionnel) n'a plus sa pastille : il se lit à l'année et dans l'infobulle.
+      input.title = p === "historical" ? "État lu dans l'historique 2025" : "État issu du programme prévisionnel 2027";
       input.value = time.toInput(cur);
       input.min = time.toInput(periods[p][0]);
       input.max = time.toInput(periods[p][1]);
