@@ -308,3 +308,9 @@ def test_touche_suppr_supprime_l_element_du_projet():
     assert "function supprimerDuProjet(sel)" in reseau and 'e.key !== "Delete"' in reseau
     assert 'e.target.closest?.("input, select, textarea, [contenteditable]")' in reseau   # pas pendant une saisie
     assert 'document.removeEventListener("keydown", onSupprKey)' in reseau
+
+
+def test_sans_bouton_meteo_mais_panneau_accessible():
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    assert 'id="ouvrir-meteo"' not in reseau
+    assert 'id="couches-meteo"' in reseau and 'e.target.closest("#couches-meteo")' in reseau

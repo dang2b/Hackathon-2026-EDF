@@ -1020,3 +1020,5 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 :root[data-theme="sombre"] .rs-simulation button:not(.primaire) { border-color: rgba(254, 88, 21, .55); }
 :root[data-theme="sombre"] .rs-simulation button:not(.primaire):hover, :root[data-theme="sombre"] .rs-menu-projet button:hover { background: rgba(254, 88, 21, .2); }
 .rs-projet-actions kbd { margin-left: 6px; padding: 0 4px; border: 1px solid currentColor; border-radius: 4px; font: 500 10px/14px var(--mono); opacity: .7; }
+.rs-menu-lien { display: block; width: 100%; margin: 6px 0 2px; padding: 7px 10px; border: 0; border-radius: var(--r-sm); background: none; text-align: left; font: 600 13px var(--font); color: var(--accent-ink); cursor: pointer; }
+.rs-menu-lien:hover, .rs-menu-lien:focus-visible { background: var(--surface-3); }
