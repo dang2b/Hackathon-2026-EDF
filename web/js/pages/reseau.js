@@ -66,7 +66,7 @@ window.HTB.pages = window.HTB.pages || {};
           </div>
           <aside class="rs-gauche" id="gauche">
             <section class="card rs-etat">
-              <div class="rs-etat-tete"><span class="etq">État du réseau</span><span class="rs-etat-regime" id="regime"></span>
+              <div class="rs-etat-tete"><span class="etq">État du réseau</span>
                 <button type="button" class="rs-replier" id="replier" aria-expanded="true" title="Replier ou déplier le panneau" aria-label="Replier ou déplier le panneau">${ic("chevron-up", 16)}</button></div>
               <h2 id="instant"></h2>
               <div class="rs-tuiles" id="kpis"></div>
@@ -362,8 +362,6 @@ window.HTB.pages = window.HTB.pages || {};
         <div class="tuile ${iso ? "alerte" : ""}"><span>${pl(iso, "Poste")} ${pl(iso, "isolé")}</span><b>${iso}</b><small>hors réseau principal</small></div>
         <div class="tuile ${crit ? "attention" : ""}"><span>${pl(crit, "Ligne")} ${pl(crit, "critique")}</span><b>${crit}</b><small>analyse N-1</small></div>`;
       $("#instant").textContent = time.label(ctx.t);
-      $("#regime").textContent = S.state.source === "historical" ? "Historique" : "Prévisionnel";
-      $("#regime").className = `rs-etat-regime ${S.state.source === "historical" ? "hist" : "prev"}`;
       $("#bandeau").hidden = !S.simulation && !S.erreurProjet;
       bandeau(pl);
       $("#nb").textContent = nb || "";
