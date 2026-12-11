@@ -301,3 +301,10 @@ def test_unite_des_transits_sur_la_carte():
 def test_bandeau_edition_orange():
     css = (WEB / "css" / "app.css").read_text(encoding="utf-8")
     assert '.rs-simulation, :root:not([data-theme="sombre"]) .rs-simulation { background: #FFF3EC; border-color: var(--orange); }' in css
+
+
+def test_touche_suppr_supprime_l_element_du_projet():
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    assert "function supprimerDuProjet(sel)" in reseau and 'e.key !== "Delete"' in reseau
+    assert 'e.target.closest?.("input, select, textarea, [contenteditable]")' in reseau   # pas pendant une saisie
+    assert 'document.removeEventListener("keydown", onSupprKey)' in reseau
