@@ -18,13 +18,15 @@ window.HTB = window.HTB || {};
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
-  async function toPng(svgText, scale = 1) {
+  /** Rend un SVG en image ; `scale` multiplie sa taille, `width` impose une largeur en pixels. */
+  async function toPng(svgText, scale = 1, width = null) {
     const img = new Image();
     const url = URL.createObjectURL(new Blob([svgText], { type: "image/svg+xml" }));
     await new Promise((ok, ko) => { img.onload = ok; img.onerror = () => ko(new Error("rendu du schéma impossible")); img.src = url; });
     const c = document.createElement("canvas");
-    c.width = (img.naturalWidth || 1280) * scale;
-    c.height = (img.naturalHeight || 1600) * scale;
+    if (width) scale = width / (img.naturalWidth || 1280);
+    c.width = Math.round((img.naturalWidth || 1280) * scale);
+    c.height = Math.round((img.naturalHeight || 1600) * scale);
     const ctx = c.getContext("2d");
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, c.width, c.height);
@@ -223,7 +225,8 @@ window.HTB = window.HTB || {};
 
     /** La même planche en image PNG haute définition (A4 à environ 240 points par pouce). */
     async png(doc) {
-      const c = await toPng(HTB.sheet.build(sheetDoc(doc), { full: true }).svg);
+      // Le SVG s'adapte à sa fenêtre : on lui donne une taille en pixels le temps d'en faire une image.
+      const c = await toPng(HTB.sheet.build(sheetDoc(doc), { full: true }).svg.replace('width="100%" height="100%"', 'width="1000" height="1414"'), 1, 2000);   // 2000 px de large, soit ~240 points par pouce en A4
       c.toBlob((b) => download(b, `carte-reseau-htb-${stamp(doc.t)}.png`));
     },
 

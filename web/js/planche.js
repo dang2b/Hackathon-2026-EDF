@@ -6,7 +6,7 @@
 window.HTB = window.HTB || {};
 (function (HTB) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const W = 1000, H = 1414;                       // A4 portrait
+  const W = 1000, H = 1414;                       // A4 portrait ; le SVG s'adapte à la fenêtre qui l'ouvre (page entière visible)
   const FRAME = { x: 40, y: 196, w: 920, h: 1114 }; // cadre de la carte
   const NAVY = "#001A70", ORANGE = "#FE5815", INK = "#101828", GRIS = "#5B6779", TRAIT = "#D5DDEA";
   const FONT = "Arial, Helvetica, sans-serif";
@@ -196,7 +196,7 @@ window.HTB = window.HTB || {};
       <text x="40" y="1352" font-size="10.5" fill="${GRIS}">${esc(doc.source || "Données de démonstration (contraintes fictives) · contour : france-geojson, Licence Ouverte")}</text>
       <text x="40" y="1369" font-size="10.5" fill="${GRIS}">EDF Horizon · prototype pédagogique · document édité le ${esc(edite)}</text>
       <text x="${W - 40}" y="1352" text-anchor="end" font-size="10.5" font-weight="700" fill="${NAVY}">Réseau HTB Corse</text>`;
-    const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W * 2}" height="${H * 2}" font-family="${FONT}"><title>${esc(titre)}</title>
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" font-family="${FONT}"><title>${esc(titre)}</title>
       <rect width="${W}" height="${H}" fill="#fff"/>${bandeau}${chiffres}${carte}${pied}</svg>`;
     return { svg, numbers, width: W, height: H };
   }
