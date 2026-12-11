@@ -235,10 +235,10 @@ window.HTB.pages = window.HTB.pages || {};
       $("#exporter span").textContent = `Export ${f.toUpperCase()}…`;
       try {
         // Le même contenu pour tous les formats : état, analyse N-1, lignes hors tension et leurs contraintes.
-        const open = [...new Set([...S.state.lines.filter((l) => l.state !== "energized").map((l) => l.id || l.line_id), ...virtuels()])];
+        const open = [...new Set([...S.state.lines.filter((l) => l.state !== "energized").map((l) => l.id || l.line_id), ...virtuelsReseau()])];
         const pairs = f === "svg" || f === "png" ? [] : await Promise.all(open.map(async (id) => [id, (await api.constraints(id).catch(() => ({}))).constraints || []]));
         const doc = {
-          t: ctx.t, state: S.state, n1: S.n1, config, network, virtual: virtuels(), projet: projetActif(), simulation: S.simulation,
+          t: ctx.t, state: S.state, n1: S.n1, config, network, virtual: virtuelsReseau(), projet: projetAnalyse(), simulation: S.simulation,
           meteo: S.meteoOn ? S.meteo : null, constraintsByLine: Object.fromEntries(pairs), stationName: nom, lisible,
           lineLabel: (id) => { const l = network.lines.find((x) => x.id === id); return l ? map.lineLabel(l) : id; },
           source: api.mode === "api" ? "Données lues par l'API du prototype." : "Données de démonstration (contraintes fictives).",
@@ -267,6 +267,12 @@ window.HTB.pages = window.HTB.pages || {};
     const projetActif = () => HTB.projet.active(S.simulation);
     // Lignes consignées pour l'analyse : celles ouvertes à la main et celles remplacées par une ligne du projet.
     const virtuels = () => [...new Set([...S.virtual, ...projetActif().replaced])];
+    // Une ligne physique du projet peut être consignée comme une ligne du réseau : son identifiant (« +A-B »)
+    // est alors gardé dans S.virtual, et la ligne est retirée des lignes ajoutées envoyées au calcul N-1.
+    const estProjet = (id) => id.startsWith("+");
+    const virtuelsReseau = () => virtuels().filter((id) => !estProjet(id));
+    const projetAnalyse = () => { const p = projetActif(); return { ...p, lines: p.lines.filter((l) => !S.virtual.includes(HTB.projet.lineId(l))) }; };
+    const oublier = (id) => { S.virtual = S.virtual.filter((x) => x !== id); };
     const projetLabel = (l) => `${nom(l.from)} — ${nom(l.to)}`;
     const projetDeLigne = (lineId) => projetActif().lines.find((l) => HTB.projet.lineId(l) === lineId);
     const etiquetteLigne = (lineId) => {
@@ -320,6 +326,8 @@ window.HTB.pages = window.HTB.pages || {};
       }
       if (S.selection?.type === "area" && sel?.type !== "area") map.clearArea();
       if (!depuisListe && sel?.type === "line" && S.simulation && lineState(sel.id) !== "out_of_service") basculer(sel.id);
+      const lp = sel?.type === "pline" && HTB.projet.line(sel.id);
+      if (!depuisListe && lp?.physical && S.simulation) basculer(HTB.projet.lineId(lp));
       S.selection = sel;
       if (sel) S.tab = "selection";
       draw();
@@ -335,10 +343,10 @@ window.HTB.pages = window.HTB.pages || {};
       curseur.set(t);
       // Projet refusé par l'API (poste hors de la zone du réseau, nom invalide…) : l'analyse est refaite
       // sans le projet et la raison s'affiche dans le bandeau, pour pouvoir corriger ou supprimer l'élément.
-      const p = projetActif(), avecProjet = p.stations.length || p.lines.length;
-      const analyse = api.n1(t, virtuels(), p).then((r) => [r, null], async (err) => {
+      const p = projetAnalyse(), avecProjet = p.stations.length || p.lines.length;
+      const analyse = api.n1(t, virtuelsReseau(), p).then((r) => [r, null], async (err) => {
         if (!avecProjet || err.status !== 422) throw err;
-        return [await api.n1(t, S.virtual, null), err.message];
+        return [await api.n1(t, S.virtual.filter((id) => !estProjet(id)), null), err.message];
       });
       const [state, [n1, erreurProjet], transits] = await Promise.all([
         api.state(t), analyse, t < "2026" ? api.transits(t).catch(() => ({})) : Promise.resolve({}),
@@ -385,7 +393,7 @@ window.HTB.pages = window.HTB.pages || {};
     // Lignes qui ne sont pas « sous tension » à l'instant affiché (consignées, en état spécial, ouvertes en
     // simulation), avec leurs contraintes : c'est l'impact demandé par l'énoncé, affiché sans avoir à cliquer.
     const ctrCache = new Map();
-    const contraintesDe = (id) => { if (!ctrCache.has(id)) ctrCache.set(id, api.constraints(id).then((r) => r.constraints || [], () => [])); return ctrCache.get(id); };
+    const contraintesDe = (id) => { if (estProjet(id)) return Promise.resolve([]); if (!ctrCache.has(id)) ctrCache.set(id, api.constraints(id).then((r) => r.constraints || [], () => [])); return ctrCache.get(id); };
     function lignesOuvertes() {
       const out = S.state.lines.filter((l) => l.state !== "energized").map((l) => ({ id: l.id || l.line_id, state: l.state, rec: l }));
       for (const id of virtuels()) if (!out.some((o) => o.id === id)) out.push({ id, state: "virtual_outage", rec: {} }); else out.find((o) => o.id === id).state = "virtual_outage";
@@ -400,14 +408,18 @@ window.HTB.pages = window.HTB.pages || {};
         const l = network.lines.find((x) => x.id === o.id), st = config.line_states[o.state] || config.line_states.unknown;
         const actif = S.selection?.type === "line" && S.selection.id === o.id;
         return `<li class="rs-ouverte${actif ? " actif" : ""}" data-line="${esc(o.id)}" tabindex="0">
-          <div class="rs-ouverte-tete"><b>${esc(l ? map.lineLabel(l) : o.id)}</b><span class="rs-ouverte-etat">${trait(st)}${esc(st.label)}</span></div>
+          <div class="rs-ouverte-tete"><b>${esc(l ? map.lineLabel(l) : etiquetteLigne(o.id))}</b><span class="rs-ouverte-etat">${trait(st)}${esc(st.label)}</span></div>
           ${o.rec.start ? `<p class="rs-ouverte-periode">${esc(time.short(o.rec.start))} → ${o.rec.end ? esc(time.short(o.rec.end)) : "—"}${o.rec.record_id ? ` · ${esc(o.rec.record_id)}` : ""}</p>` : ""}
           ${ctr == null ? `<p class="note">Chargement des contraintes…</p>` : ctr.length ? `<ol class="rs-ouverte-ctr">${ctr.map((c) => `<li>${esc(lisible(c.text))}</li>`).join("")}</ol>` : `<p class="note">Aucune contrainte enregistrée pour cette ligne.</p>`}</li>`;
       };
       const render = (ctrs) => {
         el.innerHTML = `<ul class="rs-ouvertes">${list.map((o, i) => bloc(o, ctrs ? ctrs[i] : null)).join("")}</ul>`;
         el.querySelectorAll(".rs-ouverte").forEach((li) => {
-          li.onclick = () => { map.focusLine(li.dataset.line); choisir({ type: "line", id: li.dataset.line }, true); };
+          li.onclick = () => {
+            const pl = projetDeLigne(li.dataset.line); // ligne du projet consignée : ouvre sa fiche
+            if (pl) return choisir({ type: "pline", id: pl.key }, true);
+            map.focusLine(li.dataset.line); choisir({ type: "line", id: li.dataset.line }, true);
+          };
           li.onkeydown = (e) => { if (e.key === "Enter") li.click(); };
         });
       };
@@ -522,7 +534,7 @@ window.HTB.pages = window.HTB.pages || {};
     function bandeau(pl) {
       const b = $("#bandeau"), nv = S.virtual.length, rf = S.n1.reinforcement;
       const etat = S.mode ? `<span class="rs-aide">${S.horsTerre ? "<b>Pas en mer :</b> " : ""}${esc(AIDE[S.mode])}${S.mode === "ligne" && S.pick.length ? ` (départ : ${esc(nom(S.pick[0]))})` : ""} · Échap pour annuler</span>`
-        : nv ? `${S.virtual.map((id) => esc(map.lineLabel(network.lines.find((l) => l.id === id) || { from: id, to: "" }))).join(", ")} ${pl(nv, "ouverte")} <button id="tout">Tout refermer</button>`
+        : nv ? `${S.virtual.map((id) => esc(etiquetteLigne(id))).join(", ")} ${pl(nv, "ouverte")} <button id="tout">Tout refermer</button>`
         : "cliquez sur une ligne pour l'ouvrir";
       const effet = rf ? `<span class="rs-effet" title="Lignes critiques sans puis avec le projet">Projet : <b>${rf.risks_before} → ${rf.risks_after}</b> ${pl(rf.risks_after, "ligne")} ${pl(rf.risks_after, "critique")}</span>` : "";
       const refus = S.erreurProjet ? `<span class="rs-projet-refuse" role="alert">Projet ignoré par l'analyse : ${esc(S.erreurProjet)}. Déplacez ou supprimez l'élément en cause.</span>` : "";
@@ -558,6 +570,7 @@ window.HTB.pages = window.HTB.pages || {};
         menuProjet(false);
         if (!confirm("Supprimer tous les postes et lignes virtuels du projet ? Les éléments physiques sont gardés.")) return;
         HTB.projet.clearVirtual();
+        S.virtual = S.virtual.filter((id) => !estProjet(id) || HTB.projet.lines.some((l) => HTB.projet.lineId(l) === id));
         if (S.selection?.type?.startsWith("p") && !HTB.projet.station(S.selection.id) && !HTB.projet.line(S.selection.id)) S.selection = null;
         refresh();
       };
@@ -589,6 +602,8 @@ window.HTB.pages = window.HTB.pages || {};
           ${iso ? `<p class="rs-alerte-texte">Poste isolé : raccordez-le avec « + Ligne ».</p>` : ""}
           <button class="ghost" id="p-deplacer">Déplacer</button>`
         : `${item.replaces ? `<p>Remplace la ligne <b>${esc(map.lineLabel(network.lines.find((l) => l.id === item.replaces) || { from: item.replaces, to: "" }))}</b>, consignée tant que cette modification existe.</p>` : ""}
+          ${item.physical && S.simulation ? `<button class="${S.virtual.includes(lineId) ? "primaire" : "ghost"}" id="p-ouvrir">${S.virtual.includes(lineId) ? "Refermer la ligne (simulation)" : "Simuler son ouverture"}</button>` : ""}
+          ${S.virtual.includes(lineId) ? `<p class="note">Consignée dans la simulation : elle ne compte plus dans l'analyse N-1.</p>` : ""}
           ${choixPostes(item.from, item.to)}<button class="ghost" id="p-extremites">Changer les extrémités</button>
           ${risk ? `<p class="rs-alerte-texte"><b>Ligne critique (N-1)</b> : sa perte isolerait ${risk.isolated_stations.map(nom).map(esc).join(", ")}</p>` : ""}`}
         <div class="rs-projet-actions">
@@ -606,11 +621,19 @@ window.HTB.pages = window.HTB.pages || {};
       el.querySelector("#p-extremites")?.addEventListener("click", () => {
         const [a, b] = [...el.querySelectorAll(".rs-projet-postes select")].map((x) => x.value);
         if (a === b) { alert("Choisissez deux postes différents."); return; }
-        HTB.projet.updateLine(item.key, { from: a, to: b }); refresh();
+        oublier(lineId); HTB.projet.updateLine(item.key, { from: a, to: b }); refresh();
       });
-      el.querySelector("#p-physique").onclick = () => { HTB.projet.setPhysical(kind, sel.id, !item.physical); refresh(); };
+      el.querySelector("#p-ouvrir")?.addEventListener("click", () => basculer(lineId));
+      el.querySelector("#p-physique").onclick = () => {
+        HTB.projet.setPhysical(kind, sel.id, !item.physical);
+        // Repassée en virtuel (ou poste repassé en virtuel avec ses lignes) : la consignation simulée est levée.
+        HTB.projet.lines.filter((l) => !l.physical).forEach((l) => oublier(HTB.projet.lineId(l)));
+        refresh();
+      };
       el.querySelector("#p-suppr").onclick = () => {
         if (item.physical && !confirm("Cet élément est physique. Le supprimer du projet ?")) return;
+        if (isSt) HTB.projet.lines.filter((l) => l.from === item.id || l.to === item.id).forEach((l) => oublier(HTB.projet.lineId(l)));
+        else oublier(lineId);
         if (isSt) HTB.projet.removeStation(item.id); else HTB.projet.removeLine(item.key);
         S.selection = null; refresh();
       };

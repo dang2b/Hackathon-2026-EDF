@@ -162,7 +162,7 @@ def test_projet_refuse_par_l_api_signale_sans_bloquer_l_interface():
     api = (WEB / "js" / "api.js").read_text(encoding="utf-8")
     reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
     assert "typeof b.detail" in api and "err.status = r.status" in api
-    assert "err.status !== 422" in reseau and "api.n1(t, S.virtual, null)" in reseau
+    assert "err.status !== 422" in reseau and "api.n1(t, S.virtual.filter((id) => !estProjet(id)), null)" in reseau
     assert "rs-projet-refuse" in reseau
 
 
@@ -282,3 +282,22 @@ def test_exports_professionnels():
 def test_bouton_editer_orange_quand_actif():
     css = (WEB / "css" / "app.css").read_text(encoding="utf-8")
     assert ".rs-interrupteur#simulation.on { background: var(--orange);" in css
+
+
+def test_ligne_physique_du_projet_consignable():
+    reseau = (WEB / "js" / "pages" / "reseau.js").read_text(encoding="utf-8")
+    carte = (WEB / "js" / "map.js").read_text(encoding="utf-8")
+    assert "if (!depuisListe && lp?.physical && S.simulation) basculer(HTB.projet.lineId(lp));" in reseau
+    assert 'id="p-ouvrir"' in reseau and "projetAnalyse()" in reseau
+    assert "api.n1(t, virtuelsReseau(), p)" in reseau            # l'API ne reçoit jamais d'identifiant « +A-B »
+    assert "coupee ? ls.virtual_outage" in carte
+
+
+def test_unite_des_transits_sur_la_carte():
+    for f in ("map.js", "schema.js"):
+        assert "units?.power" in (WEB / "js" / f).read_text(encoding="utf-8")
+
+
+def test_bandeau_edition_orange():
+    css = (WEB / "css" / "app.css").read_text(encoding="utf-8")
+    assert '.rs-simulation, :root:not([data-theme="sombre"]) .rs-simulation { background: #FFF3EC; border-color: var(--orange); }' in css
