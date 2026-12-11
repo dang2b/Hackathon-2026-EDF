@@ -160,7 +160,7 @@ def export_dashboard(
     data = dashboard_for(period, start, end)
     topology = get_network_topology_from_db(DB_PATH)
     workbook = build_dashboard_workbook(data, topology["lines"], load_station_names(), load_display().get("units", {}))
-    name = f"tableau-de-bord-{data['start'][:10]}-au-{data['end'][:10]}.xlsx"
+    name = f"statistiques-{data['start'][:10]}-au-{data['end'][:10]}.xlsx"
     return StreamingResponse(
         workbook,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

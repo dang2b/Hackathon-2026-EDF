@@ -313,7 +313,7 @@ def test_export_dashboard_gives_a_workbook_of_the_period():
 
     r = client.get("/export/dashboard", params={"period": "forecast", "start": "2027-06-01T00:00:00", "end": "2027-06-30T23:00:00"})
     assert r.status_code == 200
-    assert 'filename="tableau-de-bord-2027-06-01-au-2027-06-30.xlsx"' in r.headers["content-disposition"]
+    assert 'filename="statistiques-2027-06-01-au-2027-06-30.xlsx"' in r.headers["content-disposition"]
     wb = load_workbook(BytesIO(r.content))
     assert wb.sheetnames == ["Synthèse", "Mois", "Lignes coupées", "Postes isolés", "Lignes critiques", "Reprise N-2"]
     assert wb["Synthèse"]["B5"].value == 720
