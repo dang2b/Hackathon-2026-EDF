@@ -958,40 +958,48 @@ button.primaire:hover:not(:disabled), .rs-bouton.primaire:hover:not(:disabled), 
 .rs-curseur-plage .rs-glissieres::before { content: ""; position: absolute; left: 7px; right: 7px; top: 7px; height: 4px; border-radius: 2px; background: var(--surface-3); }
 .rs-curseur-plage .rs-glissieres .rs-bande { position: absolute; top: 7px; height: 4px; border-radius: 2px; background: var(--accent-ink); margin-left: 0; }
 
-/* ---------- Tableau de bord : à retenir, calendrier, barres emboîtées ---------- */
-:root { --tb-0: #EEF1F6; --tb-1: #C4D5F2; --tb-2: #8FB0E6; --tb-3: #4D83D8; --tb-4: #1057C8; --tb-coupure: #FFD9C7; }
-:root[data-theme="sombre"] { --tb-0: #0F1E52; --tb-1: #1D3C8A; --tb-2: #2F60C4; --tb-3: #5A90EA; --tb-4: #A9C8FA; --tb-coupure: #6B3320; }
-.rs-tableau { max-width: 1500px; margin: 0 auto; }
-.tb-retenir { padding: 14px 16px; }
-.tb-retenir h3 { font: 700 15px var(--titre); color: var(--ink); margin: 0 0 10px; }
-.tb-retenir ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 8px 24px; }
-.tb-retenir li { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; line-height: 1.45; color: var(--ink-2); }
-.tb-retenir li .ic { margin-top: 1px; color: var(--ink-3); }
-.tb-retenir li b { color: var(--ink); font-weight: 700; }
-.tb-retenir li.alerte .ic { color: var(--crit-mark); }
-.tb-retenir li.attention .ic { color: var(--warn-mark); }
-.tb-retenir li.ok .ic { color: var(--ok); }
-.tb-carte-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; }
-.tb-carte-tete .tb-legende { margin-bottom: 0; flex-wrap: wrap; }
-.tb-teinte-coupure { background: var(--tb-coupure); }
-.tb-b-coupure { fill: var(--tb-coupure); }
-.tb-valeur { font: 700 11px var(--titre); fill: var(--ink); }
-.tb-axe.fort { font-weight: 700; fill: var(--ink); }
-.tb-calendrier { position: relative; overflow-x: auto; padding-bottom: 2px; }
-.tb-calendrier svg { display: block; width: 100%; height: auto; min-width: 760px; }
-.tb-jour { cursor: pointer; }
-.tb-jour rect { fill: var(--tb-0); transition: stroke .1s; stroke: transparent; stroke-width: 1.5; }
-.tb-jour.n1 rect { fill: var(--tb-1); } .tb-jour.n2 rect { fill: var(--tb-2); } .tb-jour.n3 rect { fill: var(--tb-3); } .tb-jour.n4 rect { fill: var(--tb-4); }
-.tb-jour:hover rect { stroke: var(--ink); }
-.tb-jour.hors { opacity: .28; }
-.tb-rampe { display: inline-flex; align-items: center; gap: 3px; }
-.tb-rampe i, .tb-jour-ech { width: 14px; height: 14px; border-radius: 3px; margin: 0 !important; background: var(--tb-0); }
-.tb-jour-ech.n1 { background: var(--tb-1); } .tb-jour-ech.n2 { background: var(--tb-2); } .tb-jour-ech.n3 { background: var(--tb-3); } .tb-jour-ech.n4 { background: var(--tb-4); }
-.tb-rampe i:first-of-type { margin-left: 4px !important; } .tb-rampe i:last-of-type { margin-right: 4px !important; }
-.tb-legende i.tb-point { width: 9px; height: 9px; border-radius: 50%; }
+/* ---------- Tableau de bord : sobre — un bandeau de chiffres, un bloc « temps », un bloc « classements ».
+   Un camaïeu de bleus EDF, sans rouge : clair pour une ligne coupée, foncé pour un poste isolé. ---------- */
+:root { --tb-neutre: #EEF1F6; --tb-coupure: #B9CAEA; --tb-isole: #001A70; --tb-barre: #C9D5EC; }
+:root[data-theme="sombre"] { --tb-neutre: #0E1D50; --tb-coupure: #3B5AA6; --tb-isole: #C5D8FB; --tb-barre: #2A4590; }
+.rs-tableau { max-width: 1280px; margin: 0 auto; gap: 16px; }
+.rs-tableau .card { box-shadow: none; }
+.tb-bande { padding: 0; }
+.tb-chiffres { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tb-chiffre { display: flex; flex-direction: column; gap: 2px; padding: 18px 22px; }
+.tb-chiffre + .tb-chiffre { border-left: 1px solid var(--line); }
+.tb-chiffre span { font-size: 13px; color: var(--ink-3); }
+.tb-chiffre b { font: 700 30px/1.15 var(--titre); letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tb-chiffre b i { font: 500 16px var(--font); color: var(--ink-3); font-style: normal; letter-spacing: 0; }
+.tb-chiffre small { font-size: 12.5px; color: var(--ink-3); }
+.tb-chiffre.alerte span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--tb-isole); margin-right: 7px; vertical-align: 1px; }
+.tb-faits { display: flex; flex-wrap: wrap; gap: 6px 28px; padding: 12px 22px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-3); }
+.tb-faits b { color: var(--ink); font-weight: 600; margin-left: 4px; }
+.rs-tableau .tb-carte { padding: 18px 22px 20px; }
+.tb-carte-tete { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.tb-carte-tete h3 { font: 700 16px var(--titre); color: var(--ink); margin: 0 auto 0 0; }
+.tb-carte-tete .tb-legende { margin: 0; gap: 14px; font-size: 12.5px; color: var(--ink-3); }
+.tb-carte-tete .rs-segment button { height: 28px; }
+.tb-c-coupure { background: var(--tb-coupure); }
+.tb-c-isole { background: var(--tb-isole); }
+.rs-tableau .tb-note { margin: -6px 0 10px; }
+.tb-calendrier { position: relative; overflow-x: auto; }
+.tb-calendrier svg { display: block; width: 100%; height: auto; min-width: 720px; margin: 0 auto; }
+.tb-jour { fill: var(--tb-neutre); cursor: pointer; stroke: transparent; stroke-width: 1.5; }
+.tb-jour.coupure { fill: var(--tb-coupure); }
+.tb-jour.isole { fill: var(--tb-isole); }
+.tb-jour:hover { stroke: var(--ink); }
+.tb-jour.hors { opacity: .25; }
 .tb-calendrier .tb-bulle { width: 280px; z-index: 5; pointer-events: none; }
-.tb-bulle .iso { color: var(--crit); font-weight: 600; }
-.tb-rang { display: inline-block; min-width: 18px; margin-right: 6px; font: 600 11.5px var(--titre); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.tb-bulle .iso { color: var(--ink); font-weight: 600; }
+.tb-b-coupure { fill: var(--tb-coupure); }
+.tb-b-isole { fill: var(--tb-isole); }
+.tb-valeur { font: 600 11px var(--titre); fill: var(--ink-2); }
+.tb-axe.fort { font-weight: 700; fill: var(--ink); }
+.tb-barre-cell .tb-barre { background: var(--tb-barre); opacity: 1; height: 6px; margin-top: -3px; border-radius: 3px; }
+.tb-rang { display: inline-block; min-width: 20px; margin-right: 6px; font: 500 12px var(--font); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .tb-voir { display: inline-block; vertical-align: -2px; margin-left: 4px; color: var(--ink-3); opacity: 0; transition: opacity .12s; }
 .tb-table tr[data-t]:hover .tb-voir, .tb-table tr[data-t]:focus-visible .tb-voir { opacity: 1; }
-.tb-tuiles .tuile[data-t]:hover { border-color: var(--line-strong); }
+.rs-tableau .tb-table td { padding: 9px 6px; }
+.rs-tableau .tb-table th { padding-bottom: 8px; }
+@media (max-width: 1000px) { .tb-chiffres { grid-template-columns: 1fr 1fr; } .tb-chiffre:nth-child(3) { border-left: 0; } .tb-chiffre:nth-child(n+3) { border-top: 1px solid var(--line); } }
