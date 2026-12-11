@@ -277,3 +277,8 @@ def test_exports_professionnels():
         assert text in planche, text
     # Aucune ressource externe dans les documents produits.
     assert not re.search(r"https?://(?!www\.w3\.org|schemas\.)", planche), "la planche ne doit rien charger d'internet"
+
+
+def test_bouton_editer_orange_quand_actif():
+    css = (WEB / "css" / "app.css").read_text(encoding="utf-8")
+    assert ".rs-interrupteur#simulation.on { background: var(--orange);" in css
